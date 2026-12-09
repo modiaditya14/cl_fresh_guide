@@ -40,11 +40,8 @@ const { title, description, crumbs = [], kicker, meta, sources = [] } = Astro.pr
 
 <style>
   .article { padding-top: 1.5rem; }
-  .crumbs { color: var(--ink-soft); }
-  .crumbs a { color: var(--ink-soft); }
-  .kicker {
-    margin: 1.25rem 0 0; font: 700 0.8rem/1 var(--font-body);
-    letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent);
-  }
-  .lede { font-size: 1.2rem; color: var(--ink-soft); max-width: var(--measure); margin: 0 0 0.5rem; }
+  /* Breadcrumbs look like a file path: home / academics / */
+  .crumbs { color: var(--ink-soft); font-family: var(--font-mono); font-size: 0.8rem; text-transform: lowercase; }
+  .crumbs a { color: var(--ink-soft); text-decoration: none; }
+  .crumbs a:hover { color: var(--accent); text-decoration: underline; }
 </style>

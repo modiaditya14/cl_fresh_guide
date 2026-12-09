@@ -31,8 +31,8 @@ const path = Astro.url.pathname;
     <meta name="robots" content={robots} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#14110f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f8f5ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="alternate" type="text/calendar" title="Events calendar" href="/events.ics" />
@@ -57,7 +57,7 @@ const path = Astro.url.pathname;
     <header class="site-header no-print">
       <div class="wrap header-row">
         <a class="brand" href="/" aria-label={`${SITE.name}, home`}>
-          <span class="brand-mark" aria-hidden="true">FG</span>
+          <span class="brand-mark" aria-hidden="true">fg<span class="brand-caret">_</span></span>
           <span class="brand-name">{SITE.name}</span>
         </a>
         <nav class="quick-nav" aria-label="Quick links">
@@ -89,7 +89,10 @@ const path = Astro.url.pathname;
 
     <footer class="site-footer no-print">
       <div class="wrap footer-grid">
-        <p><strong>{SITE.name}</strong><br /><span class="muted small">{t('footer.independent')}</span></p>
+        <div>
+          <p class="footer-motto">{t('footer.motto')}</p>
+          <p><strong>{SITE.name}</strong><br /><span class="muted small">{t('footer.independent')}</span></p>
+        </div>
         <p class="small muted">{t('footer.updated')}: {builtOn}<br />Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
       </div>
     </footer>
@@ -114,7 +117,7 @@ const path = Astro.url.pathname;
 <style>
   .preview-banner {
     background: var(--warn-bg); color: var(--warn-ink);
-    font-size: 0.85rem; text-align: center; padding: 0.45rem 1rem;
+    font: 0.8rem/1.4 var(--font-mono); text-align: center; padding: 0.45rem 1rem;
   }
   .site-header {
     position: sticky; top: 0; z-index: 50;
@@ -123,16 +126,24 @@ const path = Astro.url.pathname;
     border-bottom: 1px solid var(--line);
   }
   .header-row { display: flex; align-items: center; gap: 0.5rem; height: 3.75rem; }
-  .brand { display: flex; align-items: center; gap: 0.55rem; text-decoration: none; color: var(--ink); margin-right: auto; }
+  .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--ink); margin-right: auto; }
   .brand-mark {
-    display: grid; place-items: center; width: 2.1rem; height: 2.1rem;
-    background: var(--accent-block); color: var(--on-accent);
-    font: 800 0.95rem/1 var(--font-display); border-radius: 10px; transform: rotate(-4deg);
+    display: grid; place-items: center; grid-auto-flow: column; width: 2.25rem; height: 2.25rem;
+    background: var(--ink); color: var(--bg);
+    font: 700 0.95rem/1 var(--font-mono); border-radius: 8px; letter-spacing: -0.04em;
   }
-  .brand-name { font: 750 1.05rem/1 var(--font-display); letter-spacing: -0.01em; }
-  .quick-nav { display: none; gap: 1.25rem; margin-right: 0.5rem; }
-  .quick-nav a { color: var(--ink); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
-  .quick-nav a[aria-current='page'], .quick-nav a:hover { color: var(--accent); }
+  .brand-caret { color: var(--accent-block); }
+  .brand:hover .brand-mark { background: var(--accent-block); color: var(--on-accent); }
+  .brand:hover .brand-caret { color: var(--on-accent); }
+  .brand-name { font: 750 1.05rem/1 var(--font-display); letter-spacing: -0.02em; }
+  .quick-nav { display: none; gap: 0.25rem; margin-right: 0.25rem; }
+  .quick-nav a {
+    color: var(--ink-soft); text-decoration: none; font: 500 0.85rem/1 var(--font-mono);
+    text-transform: lowercase; padding: 0.55rem 0.7rem; border-radius: 8px;
+  }
+  .quick-nav a:hover { color: var(--ink); background: var(--accent-tint); }
+  .quick-nav a[aria-current='page'] { color: var(--accent); }
+  .quick-nav a[aria-current='page']::before { content: '> '; }
   @media (min-width: 40rem) { .quick-nav { display: flex; } }
 
   .icon-btn {
@@ -147,19 +158,24 @@ const path = Astro.url.pathname;
   .menu-panel {
     position: absolute; right: 0; top: calc(100% + 0.5rem);
     width: min(19rem, calc(100vw - 2rem));
-    background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
     box-shadow: 0 12px 40px rgb(0 0 0 / 0.15); padding: 0.5rem;
   }
-  .menu-panel ul { list-style: none; margin: 0; padding: 0; }
+  .menu-panel ul { list-style: none; margin: 0; padding: 0; counter-reset: sec; }
+  .menu-panel li { counter-increment: sec; }
   .menu-panel a {
-    display: block; padding: 0.7rem 0.8rem; border-radius: 10px;
+    display: flex; gap: 0.75rem; align-items: baseline; padding: 0.7rem 0.8rem; border-radius: 8px;
     color: var(--ink); text-decoration: none; font-weight: 600;
+  }
+  .menu-panel a::before {
+    content: counter(sec, decimal-leading-zero); font: 500 0.75rem/1 var(--font-mono); color: var(--ink-soft);
   }
   .menu-panel a:hover, .menu-panel a[aria-current='page'] { background: var(--accent-tint); color: var(--accent); }
 
   main { min-height: 70vh; padding-bottom: 4rem; }
 
-  .site-footer { border-top: 1px solid var(--line); padding: 2rem 0 3rem; }
-  .footer-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+  .site-footer { border-top: 1px solid var(--line); padding: 2.25rem 0 3rem; }
+  .footer-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
   .footer-grid p { margin: 0; }
+  .footer-motto { font: 0.8rem/1.4 var(--font-mono); color: var(--accent); margin-bottom: 0.75rem !important; }
 </style>
