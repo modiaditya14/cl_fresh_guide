@@ -28,9 +28,9 @@ export const VISIBLE_SECTIONS = SECTIONS.filter((s) => !HIDDEN_SECTIONS.includes
 
 /** The first-year timeline the guide is organised by. */
 export const TIMELINE = [
-  { id: 'week-1', title: 'First week', blurb: 'Survive orientation, find your way, set things up.' },
-  { id: 'month-1', title: 'First month', blurb: 'Classes get real, clubs start recruiting.' },
-  { id: 'year', title: 'Rest of the year', blurb: 'Exams, fests, and figuring out what you like.' },
+  { id: 'week-1', label: 'Week 1', title: 'First week', blurb: 'Survive orientation, find your way, set things up.' },
+  { id: 'month-1', label: 'Month 1', title: 'First month', blurb: 'Classes get real, clubs start recruiting.' },
+  { id: 'year', label: 'The year', title: 'Rest of the year', blurb: 'Exams, fests, and figuring out what you like.' },
 ] as const;
 
 export type TimelineId = (typeof TIMELINE)[number]['id'];

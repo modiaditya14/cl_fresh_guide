@@ -15,7 +15,8 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
     "astro": "^7.4.14",
     "maplibre-gl": "^6.21.0"
   },

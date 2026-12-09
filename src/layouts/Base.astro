@@ -3,6 +3,9 @@
  * The shell every page uses: <head>, header, preview banner, footer.
  */
 import '../styles/global.css';
+// The two main font files, preloaded so text appears in the right font straight away.
+import frauncesLatin from '@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2?url';
+import sansLatin from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url';
 import { SITE, IS_PREVIEW } from '../config/site';
 import { VISIBLE_SECTIONS } from '../config/sections';
 import { t } from '../i18n';
@@ -21,6 +24,11 @@ const robots = !SITE.indexable || noindex || IS_PREVIEW ? 'noindex, nofollow' : 
 const canonical = new URL(Astro.url.pathname, SITE.url);
 const builtOn = formatDate(new Date());
 const path = Astro.url.pathname;
+const tools = [
+  { href: '/map/', label: t('nav.map'), match: '/map' },
+  { href: '/events/', label: t('nav.calendar'), match: '/events' },
+  { href: '/subjects/', label: t('nav.subjects'), match: '/subjects' },
+];
 ---
 <!doctype html>
 <html lang="en">
@@ -34,16 +42,22 @@ const path = Astro.url.pathname;
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#f5eedd" />
+    <meta name="theme-color" content="#f4efe6" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="alternate" type="text/calendar" title="Events calendar" href="/events.ics" />
-    <!-- Set the theme before paint so there's no flash. Cream (light) is the default for everyone;
+    <link rel="preload" href={frauncesLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={sansLatin} as="font" type="font/woff2" crossorigin />
+    <!-- Set the theme before paint so there's no flash. Light (paper) is the default for everyone;
          dark is used only after the reader picks it with the toggle. -->
     <script is:inline>
       (() => {
-        const saved = localStorage.getItem('theme');
-        document.documentElement.dataset.theme = saved === 'dark' ? 'dark' : 'light';
+        let saved = null;
+        try { saved = localStorage.getItem('theme'); } catch (e) {}
+        const theme = saved === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#12141a' : '#f4efe6');
       })();
     </script>
     {SITE.goatcounterCode && !IS_PREVIEW && (
@@ -59,28 +73,32 @@ const path = Astro.url.pathname;
     <header class="site-header no-print">
       <div class="wrap header-row">
         <a class="brand" href="/" aria-label={`${SITE.name}, home`}>
-          <LogoMark size={36} />
+          <LogoMark size={30} />
           <!-- "Fresh" + "Kit" is a styled brand name, not translatable text. -->
-          <span class="brand-name">Fresh<span class="brand-kit">Kit</span></span>
+          <span class="brand-name">Fresh<em>Kit</em></span>
         </a>
         <nav class="quick-nav" aria-label="Quick links">
-          <a href="/map/" aria-current={path.startsWith('/map') ? 'page' : undefined}>{t('nav.map')}</a>
-          <a href="/events/" aria-current={path.startsWith('/events') ? 'page' : undefined}>{t('nav.calendar')}</a>
-          <a href="/subjects/" aria-current={path.startsWith('/subjects') ? 'page' : undefined}>{t('nav.subjects')}</a>
+          {tools.map((l) => <a href={l.href} aria-current={path.startsWith(l.match) ? 'page' : undefined}>{l.label}</a>)}
         </nav>
         <button class="icon-btn theme-toggle" type="button" aria-label={t('theme.toggle')}>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36A5.5 5.5 0 0 1 13.36 3.1C12.92 3.04 12.46 3 12 3Z"/></svg>
+          <svg class="icon icon-moon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
         </button>
         <details class="menu">
           <summary class="icon-btn" aria-label={t('nav.menu')}>
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+            <svg class="icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
           </summary>
           <nav class="menu-panel" aria-label="Sections">
-            <ul>
-              {VISIBLE_SECTIONS.map((s) => (
-                <li><a href={`/${s.id}/`} aria-current={path.startsWith(`/${s.id}/`) ? 'page' : undefined}>{s.title}</a></li>
-              ))}
-            </ul>
+            <div class="wrap menu-grid">
+              <ol class="menu-sections">
+                {VISIBLE_SECTIONS.map((s) => (
+                  <li><a href={`/${s.id}/`} aria-current={path.startsWith(`/${s.id}/`) ? 'page' : undefined}>{s.title}</a></li>
+                ))}
+              </ol>
+              <ul class="menu-tools">
+                {tools.map((l) => <li><a href={l.href} aria-current={path.startsWith(l.match) ? 'page' : undefined}>{l.label}</a></li>)}
+              </ul>
+            </div>
           </nav>
         </details>
       </div>
@@ -91,14 +109,24 @@ const path = Astro.url.pathname;
     </main>
 
     <footer class="site-footer no-print">
-      <div class="wrap footer-grid">
-        <div>
-          <p class="footer-motto">{t('footer.motto')}</p>
-          <p><strong>{SITE.name}</strong><br /><span class="muted small">{t('footer.independent')}</span></p>
+      <div class="wrap">
+        <p class="footer-motto">{t('footer.motto')}</p>
+        <div class="footer-cols">
+          <nav aria-labelledby="ft-sections">
+            <h2 class="footer-h" id="ft-sections">{t('footer.sections')}</h2>
+            <ul>{VISIBLE_SECTIONS.map((s) => <li><a href={`/${s.id}/`}>{s.title}</a></li>)}</ul>
+          </nav>
+          <nav aria-labelledby="ft-tools">
+            <h2 class="footer-h" id="ft-tools">{t('footer.tools')}</h2>
+            <ul>{tools.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul>
+          </nav>
+          <div class="footer-note">
+            <p><strong>{SITE.name}</strong>. {t('footer.independent')}</p>
+            <p class="muted small">{t('footer.updated')}: {builtOn}<br />Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
+          </div>
         </div>
-        <p class="small muted">{t('footer.updated')}: {builtOn}<br />Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
+        <p class="made-by small muted">{t('footer.madeBy')}</p>
       </div>
-      <p class="wrap made-by small">{t('footer.madeBy')}</p>
     </footer>
 
     <script>
@@ -106,13 +134,17 @@ const path = Astro.url.pathname;
         const root = document.documentElement;
         const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
         root.dataset.theme = next;
-        localStorage.setItem('theme', next);
+        try { localStorage.setItem('theme', next); } catch (e) {}
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#12141a' : '#f4efe6');
         document.dispatchEvent(new CustomEvent('themechange', { detail: next }));
       });
-      // Close the menu when clicking outside it.
+      // Close the menu when clicking outside it, or pressing Escape.
+      const menu = document.querySelector<HTMLDetailsElement>('details.menu');
       document.addEventListener('click', (e) => {
-        const menu = document.querySelector<HTMLDetailsElement>('details.menu');
         if (menu?.open && !menu.contains(e.target as Node)) menu.open = false;
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && menu?.open) { menu.open = false; menu.querySelector('summary')?.focus(); }
       });
     </script>
   </body>
@@ -120,61 +152,79 @@ const path = Astro.url.pathname;
 
 <style>
   .preview-banner {
-    background: var(--warn-bg); color: var(--warn-ink);
-    font: 0.8rem/1.4 var(--font-mono); text-align: center; padding: 0.45rem 1rem;
+    background: var(--accent-wash); color: var(--ink); border-bottom: 1px dashed var(--accent);
+    font-size: 0.8rem; line-height: 1.4; text-align: center; padding: 0.5rem var(--gutter);
   }
+
+  /* ---------- Header ---------- */
   .site-header {
     position: sticky; top: 0; z-index: 50;
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+    border-bottom: var(--rule-ink);
+    view-transition-name: site-header; /* stays put while pages fade */
   }
-  .header-row { display: flex; align-items: center; gap: 0.5rem; height: 3.75rem; }
-  .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--ink); margin-right: auto; min-height: 2.75rem; }
-  .brand-name { font: 750 1.15rem/1 var(--font-display); letter-spacing: -0.02em; }
-  .brand-kit { color: var(--accent); }
-  .quick-nav { display: none; gap: 0.25rem; margin-right: 0.25rem; }
+  .header-row { display: flex; align-items: center; gap: var(--space-1); height: var(--header-h); }
+  .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--ink); margin-right: auto; min-height: var(--tap); }
+  .brand-name { font: 650 1.4rem/1 var(--font-display); letter-spacing: -0.02em; }
+  .brand-name em { font-style: italic; font-weight: 500; }
+  .quick-nav { display: none; gap: var(--space-1); margin-right: var(--space-2); }
   .quick-nav a {
-    color: var(--ink-soft); text-decoration: none; font: 500 0.85rem/1 var(--font-mono);
-    text-transform: lowercase; padding: 0 0.7rem; border-radius: 8px;
-    display: inline-flex; align-items: center; min-height: 2.75rem; /* 44px tap target */
+    color: var(--ink); text-decoration: none; font-weight: 550; font-size: 0.95rem;
+    padding: 0 0.8rem; display: inline-flex; align-items: center; min-height: var(--tap);
+    background: linear-gradient(var(--accent), var(--accent)) 0.8rem calc(50% + 0.85em) / 0 2px no-repeat;
+    transition: background-size 0.2s var(--ease);
   }
-  .quick-nav a:hover { color: var(--ink); background: var(--accent-tint); }
-  .quick-nav a[aria-current='page'] { color: var(--accent); }
-  .quick-nav a[aria-current='page']::before { content: '> '; }
-  @media (min-width: 40rem) { .quick-nav { display: flex; } }
+  .quick-nav a:hover { background-size: calc(100% - 1.6rem) 2px; }
+  .quick-nav a[aria-current='page'] { background-size: calc(100% - 1.6rem) 2px; }
+  @media (min-width: 40rem) { .quick-nav { display: flex; } .menu-tools { display: none; } }
 
   .icon-btn {
-    display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
-    border: 0; background: transparent; color: var(--ink); border-radius: 10px; cursor: pointer;
-    list-style: none;
+    display: grid; place-items: center; width: var(--tap); height: var(--tap);
+    border: 0; background: transparent; color: var(--ink); border-radius: var(--radius); cursor: pointer;
+    list-style: none; padding: 0;
   }
-  .icon-btn:hover { background: var(--accent-tint); }
+  .icon-btn:hover { background: var(--accent-wash); }
   summary.icon-btn::-webkit-details-marker { display: none; }
+  /* One consistent line-icon style: 1.6px strokes, round ends, no fill. */
+  .icon { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  /* Moon in light mode (tap to go dark), sun in dark mode. */
+  .icon-sun { display: none; }
+  :global(:root[data-theme='dark']) .icon-sun { display: block; }
+  :global(:root[data-theme='dark']) .icon-moon { display: none; }
 
-  .menu { position: relative; }
+  /* ---------- Menu: a full-width sheet under the header ---------- */
   .menu-panel {
-    position: absolute; right: 0; top: calc(100% + 0.5rem);
-    width: min(19rem, calc(100vw - 2rem));
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-    box-shadow: 0 12px 40px rgb(0 0 0 / 0.15); padding: 0.5rem;
+    position: absolute; left: 0; right: 0; top: 100%;
+    background: var(--bg); border-bottom: var(--rule-ink);
+    max-height: calc(100vh - var(--header-h)); overflow-y: auto;
   }
-  .menu-panel ul { list-style: none; margin: 0; padding: 0; counter-reset: sec; }
-  .menu-panel li { counter-increment: sec; }
+  .menu-grid { display: grid; gap: var(--space-3) var(--space-6); padding-block: var(--space-3) var(--space-4); }
+  @media (min-width: 40rem) { .menu-grid { grid-template-columns: 1fr; } }
+  .menu-sections, .menu-tools { list-style: none; margin: 0; padding: 0; }
+  .menu-sections { counter-reset: sec; }
+  @media (min-width: 40rem) { .menu-sections { columns: 2; column-gap: var(--space-6); } }
+  .menu-sections li { counter-increment: sec; break-inside: avoid; }
   .menu-panel a {
-    display: flex; gap: 0.75rem; align-items: baseline; padding: 0.7rem 0.8rem; border-radius: 8px;
-    color: var(--ink); text-decoration: none; font-weight: 600;
+    display: flex; gap: 1rem; align-items: baseline; min-height: var(--tap); padding: 0.5rem 0;
+    color: var(--ink); text-decoration: none; border-bottom: var(--rule);
   }
-  .menu-panel a::before {
-    content: counter(sec, decimal-leading-zero); font: 500 0.75rem/1 var(--font-mono); color: var(--ink-soft);
-  }
-  .menu-panel a:hover, .menu-panel a[aria-current='page'] { background: var(--accent-tint); color: var(--accent); }
+  .menu-sections a { font: 600 1.35rem/1.25 var(--font-display); }
+  .menu-sections a::before { content: counter(sec, decimal-leading-zero); font: 650 0.72rem/1 var(--font-body); letter-spacing: 0.1em; color: var(--muted); min-width: 1.5rem; }
+  .menu-tools { border-top: var(--rule-ink); }
+  .menu-tools a { font-weight: 550; }
+  .menu-panel a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  .menu-panel a[aria-current='page'] { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 3px; text-underline-offset: 0.25em; }
 
-  main { min-height: 70vh; padding-bottom: 4rem; }
+  main { min-height: 70vh; padding-bottom: var(--space-6); }
 
-  .site-footer { border-top: 1px solid var(--line); padding: 2.25rem 0 3rem; }
-  .footer-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
-  .made-by { margin: 1.5rem 0 0; text-align: center; opacity: 0.45; font-size: 0.72rem; }
-  .footer-grid p { margin: 0; }
-  .footer-motto { font: 0.8rem/1.4 var(--font-mono); color: var(--accent); margin-bottom: 0.75rem !important; }
+  /* ---------- Footer: like the colophon at the back of a book ---------- */
+  .site-footer { border-top: var(--rule-ink); padding: var(--space-5) 0 var(--space-5); }
+  .footer-motto { font: italic 500 var(--text-lg)/1.25 var(--font-display); max-width: 22ch; margin: 0 0 var(--space-5); }
+  .footer-cols { display: grid; gap: var(--space-4) var(--space-5); border-top: var(--rule); padding-top: var(--space-4); }
+  @media (min-width: 48rem) { .footer-cols { grid-template-columns: 1fr 1fr 1.4fr; } }
+  .footer-h { font: 650 0.72rem/1 var(--font-body); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 0 0 var(--space-2); }
+  .footer-cols ul { list-style: none; margin: 0; padding: 0; }
+  .footer-cols li a { display: inline-block; padding: 0.55rem 0; color: var(--ink); }
+  .footer-note p { margin: 0 0 var(--space-2); font-size: 0.95rem; line-height: 1.55; }
+  .made-by { margin: var(--space-5) 0 0; }
 </style>

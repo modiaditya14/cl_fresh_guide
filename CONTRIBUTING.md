@@ -38,3 +38,13 @@ sources:
 ```
 
 Subject pages always use the same four headings: *What the course covers*, *Common mistakes, and how to avoid each*, *How it's assessed*, *Where to get help*. Copy an existing subject file to start a new one.
+
+## Margin notes: "Senior's tip"
+
+To add a tip that shows up as a note in the page margin, start a paragraph with **Senior's tip:** (or **Tip:**):
+
+```md
+**Senior's tip:** Carry a full set of photocopies in a separate folder.
+```
+
+On phones it sits inside the text with a tinted background. On wide screens it moves out into the right margin.

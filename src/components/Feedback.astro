@@ -38,20 +38,20 @@ const formUrl = SITE.feedbackFormUrl ? SITE.feedbackFormUrl.replace('{url}', enc
 
 <style>
   .feedback {
-    margin-top: 3rem; padding: 1.1rem 1.2rem;
-    background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius);
-    display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between;
+    margin-top: var(--space-5); padding-top: var(--space-3); max-width: var(--measure);
+    border-top: var(--rule-ink); display: grid; gap: var(--space-3);
   }
-  .helpful { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-  .q { font-weight: 600; margin-right: 0.25rem; flex-basis: 100%; }
-  @media (min-width: 30rem) { .q { flex-basis: auto; } }
+  .helpful { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .q { font: 600 1.35rem/1.2 var(--font-display); margin-right: var(--space-2); flex-basis: 100%; }
+  @media (min-width: 40rem) { .q { flex-basis: auto; } }
   .helpful button {
-    font: inherit; font-weight: 600; min-height: 2.5rem; padding: 0 1.1rem;
-    border-radius: 999px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer;
+    font: inherit; font-weight: 600; font-size: 0.95rem; min-height: var(--tap); padding: 0 1.2rem;
+    border-radius: var(--radius); border: 1px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer;
+    transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
   }
-  .helpful button:hover:not(:disabled) { border-color: var(--accent); }
-  .helpful button[aria-pressed='true'] { background: var(--accent-block); border-color: var(--accent-block); color: var(--on-accent); }
+  .helpful button:hover:not(:disabled) { background: var(--accent-wash); }
+  .helpful button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .helpful button:disabled:not([aria-pressed]) { opacity: 0.5; }
-  .thanks { color: var(--ink-soft); font-size: 0.9rem; }
-  .form-link { font-weight: 600; }
+  .thanks { color: var(--muted); font-size: 0.95rem; }
+  .form-link { font-weight: 600; margin: 0; }
 </style>
