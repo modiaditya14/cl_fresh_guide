@@ -1,10 +1,9 @@
 /*
  * Freshers Guide '27: base styles.
  *
- * The look: a quiet notebook with a programmer's habits. Plain warm paper
- * (light) or a dark terminal (dark), one accent colour (marigold, after the
- * garlands on every ghat, which also happens to be the colour of an old amber
- * terminal), and monospace "code" details: // comments, file paths, a cursor.
+ * The look: a quiet notebook with a programmer's habits. Cream paper (light)
+ * or a deep navy night mode (dark), one blue accent colour in both, and
+ * monospace "code" details: // comments, file paths, a cursor.
  *
  * Fonts: Bricolage Grotesque for headings (already installed), the phone's own
  * fonts for body text, and the phone's own monospace font for the code bits.
@@ -26,11 +25,11 @@
   --ink-soft: #5f5646;
   --line: #e0d5bd;
   --grid-dot: #d6caae;
-  --accent: #b83f0a;        /* text-safe on --bg and --surface (meets 4.5:1) */
-  --accent-strong: #8f300a;
-  --accent-block: #ee7a1f;  /* large blocks, bars and backgrounds only */
-  --accent-tint: #f8e3c3;
-  --on-accent: #2a1f12;
+  --accent: #1d4ed8;        /* blue; text-safe on --bg and --surface (meets 4.5:1) */
+  --accent-strong: #1e3a8a;
+  --accent-block: #2563eb;  /* large blocks, bars and backgrounds only */
+  --accent-tint: #dde6f7;
+  --on-accent: #ffffff;
   --warn-bg: #f8e7ab;
   --warn-ink: #6b3010;
 
@@ -43,18 +42,18 @@
 }
 
 :root[data-theme='dark'] {
-  /* dark: terminal */
-  --bg: #12100e;
-  --surface: #1b1815;
-  --ink: #d9d2c7;           /* softened from #f3ede4: about 12:1 on --bg, less glare on a dark screen */
-  --ink-soft: #a89e92;
-  --line: #342e28;
-  --grid-dot: #2e2823;
-  --accent: #fb923c;
-  --accent-strong: #fdba74;
-  --accent-block: #ea580c;
-  --accent-tint: #2f1f12;
-  --on-accent: #12100e;
+  /* dark: deep navy night mode, with cream-coloured text so it matches the light theme */
+  --bg: #0e1320;
+  --surface: #161d2e;
+  --ink: #e6e0d0;           /* cream text, about 13:1 on --bg */
+  --ink-soft: #a9b0c2;
+  --line: #28324a;
+  --grid-dot: #1f283c;
+  --accent: #8ab4ff;
+  --accent-strong: #b5cfff;
+  --accent-block: #3b6fe0;
+  --accent-tint: #1a2744;
+  --on-accent: #ffffff;
   --warn-bg: #3a2a0c;
   --warn-ink: #fde68a;
   color-scheme: dark;

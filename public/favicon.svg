@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
   <title>FreshKit</title>
-  <rect width="48" height="48" rx="11" fill="#f97316"/>
+  <rect width="48" height="48" rx="11" fill="#2563eb"/>
   <g transform="translate(4.8 5.6) scale(0.8)">
     <path d="M17 14V10H31V14" fill="none" stroke="#1a1714" stroke-width="4.5" stroke-linejoin="round"/>
     <rect x="4" y="14" width="40" height="28" rx="7" fill="#1a1714"/>
     <g transform="rotate(-14 24 25)">
-      <path d="M24 19 36 24.5 24 30 12 24.5Z" fill="#f97316"/>
-      <path d="M18 28V32.5Q24 36 30 32.5V28" fill="none" stroke="#f97316" stroke-width="3"/>
-      <path d="M36 24.5V32" stroke="#f97316" stroke-width="2.6"/>
-      <circle cx="36" cy="33.5" r="2.2" fill="#f97316"/>
+      <path d="M24 19 36 24.5 24 30 12 24.5Z" fill="#2563eb"/>
+      <path d="M18 28V32.5Q24 36 30 32.5V28" fill="none" stroke="#2563eb" stroke-width="3"/>
+      <path d="M36 24.5V32" stroke="#2563eb" stroke-width="2.6"/>
+      <circle cx="36" cy="33.5" r="2.2" fill="#2563eb"/>
     </g>
   </g>
 </svg>

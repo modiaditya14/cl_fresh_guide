@@ -166,7 +166,7 @@ const popupText = {
         popupBody.append(heading, list);
       }
 
-      const marker = new maplibregl.Marker({ color: pin.verified ? '#c2410c' : '#6b7280' })
+      const marker = new maplibregl.Marker({ color: pin.verified ? '#2563eb' : '#6b7280' })
         .setLngLat([pin.lng, pin.lat])
         .setPopup(new maplibregl.Popup({ offset: 24 }).setDOMContent(popupBody))
         .addTo(map);
