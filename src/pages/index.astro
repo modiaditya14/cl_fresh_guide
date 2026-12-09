@@ -1,6 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import ThisWeek from '../components/ThisWeek.astro';
+import Figure from '../components/Figure.astro';
+import campusPhoto from '../assets/campus-aerial.webp';
 import { SITE } from '../config/site';
 import { VISIBLE_SECTIONS, TIMELINE } from '../config/sections';
 import { getGuidePages, guideUrl } from '../lib/content';
@@ -16,11 +18,18 @@ const tools = [
 ];
 ---
 <Base title={SITE.name}>
+  <!-- The faint campus outline sits behind the top of the page (see .home-top below). -->
+  <div class="home-top">
   <!-- Short intro. Regular readers come for "This week" and the timeline, so those sit right below. -->
   <section class="wrap masthead" aria-labelledby="hero-h">
-    <p class="kicker">{t('home.edition')} {SITE.edition}</p>
-    <h1 id="hero-h" class="hero-title">{t('home.title0')} {t('home.title1')} <span class="scribble">{t('home.title2')}</span></h1>
-    <p class="hero-lede">{t('home.lede')}</p>
+    <div class="masthead-text">
+      <p class="kicker">{t('home.edition')} {SITE.edition}</p>
+      <h1 id="hero-h" class="hero-title">{t('home.title0')} {t('home.title1')} <span class="scribble">{t('home.title2')}</span></h1>
+      <p class="hero-lede">{t('home.lede')}</p>
+    </div>
+    <div class="masthead-photo">
+      <Figure src={campusPhoto} alt={t('home.photoAlt')} />
+    </div>
   </section>
 
   <div class="wrap home-grid">
@@ -66,6 +75,8 @@ const tools = [
     </section>
   </div>
 
+  </div>
+
   <section class="wrap index" aria-labelledby="sec-h">
     <h2 id="sec-h" class="block-title">{t('home.browse')}</h2>
     <ol class="index-list">
@@ -85,8 +96,36 @@ const tools = [
 </Base>
 
 <style>
+  /*
+   * Background: building outlines of the real campus, from public/campus-footprints.svg (made by
+   * scripts/make-campus-footprints.mjs from OpenStreetMap data). It is a mask filled with a faint
+   * theme tint, so light and dark mode both work, and it fades out towards the bottom.
+   */
+  .home-top { position: relative; isolation: isolate; }
+  .home-top::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: var(--map-tint);
+    -webkit-mask-image: url('/campus-footprints.svg'), linear-gradient(#000 45%, transparent 95%);
+    mask-image: url('/campus-footprints.svg'), linear-gradient(#000 45%, transparent 95%);
+    -webkit-mask-size: min(72rem, 160vw) auto, 100% 100%;
+    mask-size: min(72rem, 160vw) auto, 100% 100%;
+    -webkit-mask-position: right -6rem top -2rem, 0 0;
+    mask-position: right -6rem top -2rem, 0 0;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+  @media print { .home-top::before { display: none; } }
+
   /* ---------- Masthead: kept short on purpose ---------- */
-  .masthead { padding: var(--space-4) 0 var(--space-4); }
+  .masthead { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-4) 0; }
+  .masthead-photo { --ratio: 5 / 2; }
+  @media (min-width: 56rem) {
+    /* A small photo beside the text, level with its bottom edge, so the intro stays short. */
+    .masthead { grid-template-columns: minmax(0, 1fr) 22rem; gap: var(--space-5); align-items: end; }
+    .masthead-photo { --ratio: 2 / 1; }
+  }
   .hero-title {
     font-size: clamp(1.9rem, 1rem + 3vw, 3rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.025em;
     margin: var(--space-2) 0 var(--space-2); max-width: 24ch;

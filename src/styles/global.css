@@ -34,6 +34,8 @@
   --on-accent: #faf7f0;     /* text that sits ON an accent fill */
   /* A pale highlighter tint of the accent, for marked-up text. Derived, not a new colour. */
   --accent-wash: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  /* The faint grey-brown of the campus outline drawn behind the home page. */
+  --map-tint: color-mix(in srgb, var(--muted) 17%, var(--bg));
   color-scheme: light;
 
   /* ---- Fonts ---- */
