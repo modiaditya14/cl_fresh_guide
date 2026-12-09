@@ -8,7 +8,7 @@ The website is the source of truth. The PDF is generated from the same content.
 
 ## Run it on your computer
 
-Needs Node.js 22.23 or newer.
+Needs Node.js 22.23.4 or newer (the project uses Node 24, per `.node-version`).
 
 ```sh
 npm install
@@ -38,3 +38,15 @@ npm run build:preview  # preview build: drafts visible, plus /tracker/
 - **Draft → in-review → published:** the live site shows only published pages. Preview builds show everything, with a banner.
 - **Hosting:** Cloudflare Pages (free). Every branch gets its own preview link, which is where seniors review.
 - **Second language later:** content sits in `en/` folders, and interface text in `src/i18n/en.json`.
+
+## Status
+
+Phase 1 (foundations) of the build, over winter break 2026. The site skeleton, content schemas, calendar, tracker and starter pages are in place. Content is still being drafted, and the site is not public yet. Launch is targeted for early July 2027.
+
+## Licence and ownership
+
+Not final. The suggested licences are CC BY-SA 4.0 for the content and MIT for the code. The repo is on a personal account for now and will move to a shared organisation before launch.
+
+## For AI assistants
+
+`CLAUDE.md` holds the working rules for Claude Code, including the non-negotiable content rules.

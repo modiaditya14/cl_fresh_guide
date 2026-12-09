@@ -1,0 +1,150 @@
+{
+ "type": "FeatureCollection",
+ "attribution": "© OpenStreetMap contributors (ODbL). Downloaded once via Overpass API, 9 Dec 2026.",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 321132996,
+    "key": "Swatantrata Bhavan",
+    "label": "Swatantrata Bhavan",
+    "osm_name": "Swatantrata Bhavan"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     82.994524,
+     25.260648
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 321637193,
+    "key": "LT1",
+    "label": "Lecture theatre 1",
+    "osm_name": "LT1"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     82.990906,
+     25.260259
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 321637206,
+    "key": "Mechanical",
+    "label": "Department of Mechanical Engineering",
+    "osm_name": "Department of Mechanical Engineering"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     82.991609,
+     25.261698
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 321637220,
+    "key": "Civil",
+    "label": "Department of Civil and Electrical Engineering",
+    "osm_name": "Depaartment of Civil and Electrical Engineering"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     82.991885,
+     25.26254
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 322485378,
+    "key": "LT3",
+    "label": "Lecture theatre 3",
+    "osm_name": "Lecture Theater 3, IIT (BHU)"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     82.992576,
+     25.258862
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 323261249,
+    "key": "Civil",
+    "label": "Department of Civil Engineering",
+    "osm_name": "Department of Civil Engineering"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     82.991276,
+     25.262832
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 867983168,
+    "key": "LT2",
+    "label": "Lecture theatre 2 (LT 2)",
+    "osm_name": "Lecture theater Complex (LT 2)"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     82.993814,
+     25.261945
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 1170508902,
+    "key": "PC Ray Hostel",
+    "label": "Prafulla Chandra Ray Hostel",
+    "osm_name": "Prafulla Chandra Ray Hostel"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     82.984941,
+     25.265243
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 12633801995,
+    "key": "ABLT-4?",
+    "label": "ABLT-4 (unclear, check on campus)",
+    "osm_name": "ablt-4"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     82.9884574,
+     25.2628414
+    ]
+   }
+  }
+ ]
+}
