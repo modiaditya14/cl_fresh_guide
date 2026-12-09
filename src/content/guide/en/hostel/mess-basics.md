@@ -1,6 +1,6 @@
 ---
-title: "Mess life: timings, menus and complaints"
-description: "How the mess works and how to make the most of it."
+title: "Mess life: fees, timings and complaints"
+description: "How the hostel mess works, what you pay, and what to do when the food is bad."
 section: hostel
 timeline: week-1
 owner: editor
@@ -8,15 +8,56 @@ lastChecked: 2026-12-09
 status: draft
 reviewedBy: []
 opinion: false
-sources: []
+sources:
+  - label: "IIT (BHU) Fee structure, B.Tech 2025-26 (PDF): mess advance note"
+    url: https://iitbhu.ac.in/sites/default/files/institute/academics/fresher/doc/fee_structure_2025-26.pdf
+  - label: "IIT (BHU) Important instructions for freshers 2026-27 (PDF)"
+    url: https://profileregistration.iitbhu.ac.in/static/profile_doc/freshers_instructions.pdf
 ---
 
-> **Writing brief (delete this box when you start).** This page should cover:
->
-> - Mess timings (these change: keep `lastChecked` honest).
-> - How mess fees, rebates and leave work, with the official source.
-> - How to raise a complaint, and who to go to.
+Every hostel has its own mess, and you eat in your hostel's mess. You'll be there four times a day, so it's worth knowing how it works.
 
-[[ Write the page here, in the voice of a friendly senior. ]]
+## What you pay
 
-TODO: first draft.
+Hostel students pay a **Mess Advance Charge of ₹16,500 every semester**, on top of the academic fee (2025-26 and 2026-27 figures). It's an advance: the mess is billed against it.
+
+That works out to roughly **₹3,500–4,000 a month**, or about ₹120 a day for four meals.
+
+## How it's run
+
+Each hostel's mess is run by a **contractor**, overseen by the warden and a **student mess committee** elected from the hostel.
+
+Typical timings:
+
+| Meal | Time |
+|---|---|
+| Breakfast | 7:30 – 9:30 am |
+| Lunch | 12:00 – 2:30 pm |
+| Snacks | 5:00 – 6:00 pm |
+| Dinner | 8:00 – 10:00 pm |
+
+If you have a lab or class straight through lunch, ask a friend to check whether the mess will keep a plate aside.
+
+## Extras and the canteen
+
+Most messes sell **extras** (eggs, paneer, a special dish), charged separately on your mess account. Each hostel also has a canteen for late-night maggi, chai and paratha, which you pay for with UPI or cash.
+
+## Mess rebate (going home)
+
+At most IITs, if you're away for several days in a row (going home, a fest elsewhere) you can apply for a **rebate** so you aren't charged for those days. You usually have to apply **before** you leave.
+
+## When the food is bad
+
+1. Tell the **mess committee member** or mess secretary on your floor or wing. Most things get fixed this way.
+2. Write it in the **complaint register** kept in the mess.
+3. If nothing changes, go to the **warden**.
+
+Be specific: the date, the meal and what was wrong. "Dal was watery at dinner on Tuesday" gets fixed faster than "food is bad".
+
+## Honest advice
+
+- **Don't skip breakfast** for the first month. It's the meal people give up first and regret by mid-sems.
+- Eating outside every night adds up fast.
+- If you have a medical diet need, talk to the warden early.
+
+TODO: confirm the guesses on this page. They are listed in CHECKLIST.md, section B.
