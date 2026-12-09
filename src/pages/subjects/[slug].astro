@@ -1,7 +1,7 @@
 ---
 import { render } from 'astro:content';
 import Article from '../../layouts/Article.astro';
-import { getSubjects, splitId } from '../../lib/content';
+import { getSubjects, splitId, subjectUrl } from '../../lib/content';
 
 export async function getStaticPaths() {
   return (await getSubjects()).map((s) => ({ params: { slug: splitId(s.id).slug }, props: { subject: s } }));
@@ -9,13 +9,16 @@ export async function getStaticPaths() {
 const { subject } = Astro.props;
 const { Content } = await render(subject);
 const d = subject.data;
+const all = await getSubjects();
+const rail = { title: 'Subject explorer', href: '/subjects/', items: all.map((s) => ({ label: `${s.data.code} ${s.data.title}`, href: subjectUrl(s), current: s.id === subject.id })) };
 ---
 <Article
   title={`${d.code} ${d.title}`}
   crumbs={[{ label: 'Home', href: '/' }, { label: 'Subject explorer', href: '/subjects/' }]}
-  kicker={`Semester ${d.semester} · ${d.credits} credits${d.ltp ? ` · L-T-P ${d.ltp}` : ''}`}
+  kicker={`Semester ${d.semester}, ${d.credits} credits${d.ltp ? `, L-T-P ${d.ltp}` : ''}`}
   meta={d}
   sources={d.sources}
+  rail={rail}
 >
   <Content />
   {d.contributors.length > 0 && <p class="small muted">With experiences from {d.contributors.join(', ')}.</p>}

@@ -1,173 +1,369 @@
 ---
 import Base from '../layouts/Base.astro';
 import ThisWeek from '../components/ThisWeek.astro';
+import { Image } from 'astro:assets';
+import Icon from '../components/Icon.astro';
 import { SITE } from '../config/site';
 import { VISIBLE_SECTIONS, TIMELINE } from '../config/sections';
-import { getGuidePages, getSubjects, guideUrl } from '../lib/content';
+import { getGuidePages, getSubjects, getPlaces, guideUrl, subjectUrl, placeUrl, splitId } from '../lib/content';
+import { buildPlan } from '../lib/plan';
+import { PHOTOS } from '../lib/photos';
 import { t } from '../i18n';
 
 const pages = await getGuidePages();
 const subjects = await getSubjects();
+const places = await getPlaces();
 const byTimeline = Object.fromEntries(TIMELINE.map((s) => [s.id, pages.filter((p) => p.data.timeline === s.id)]));
 const countBySection = Object.fromEntries(VISIBLE_SECTIONS.map((s) => [s.id, pages.filter((p) => p.data.section === s.id).length]));
-const features = [
-  { href: '/map/', path: '/map', title: t('home.featureMap'), blurb: t('home.featureMapBlurb') },
-  { href: '/subjects/', path: '/subjects', title: t('home.featureSubjects'), blurb: t('home.featureSubjectsBlurb') },
-  { href: '/events/', path: '/events', title: t('home.featureCalendar'), blurb: t('home.featureCalendarBlurb') },
-];
+const startHref = byTimeline['week-1'][0] ? guideUrl(byTimeline['week-1'][0]) : '#timeline';
+
+// The campus plan, drawn at build time from the map's own building data.
+const plan = buildPlan(places.map((p) => ({ lat: p.data.lat, lng: p.data.lng })));
+// Pins that carry a permanent name on wider screens, with short labels so they stay readable.
+const short: Record<string, string> = {
+  'main-library': 'Main Library', 'gymkhana': 'Gymkhana', 'student-health-centre': 'Health Centre', 'hyderabad-gate': 'Hyderabad Gate',
+  'pc-ray-hostel': 'PC Ray Hostel', 'gsmc-hostel': 'GSMC Hostel', 'swatantrata-bhavan': 'Swatantrata Bhavan', 'rajputana-ground': 'Rajputana Ground',
+};
+const named = new Set(['main-library', 'gymkhana', 'student-health-centre', 'hyderabad-gate', 'pc-ray-hostel', 'gsmc-hostel']);
+const labelLeft = new Set(['gsmc-hostel', 'hyderabad-gate']);
+const L = plan.layers;
+const pins = places.map((p, n) => ({ n, slug: splitId(p.id).slug, title: short[splitId(p.id).slug] ?? p.data.title, verified: p.data.pinVerified, url: placeUrl(p), ...plan.at(p.data.lat, p.data.lng) }));
+
+const viewBox = `0 0 ${plan.width} ${plan.height}`;
+// A scale bar that is true to the drawing: 200 m.
+const scalePct = ((200 / plan.metersPerUnit) / plan.width) * 100;
+
+const tiles = [
+  { href: startHref, icon: 'flag', title: t('home.tileWeek'), blurb: t('home.tileWeekBlurb') },
+  { href: '/map/', icon: 'pin', title: t('home.tileMap'), blurb: t('home.tileMapBlurb') },
+  { href: '/subjects/', icon: 'book', title: t('home.tileSubjects'), blurb: t('home.tileSubjectsBlurb') },
+  { href: '/events/', icon: 'calendar', title: t('home.tileCalendar'), blurb: t('home.tileCalendarBlurb') },
+] as const;
+const sectionIcon = { campus: 'pin', academics: 'book', hostel: 'home', clubs: 'users', events: 'calendar', 'cse-roadmap': 'code', safety: 'shield' } as const;
+const hero = PHOTOS.electrical, band = PHOTOS.campus;
 ---
-<Base title={SITE.name}>
-  <section class="hero">
-    <div class="wrap">
-      <p class="hero-prompt mono">{t('home.prompt')} <span class="hl">{SITE.edition}</span></p>
-      <h1 class="hero-title">{t('home.title1')}<br /><span class="soft">{t('home.title2')}</span><span class="cursor" aria-hidden="true"></span></h1>
-      <p class="hero-lede">{SITE.tagline}</p>
+<Base title={SITE.name} photoCredits>
+  <!-- The campus map is drawn once and used twice: faint behind the hero, and in full on the plan below.
+       Colours come from CSS variables set where it is used. -->
+  <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <path id="pl-green" d={L.green} />
+      <path id="pl-water" d={L.water} />
+      <path id="pl-streams" d={L.streams} fill="none" />
+      <path id="pl-roads" d={L.roads} fill="none" />
+      <path id="pl-paths" d={L.paths} fill="none" />
+      <path id="pl-buildings" d={L.buildings} />
+      <g id="plan-map" stroke-linecap="round" stroke-linejoin="round">
+        <use href="#pl-green" style="fill: var(--p-green)" />
+        <use href="#pl-water" style="fill: var(--p-water)" />
+        <use href="#pl-streams" style="stroke: var(--p-water); stroke-width: 2.5" />
+        <use href="#pl-paths" style="stroke: var(--p-path); stroke-width: 1.1" />
+        <use href="#pl-roads" style="stroke: var(--p-casing); stroke-width: 6.5" />
+        <use href="#pl-roads" style="stroke: var(--p-road); stroke-width: 4" />
+        <use href="#pl-buildings" style="fill: var(--p-building)" />
+      </g>
+    </defs>
+  </svg>
+
+  <div class="hero-wrap">
+  <div class="hero-bg" aria-hidden="true">
+    <svg class="hero-plan" viewBox={viewBox} focusable="false">
+      <use href="#plan-map" />
+    </svg>
+  </div>
+  <section class="wrap hero" aria-labelledby="hero-h">
+    <div class="hero-copy">
+      <h1 id="hero-h" class="hero-title">
+        <span class="line"><span>Your first year,</span></span>
+        <span class="line"><span>in order.</span></span>
+      </h1>
+      <p class="hero-lede">{t('home.lede')}</p>
       <div class="hero-actions">
-        <a class="btn btn--solid" href="#timeline">{t('home.ctaStart')} <span aria-hidden="true">↓</span></a>
-        <a class="btn" href="/map/">{t('home.ctaMap')}</a>
+        <a class="btn" href={startHref}>{t('home.ctaStart')}</a>
+        <a class="btn btn--quiet" href="/map/">{t('home.ctaMap')}</a>
       </div>
-      <p class="stats mono">
-        <span><b>{pages.length}</b> {t('home.statPages')}</span>
-        <span><b>{subjects.length}</b> {t('home.statSubjects')}</span>
-        <span><b>{VISIBLE_SECTIONS.length}</b> {t('home.statSections')}</span>
-      </p>
+    </div>
+    <figure class="hero-photo">
+      <Image class="hero-img" src={hero.img} alt={hero.alt} widths={[640, 960, 1280, 1600]} sizes="(min-width: 62rem) 42vw, 100vw" loading="eager" fetchpriority="high" />
+      <span class="photo-chip"><Icon name="pin" size={16} />{hero.title}</span>
+      <figcaption class="photo-credit">{t('home.photoBy')}: <a href={hero.page} rel="noopener">{hero.credit}</a>, {hero.licence}</figcaption>
+    </figure>
+  </section>
+  </div>
+
+  <section class="wrap strip-block" aria-label={t('home.nextUp')}>
+    <ThisWeek upcoming limit={4} layout="strip" heading={t('home.nextUp')} />
+  </section>
+
+  <section class="wrap block" aria-labelledby="start-h">
+    <div class="block-head reveal">
+      <h2 id="start-h">{t('home.startTitle')}</h2>
+    </div>
+    <ul class="tiles">
+      {tiles.map((tile, i) => (
+        <li class={['reveal', 'reveal-2', 'reveal-3', 'reveal'][i]}>
+          <a class="tile" href={tile.href}>
+            <span class="tile-icon"><Icon name={tile.icon} size={24} /></span>
+            <span class="tile-title">{tile.title}</span>
+            <span class="tile-blurb">{tile.blurb}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section id="timeline" class="wrap block" aria-labelledby="tl-h">
+    <div class="block-head block-head--row reveal">
+      <h2 id="tl-h">{t('timeline.title')}</h2>
+      <p class="lede">{t('timeline.lede')}</p>
+    </div>
+    <div class="stages">
+      {TIMELINE.map((stage, i) => (
+        <div class:list={['card', 'stage', ['reveal', 'reveal-2', 'reveal-3'][i]]}>
+          <div class="stage-label">
+            <h3>{stage.title}</h3>
+            <p class="muted small">{stage.blurb}</p>
+          </div>
+          {byTimeline[stage.id].length === 0
+            ? <p class="muted">{t('home.soon')}</p>
+            : (
+              <ul class="rows">
+                {byTimeline[stage.id].map((p) => (
+                  <li>
+                    <a class="row-link" href={guideUrl(p)}>
+                      <span class="row-title">{p.data.title}</span>
+                      {p.data.status !== 'published' && <span class="row-side"><span class="tag tag--draft">{t(`status.${p.data.status}`)}</span></span>}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </div>
+      ))}
     </div>
   </section>
 
-  <div class="wrap home-grid">
-    <section id="timeline" class="timeline" aria-labelledby="tl-h">
-      <div class="section-label"><span class="mono">// {t('home.timelineLabel')}</span></div>
-      <h2 id="tl-h">{t('timeline.title')}</h2>
-      <ol class="tl">
-        {TIMELINE.map((stage, i) => (
-          <li class="tl-stage">
-            <span class="tl-node" aria-hidden="true"></span>
-            <div class="tl-label">
-              <span class="tl-num mono">0{i + 1}</span>
-              <h3>{stage.title}</h3>
-              <p>{stage.blurb}</p>
-            </div>
-            <ul class="tl-pages">
-              {byTimeline[stage.id].length === 0 && <li class="muted small">{t('home.soon')}</li>}
-              {byTimeline[stage.id].map((p) => (
-                <li>
-                  <a href={guideUrl(p)}>{p.data.title}</a>
-                  {p.data.status !== 'published' && <span class="tag tag--draft">{t(`status.${p.data.status}`)}</span>}
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ol>
-    </section>
-
-    <aside class="side">
-      <ThisWeek />
-      <div class="section-label"><span class="mono">// {t('home.toolsLabel')}</span></div>
-      <div class="features">
-        {features.map((f) => (
-          <a class="card feature" href={f.href}>
-            <span class="card-path">{f.path}</span>
-            <h3>{f.title}</h3>
-            <p>{f.blurb}</p>
-            <span class="arrow feature-arrow" aria-hidden="true">→</span>
+  <section class="wrap block block--split" aria-labelledby="plan-h">
+    <div class="block-head reveal">
+      <h2 id="plan-h">{t('home.planTitle')}</h2>
+      <p class="lede">{t('home.planLede')}</p>
+      <p class="muted small">{t('home.planCount').replace('{n}', String(places.length))} {t('home.planLegend')}</p>
+      <a class="btn btn--quiet" href="/map/">{t('home.planOpen')}</a>
+    </div>
+    <div class="card plan-card reveal-2" data-ui>
+      <div class="plan" style={`--w:${plan.width};--h:${plan.height}`}>
+        <svg viewBox={viewBox} aria-hidden="true" focusable="false"><use href="#plan-map" /></svg>
+        {pins.map((p) => (
+          <a class:list={['pin', { 'pin--named': named.has(p.slug), 'pin--left': labelLeft.has(p.slug), 'pin--unchecked': !p.verified }]} href={p.url} style={`left:${p.left};top:${p.top};--n:${p.n}`}>
+            <span class="pin-dot"></span>
+            <span class="pin-label">{p.title}</span>
           </a>
         ))}
+        <p class="plan-title">IIT (BHU), Varanasi</p>
+        <svg class="plan-north" viewBox="0 0 24 32" width="22" height="30" role="img" aria-label={t('home.planNorth')}><path d="M12 2 20 26 12 20 4 26Z" /><text x="12" y="32" text-anchor="middle">N</text></svg>
+        <div class="plan-scale" style={`width:${scalePct.toFixed(1)}%`}><span>200 m</span></div>
       </div>
-    </aside>
-  </div>
-
-  <section class="wrap sections" aria-labelledby="sec-h">
-    <div class="section-label"><span class="mono">// {t('home.browseLabel')}</span></div>
-    <h2 id="sec-h">{t('home.browse')}</h2>
-    <div class="grid">
-      {VISIBLE_SECTIONS.map((s) => (
-        <a class="card" href={`/${s.id}/`}>
-          <span class="card-path">/{s.id}</span>
-          <h3>{s.title}</h3>
-          <p>{s.blurb}</p>
-          <span class="card-foot">
-            {countBySection[s.id] > 0 && <span>{countBySection[s.id]} {countBySection[s.id] === 1 ? t('card.page') : t('card.pages')}</span>}
-            <span class="arrow" aria-hidden="true">→</span>
-          </span>
-        </a>
-      ))}
     </div>
+  </section>
+
+  <section class="wrap band reveal" aria-label={band.title}>
+    <figure>
+      <Image class="band-img" src={band.img} alt={band.alt} widths={[800, 1280, 1920]} sizes="(min-width: 76rem) 76rem, 100vw" loading="lazy" />
+      <figcaption class="photo-credit">{band.title}. {t('home.photoBy')}: <a href={band.page} rel="noopener">{band.credit}</a>, {band.licence}</figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap block block--split" aria-labelledby="subj-h">
+    <div class="block-head reveal">
+      <h2 id="subj-h">{t('home.subjectsTitle')}</h2>
+      <p class="lede">{t('home.subjectsLede')}</p>
+      <a class="btn btn--quiet" href="/subjects/">{t('home.subjectsAll')}</a>
+    </div>
+    <div class="card table-wrap reveal-2" data-ui>
+      <table class="table">
+        <thead>
+          <tr><th scope="col">{t('home.colCode')}</th><th scope="col">{t('home.colCourse')}</th><th scope="col" class="num">{t('home.colCredits')}</th><th scope="col" class="num">{t('home.colSemester')}</th></tr>
+        </thead>
+        <tbody>
+          {subjects.map((s) => (
+            <tr>
+              <td class="num">{s.data.code}</td>
+              <td><a href={subjectUrl(s)}>{s.data.title}</a></td>
+              <td class="num">{s.data.credits}</td>
+              <td class="num">{s.data.semester}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="wrap block" aria-labelledby="topics-h">
+    <div class="block-head reveal">
+      <h2 id="topics-h">{t('home.browseTitle')}</h2>
+    </div>
+    <ul class="topics">
+      {VISIBLE_SECTIONS.map((s) => (
+        <li class="reveal">
+          <a class="topic" href={`/${s.id}/`}>
+            <span class="topic-icon"><Icon name={sectionIcon[s.id as keyof typeof sectionIcon] ?? 'spark'} size={22} /></span>
+            <span class="topic-title">{s.title}</span>
+            <span class="topic-blurb">{s.blurb}</span>
+            <span class="topic-count num">{countBySection[s.id]} {countBySection[s.id] === 1 ? t('card.page') : t('card.pages')}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   </section>
 </Base>
 
 <style>
-  .hero {
-    padding: clamp(2.75rem, 9vw, 6rem) 0 clamp(2.5rem, 7vw, 4.5rem);
-    border-bottom: 1px solid var(--line);
-    position: relative; isolation: isolate;
+  .defs { position: absolute; }
+
+  /* ----- hero ----- */
+  .hero { position: relative; isolation: isolate; display: grid; gap: 2.5rem var(--gap); padding: clamp(2rem, 5vw, 4rem) 0 clamp(2rem, 5vw, 3rem); align-items: center; }
+  @media (min-width: 62rem) { .hero { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 4rem; } }
+
+  /* The campus map behind the hero: roads, buildings, landmarks named so it reads as a map. */
+  .hero-wrap { position: relative; isolation: isolate; overflow: clip; }
+  .hero-bg { position: absolute; z-index: -1; right: -6%; top: 50%; translate: 0 -50%; width: min(72rem, 130%); pointer-events: none; }
+  .hero-plan {
+    width: 100%; height: auto;
+    --p-green: color-mix(in oklab, var(--map-green) 45%, transparent);
+    --p-water: color-mix(in oklab, var(--map-water) 60%, transparent);
+    --p-casing: transparent;
+    --p-road: color-mix(in oklab, var(--ink) 9%, transparent);
+    --p-path: color-mix(in oklab, var(--ink) 8%, transparent);
+    --p-building: color-mix(in oklab, var(--ink) 15%, transparent);
   }
-  /* Graph-paper dots behind the hero, fading out towards the bottom. */
-  .hero::before {
-    content: ''; position: absolute; inset: 0; z-index: -1;
-    background-image: radial-gradient(var(--grid-dot) 1.2px, transparent 1.2px);
-    background-size: 22px 22px;
-    -webkit-mask-image: linear-gradient(#000 40%, transparent);
-    mask-image: linear-gradient(#000 40%, transparent);
-  }
-  .hero-prompt {
-    display: inline-block; margin: 0; font-size: clamp(0.75rem, 2.4vw, 0.9rem); color: var(--ink-soft);
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.4em 0.7em;
-  }
-  .hl { color: var(--accent); font-weight: 700; }
-  .hero-title { font-size: clamp(2.7rem, 11vw, 6.25rem); line-height: 0.95; letter-spacing: -0.045em; margin: 1rem 0 1.25rem; }
-  .hero-title .soft { color: var(--ink-soft); font-weight: 500; }
-  .hero-title .cursor { height: 0.75em; width: 0.4em; margin-left: 0.12em; }
-  .hero-lede { font-size: clamp(1.05rem, 2.6vw, 1.3rem); max-width: 34rem; margin: 0 0 1.75rem; }
+
+  .hero-title { font-size: var(--step-display); line-height: 1; letter-spacing: -0.045em; }
+  .hero-title .line { display: block; overflow: hidden; padding-bottom: 0.1em; margin-bottom: -0.1em; }
+  .hero-title .line > span { display: block; }
+  .hero-lede { margin: 1.5rem 0 2rem; font-size: var(--step-lead); line-height: 1.45; max-width: 30ch; color: var(--ink-soft); }
   .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0 1.25rem; border-radius: 10px;
-    font-weight: 650; text-decoration: none; border: 1.5px solid var(--ink); color: var(--ink); background: var(--bg);
-  }
-  .btn:hover { color: var(--ink); box-shadow: 3px 3px 0 var(--accent-block); transform: translate(-1px, -1px); }
-  .btn--solid { background: var(--ink); color: var(--bg); }
-  .btn--solid:hover { color: var(--bg); }
-  .stats { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 2rem 0 0; font-size: 0.8rem; color: var(--ink-soft); }
-  .stats b { color: var(--ink); font-weight: 700; }
 
-  .home-grid { display: grid; gap: 2.5rem; margin-top: 2.75rem; }
-  @media (min-width: 60rem) { .home-grid { grid-template-columns: 1.6fr 1fr; align-items: start; } .side { position: sticky; top: 5rem; } }
-  .timeline h2, .sections h2 { margin: 0 0 1.5rem; }
-  .section-label { margin-bottom: 0.35rem; }
-
-  /* Timeline drawn like a commit graph: a line with a node per stage. */
-  .tl { list-style: none; margin: 0; padding: 0; position: relative; }
-  .tl::before {
-    content: ''; position: absolute; left: 0.45rem; top: 0.6rem; bottom: 0.6rem;
-    border-left: 2px solid var(--line);
+  .hero-photo { position: relative; margin: 0; }
+  .photo-credit {
+    position: absolute; right: 0.75rem; bottom: 0.75rem; max-width: calc(100% - 1.5rem); padding: 0.3rem 0.7rem; border-radius: 999px;
+    background: color-mix(in oklab, var(--card) 92%, transparent); color: var(--ink); font-size: 0.8125rem; line-height: 1.3;
   }
-  .tl-stage { position: relative; display: grid; gap: 0.75rem 1.5rem; padding: 0 0 2rem 2.1rem; }
-  .tl-stage:last-child { padding-bottom: 0; }
-  @media (min-width: 40rem) { .tl-stage { grid-template-columns: 13rem 1fr; } }
-  .tl-node {
-    position: absolute; left: 0; top: 0.3rem; width: 0.95rem; height: 0.95rem; border-radius: 50%;
-    background: var(--bg); border: 2px solid var(--accent-block);
+  .hero-img { width: 100%; aspect-ratio: 5 / 4; object-fit: cover; border-radius: var(--radius-lg); background: var(--surface-2); }
+  .photo-chip {
+    position: absolute; left: 1rem; top: 1rem; display: inline-flex; align-items: center; gap: 0.45rem;
+    padding: 0.45rem 0.85rem; border-radius: 999px; background: var(--card); color: var(--ink); box-shadow: var(--shadow-1);
+    font-size: var(--step-small); font-weight: 600;
   }
-  .tl-stage:first-child .tl-node { background: var(--accent-block); }
-  .tl-num { font-size: 0.78rem; color: var(--accent); }
-  .tl-label h3 { margin: 0.2rem 0 0.25rem; font-size: 1.4rem; }
-  .tl-label p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
-  .tl-pages {
-    list-style: none; margin: 0; padding: 0.35rem 1rem; display: grid; align-content: start;
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-title .line > span { animation: line-up 900ms var(--ease-out) both; }
+    .hero-title .line:nth-child(2) > span { animation-delay: 110ms; }
+    .hero-lede { animation: rise 600ms var(--ease-out) 380ms both; }
+    .hero-actions { animation: rise 600ms var(--ease-out) 460ms both; }
+    .hero-photo { animation: rise 900ms var(--ease-out) 200ms both; }
+    .hero-plan { animation: plan-in 1600ms var(--ease-out) 150ms both; }
+    @supports (animation-timeline: scroll()) {
+      .hero-bg { animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 90vh; }
+    }
   }
-  .tl-pages li { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0; border-bottom: 1px dashed var(--line); }
-  .tl-pages li:last-child { border-bottom: 0; }
-  .tl-pages a { font-weight: 600; color: var(--ink); text-decoration: none; margin-right: auto; }
-  .tl-pages a::before { content: '→ '; font-family: var(--font-mono); color: var(--accent); }
-  .tl-pages a:hover { color: var(--accent); }
+  @keyframes plan-in { from { opacity: 0; transform: scale(1.05); } to { opacity: 1; transform: none; } }
+  @keyframes drift { to { transform: translateY(-4rem); } }
 
-  .side { display: grid; gap: 1rem; }
-  .side .section-label { margin: 1rem 0 0; }
-  .features { display: grid; gap: 0.75rem; }
-  .feature { padding-right: 2.75rem; }
-  .feature h3 { font-size: 1.1rem; margin-bottom: 0.15rem; }
-  .feature-arrow { position: absolute; right: 1.1rem; top: 50%; translate: 0 -50%; }
+  .strip-block { padding-bottom: 0; }
 
-  .sections { margin-top: 4rem; }
+  /* ----- sections ----- */
+  .block { display: grid; gap: 2rem var(--gap); padding-top: var(--section-gap); }
+  @media (min-width: 62rem) {
+    .block--split { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 3rem; align-items: start; }
+    .block-head--row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; justify-items: stretch; }
+    .block-head--row .lede { justify-self: end; max-width: 36ch; }
+  }
+  .block-head { display: grid; gap: 1rem; justify-items: start; }
+  .block-head .lede { margin: 0; }
+
+  .tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+  .tile {
+    display: grid; gap: 0.35rem; align-content: start; height: 100%; padding: 1.4rem; text-decoration: none; color: inherit;
+    background: var(--card); border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+  }
+  .tile-icon { display: grid; place-items: center; width: 3rem; height: 3rem; margin-bottom: 0.9rem; border-radius: var(--radius); background: var(--accent-tint); color: var(--accent); transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+  .tile-title { font: 700 var(--step-lead)/1.2 var(--font-display); letter-spacing: -0.02em; }
+  .tile-blurb { color: var(--ink-soft); font-size: var(--step-small); line-height: 1.45; }
+  @media (hover: hover) and (pointer: fine) {
+    .tile:hover { transform: translateY(-4px); box-shadow: var(--shadow-2); }
+    .tile:hover .tile-icon { background: var(--accent-block); color: var(--on-accent); }
+  }
+
+  .stages { display: grid; gap: var(--gap); }
+  @media (min-width: 62rem) { .stages { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } }
+  .stage { display: grid; gap: 1.25rem; align-content: start; }
+  .stage-label h3 { font-size: var(--step-title); }
+  .stage-label p { margin-top: 0.35rem; }
+
+  /* ----- campus plan ----- */
+  .plan-card { display: grid; justify-items: center; padding: clamp(0.75rem, 2.5vw, 1.5rem); box-shadow: var(--shadow-2); background: var(--map-ground); }
+  .plan { position: relative; width: min(100%, calc(46rem * var(--w) / var(--h))); aspect-ratio: var(--w) / var(--h); }
+  .plan > svg:first-child {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    --p-green: var(--map-green); --p-water: var(--map-water); --p-casing: var(--map-casing);
+    --p-road: var(--map-road); --p-path: var(--map-path); --p-building: var(--map-building);
+  }
+  .plan-title { position: absolute; left: 0; top: 0; padding: 0.4rem 0.8rem; border-radius: 999px; background: var(--card); box-shadow: var(--shadow-1); font-size: var(--step-small); font-weight: 600; }
+  .plan-north { position: absolute; right: 0.25rem; top: 0; fill: var(--ink); color: var(--ink); }
+  .plan-north text { font: 700 8px var(--font-body); fill: var(--ink); stroke: none; }
+  .plan-scale { position: absolute; left: 0; bottom: 0; height: 0.5rem; border: 2px solid var(--ink); border-top: 0; }
+  .plan-scale span { position: absolute; left: 0; bottom: 0.65rem; font-size: var(--step-small); font-weight: 600; white-space: nowrap; }
+
+  .pin { position: absolute; width: 2rem; height: 2rem; translate: -50% -50%; display: grid; place-items: center; text-decoration: none; color: var(--ink); }
+  .pin-dot { width: 0.85rem; height: 0.85rem; border-radius: 50%; background: var(--accent-block); box-shadow: 0 0 0 2px var(--card); transition: transform var(--dur-short) var(--ease-out); }
+  .pin--unchecked .pin-dot { background: var(--ink-soft); }
+  .pin:hover .pin-dot, .pin:focus-visible .pin-dot { transform: scale(1.5); }
+  .pin-label {
+    position: absolute; left: 50%; bottom: calc(100% - 0.2rem); translate: -50% 0; z-index: 2;
+    padding: 0.3rem 0.65rem; border-radius: 999px; background: var(--ink); color: var(--bg);
+    font-size: var(--step-small); line-height: 1.2; white-space: nowrap; opacity: 0; pointer-events: none;
+    transition: opacity var(--dur-short) var(--ease-out);
+  }
+  .pin:hover, .pin:focus-visible { z-index: 3; }
+  .pin:hover .pin-label, .pin:focus-visible .pin-label { opacity: 1; }
+  @media (min-width: 48rem) {
+    .pin--named .pin-label {
+      opacity: 1; left: 1.45rem; bottom: auto; top: 50%; translate: 0 -50%;
+      background: var(--card); color: var(--ink); box-shadow: var(--shadow-1); font-weight: 600;
+    }
+    .pin--named.pin--left .pin-label { left: auto; right: 1.45rem; }
+    .pin--named:hover .pin-label, .pin--named:focus-visible .pin-label { background: var(--ink); color: var(--bg); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .pin-dot { animation: pop ease-out both; animation-timeline: view(); animation-range: entry calc(var(--n) * 1.2%) entry calc(28% + var(--n) * 1.2%); }
+    }
+  }
+
+  /* ----- photo band ----- */
+  .band { padding-top: var(--section-gap); }
+  .band figure { position: relative; margin: 0; }
+  .band-img { width: 100%; height: clamp(11rem, 28vw, 24rem); object-fit: cover; border-radius: var(--radius-lg); box-shadow: var(--shadow-1); background: var(--surface-2); }
+
+  /* ----- topics ----- */
+  .topics { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+  .topic {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 1.25rem; align-items: center;
+    padding: 1.1rem 1.25rem; margin-inline: -1.25rem; border-radius: var(--radius-lg); text-decoration: none; color: inherit;
+    transition: background-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+  }
+  .topic-icon { grid-row: span 2; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: var(--radius); background: var(--surface-2); color: var(--ink-soft); transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+  .topic-title { font: 700 var(--step-title)/1.15 var(--font-display); letter-spacing: -0.03em; }
+  .topic-blurb { color: var(--ink-soft); }
+  .topic-count { display: none; }
+  @media (min-width: 48rem) {
+    .topic { grid-template-columns: auto minmax(0, 4fr) minmax(0, 5fr) auto; }
+    .topic-icon { grid-row: auto; }
+    .topic-count { display: block; color: var(--ink-soft); font-size: var(--step-small); }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .topic:hover { background: var(--card); box-shadow: var(--shadow-1); }
+    .topic:hover .topic-icon { background: var(--accent-block); color: var(--on-accent); }
+  }
 </style>

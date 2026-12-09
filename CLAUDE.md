@@ -36,7 +36,9 @@ Run `npm run build` and `npm run check` before saying a content or code change i
   - `src/config/sections.ts`: section ids, timeline ids, place categories. **Never rename a section id once pages are live**, because it is part of the URL.
   - `src/config/site.ts`: launch switches (`indexable`, `feedbackFormUrl`, `goatcounterCode`, `staleAfterDays`).
   - `src/i18n/en.json`: interface text (buttons, labels). Put UI wording here, not hard-coded in components.
-- **Layouts and components**: `src/layouts/`, `src/components/`. Styles in `src/styles/global.css`.
+- **Layouts and components**: `src/layouts/`, `src/components/`. Styles in `src/styles/global.css` (all colours are tokens at the top of that file; light and dark are two blocks of the same tokens).
+- **Look (Dec 2026 redesign)**: graphite and sandstone red on cool paper, white raised cards, Rethink Sans (self-hosted via `@fontsource-variable/rethink-sans`), motion in CSS only and switched off for reduced motion. No monospace labels, no terminal styling. Older looks are saved in `theme-backups/`.
+- **Homepage map and photos**: `src/lib/plan.ts` draws the campus plan at build time from `public/map-data/campus-buildings.geojson` and `map-data/campus-roads.json` (refresh with `node map-data/fetch-roads.mjs`). `src/lib/photos.ts` lists the campus photographs and their credits; the files are in `src/assets/photos/` (licences in the README there). Keep the credit visible next to each photo.
 - **Draft / preview / live**: the live build shows only `status: published` pages. `IS_PREVIEW` (`PUBLIC_PREVIEW=true` or dev mode) shows everything, adds a DRAFT banner, `noindex`, and the `/tracker/` page. Cloudflare Pages sets `CF_PAGES_BRANCH`, and any non-`main` branch becomes a preview.
 
 ## Content rules (non-negotiable)

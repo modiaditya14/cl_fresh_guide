@@ -23,3 +23,11 @@ search (Nominatim) for features that are not buildings. None are checked on camp
 
 Not on OpenStreetMap, so not added yet: G7. GSMC and Rampur Lawn pins are best guesses (see each
 place file).
+
+## Roads, green areas and water (added 10 Dec 2026)
+
+`campus-roads.json` holds roads, parks/pitches and water for the same campus box, so the homepage
+plan reads as a real map. It is made by `node map-data/fetch-roads.mjs`, which downloads 4 vector
+tiles from OpenFreeMap (free, OpenStreetMap data) once and saves the result. The site reads the
+saved file at build time and never calls the tile server. Same licence as above: © OpenStreetMap
+contributors, ODbL 1.0.

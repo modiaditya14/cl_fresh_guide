@@ -1,5 +1,5 @@
 ---
-/** The strip under a page title: owner, last checked, status, opinion tag. */
+/** The strip under a page title: stage, status, opinion tag, last checked, owner. */
 import { t } from '../i18n';
 import { formatDate, isStale, type Status } from '../lib/content';
 
@@ -9,29 +9,32 @@ interface Props {
   status: Status;
   reviewedBy?: string[];
   opinion?: boolean;
+  kicker?: string;
 }
-const { owner, lastChecked, status, reviewedBy = [], opinion = false } = Astro.props;
+const { owner, lastChecked, status, reviewedBy = [], opinion = false, kicker } = Astro.props;
 const stale = isStale(lastChecked);
 ---
-<div class="page-meta mono">
-  {status !== 'published' && <span class="tag tag--draft">{t(`status.${status}`)}</span>}
-  {opinion && <span class="tag tag--accent" title={t('page.opinionNote')}>{t('page.opinion')}</span>}
-  <span>{t('page.lastChecked')} <time datetime={lastChecked.toISOString().slice(0, 10)}>{formatDate(lastChecked)}</time></span>
-  <span>{t('page.owner')} {owner}</span>
-  {reviewedBy.length > 0 && <span>{t('page.reviewedBy')} {reviewedBy.join(', ')}</span>}
+<div class="page-meta">
+  <div class="meta-tags">
+    {kicker && <span class="tag">{kicker}</span>}
+    {status !== 'published' && <span class="tag tag--draft">{t(`status.${status}`)}</span>}
+    {opinion && <span class="tag tag--official" title={t('page.opinionNote')}>{t('page.opinion')}</span>}
+  </div>
+  <p class="meta-line small muted">
+    <span>{t('page.lastChecked')} <time datetime={lastChecked.toISOString().slice(0, 10)}>{formatDate(lastChecked)}</time></span>
+    <span>{t('page.owner')} {owner}</span>
+    {reviewedBy.length > 0 && <span>{t('page.reviewedBy')} {reviewedBy.join(', ')}</span>}
+  </p>
+  {opinion && <p class="opinion-note small">{t('page.opinionNote')}</p>}
+  {stale && <p class="stale-note small" role="note">{t('page.stale')}</p>}
 </div>
-{opinion && <p class="opinion-note small">{t('page.opinionNote')}</p>}
-{stale && <p class="stale-note small" role="note">{t('page.stale')}</p>}
 
 <style>
-  /* A "file header" strip: status, last checked, owner. */
-  .page-meta {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem;
-    color: var(--ink-soft); font-size: 0.78rem; margin: 1rem 0 2rem;
-    padding: 0.7rem 0; border-block: 1px dashed var(--line);
-    max-width: var(--measure);
-  }
-  .page-meta time { color: var(--ink); }
-  .opinion-note { color: var(--ink-soft); margin: -1.25rem 0 2rem; font-style: italic; }
-  .stale-note { background: var(--warn-bg); color: var(--warn-ink); padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); max-width: var(--measure); }
+  .page-meta { display: grid; gap: 0.75rem; max-width: var(--measure); }
+  .meta-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .meta-tags:empty { display: none; }
+  .meta-line { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0; }
+  .meta-line time { color: var(--ink); }
+  .opinion-note { color: var(--ink-soft); font-style: italic; margin: 0; }
+  .stale-note { background: var(--warn-bg); color: var(--warn-ink); padding: 0.7rem 0.9rem; border-radius: var(--radius); margin: 0; }
 </style>

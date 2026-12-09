@@ -27,46 +27,58 @@ for (const r of rows) {
   months.set(key, [...(months.get(key) ?? []), r]);
 }
 const monthLabel = (key: string) => new Date(`${key}-01`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+const dayNum = (iso: string) => String(Number(iso.slice(8)));
+const dayName = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'UTC' });
 ---
 <Base title="First-year calendar" description="Official academic dates and club events for first-years at IIT (BHU), in one calendar.">
   <div class="wrap cal">
-    <h1>First-year calendar</h1>
-    <p class="lede">Official academic dates and club events, merged. <a href="/events.ics">Add it to your phone's calendar</a> so it stays up to date.</p>
-    <p class="legend small"><span class="dot dot--event"></span> Club / student event <span class="dot dot--official"></span> Official date (always check the source)</p>
-    <label class="show-past small"><input type="checkbox" id="show-past" /> Show past dates</label>
+    <header class="page-head">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Calendar</span></nav>
+      <h1>First-year calendar</h1>
+      <p class="lede">Official academic dates and club events, merged. <a href="/events.ics">Add it to your phone's calendar</a> so it stays up to date.</p>
+      <label class="show-past small"><input type="checkbox" id="show-past" /> Show past dates</label>
+    </header>
 
     {months.size === 0 && <p class="muted">No dates added yet.</p>}
-    {[...months].map(([key, list]) => (
-      <section class="month" data-month={key}>
-        <h2>{monthLabel(key)}</h2>
-        <ol class="rows">
-          {list.map((r) => (
-            <li class:list={['row', r.kind, { cancelled: r.cancelled }]} data-end={r.end}>
-              <span class="day">{dayLabel(r.start)}{r.end !== r.start && <span class="muted"> – {dayLabel(r.end)}</span>}</span>
-              <span class="what">
-                {r.href ? <a href={r.href}>{r.title}</a> : <strong>{r.title}</strong>}
-                {r.draft && <span class="tag tag--draft">Draft</span>}
-                <span class="small muted">
-                  {r.kind === 'event' ? [r.time, r.where, r.org].filter(Boolean).join(' · ') : <>Official · <a href={r.source} rel="noopener">source</a></>}
-                  {r.cancelled && ' · Cancelled'}
+    <div class="months">
+      {[...months].map(([key, list]) => (
+        <section class="month" data-month={key} aria-labelledby={`m-${key}`}>
+          <h2 id={`m-${key}`}>{monthLabel(key)}</h2>
+          <ol class="rows card">
+            {list.map((r) => (
+              <li class:list={['cal-row', r.kind, { cancelled: r.cancelled }]} data-end={r.end}>
+                <span class="cal-date num">
+                  <b>{dayNum(r.start)}</b>
+                  <span>{dayName(r.start)}{r.end !== r.start && <> to {dayNum(r.end)}</>}</span>
                 </span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
-    ))}
+                <span class="cal-what">
+                  {r.href ? <a href={r.href}>{r.title}</a> : <strong>{r.title}</strong>}
+                  <span class="cal-meta small">
+                    {r.kind === 'official' ? <span class="tag tag--official">Official</span> : <span class="tag tag--accent-soft">Event</span>}
+                    {r.draft && <span class="tag tag--draft">Draft</span>}
+                    {r.kind === 'event' && [r.time, r.where, r.org].filter(Boolean).map((x) => <span class="muted">{x}</span>)}
+                    {r.kind === 'official' && r.source && <a class="muted" href={r.source} rel="noopener">source</a>}
+                    {r.cancelled && <span class="tag tag--warn">Cancelled</span>}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </div>
 
     {guidePages.length > 0 && (
-      <section>
-        <h2>About events and fests</h2>
-        <div class="grid">
-          {guidePages.map((p) => <a class="card" href={guideUrl(p)}><h3>{p.data.title}</h3>{p.data.description && <p>{p.data.description}</p>}</a>)}
-        </div>
+      <section class="more" aria-labelledby="more-h">
+        <h2 id="more-h">About events and fests</h2>
+        <ul class="rows card">
+          {guidePages.map((p) => (
+            <li><a class="row-link" href={guideUrl(p)}><span class="row-title">{p.data.title}</span>{p.data.description && <span class="row-desc">{p.data.description}</span>}</a></li>
+          ))}
+        </ul>
       </section>
     )}
-    <p class="small muted">Club running an event for first-years? Ask the events editor for the submission form.</p>
+    <p class="small muted foot">Club running an event for first-years? Ask the events editor for the submission form.</p>
   </div>
 </Base>
 
@@ -74,27 +86,31 @@ const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { we
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
   const box = document.getElementById('show-past') as HTMLInputElement;
   const apply = () => {
-    document.querySelectorAll<HTMLElement>('.row').forEach((r) => (r.hidden = !box.checked && r.dataset.end! < today));
-    document.querySelectorAll<HTMLElement>('.month').forEach((m) => (m.hidden = !m.querySelector('.row:not([hidden])')));
+    document.querySelectorAll<HTMLElement>('.cal-row').forEach((r) => (r.hidden = !box.checked && r.dataset.end! < today));
+    document.querySelectorAll<HTMLElement>('.month').forEach((m) => (m.hidden = !m.querySelector('.cal-row:not([hidden])')));
   };
   box.addEventListener('change', apply);
   apply();
 </script>
 
 <style>
-  .cal { padding-top: 1.5rem; max-width: 52rem; }
-  .legend { display: flex; align-items: center; gap: 0.4rem 0.6rem; flex-wrap: wrap; color: var(--ink-soft); }
-  .dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; display: inline-block; }
-  .dot--event { background: var(--accent-block); }
-  .dot--official { border: 2px dashed var(--ink-soft); }
-  .show-past { display: inline-flex; gap: 0.4rem; align-items: center; color: var(--ink-soft); }
-  .month h2 { position: sticky; top: 3.75rem; background: var(--bg); padding: 0.5rem 0; margin-bottom: 0.25rem; z-index: 1; }
-  .rows { list-style: none; margin: 0; padding: 0; }
-  .row { display: grid; grid-template-columns: 6.5rem 1fr; gap: 1rem; padding: 0.75rem 0 0.75rem 0.9rem; border-bottom: 1px solid var(--line); border-left: 4px solid var(--accent-block); }
-  .row.official { border-left: 4px dashed var(--ink-soft); }
-  .row.cancelled .what > a { text-decoration: line-through; }
-  .day { font: 600 0.85rem/1.5 var(--font-mono); }
-  .what { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.5rem; }
-  .what > a, .what > strong { font-weight: 650; flex-basis: auto; }
-  .what > .small { flex-basis: 100%; }
+  .cal { max-width: 60rem; }
+  .cal .page-head { margin-bottom: 2rem; }
+  .show-past { display: inline-flex; gap: 0.5rem; align-items: center; color: var(--ink-soft); }
+  .months { display: grid; gap: 3rem; }
+  .month h2 { font-size: var(--step-title); margin-bottom: 0.75rem; }
+  .cal-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1rem; padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
+  .cal-row:last-child { border-bottom: 0; }
+  .cal-date { display: grid; line-height: 1.1; }
+  .cal-date b { font: 700 1.875rem/1 var(--font-display); letter-spacing: -0.04em; }
+  .cal-date span { font-size: var(--step-small); color: var(--ink-soft); margin-top: 0.25rem; }
+  .cal-what { display: grid; gap: 0.35rem; align-content: start; }
+  .cal-what > a, .cal-what > strong { font-weight: 600; text-decoration: none; line-height: 1.3; }
+  .cal-what > a:hover { color: var(--accent); text-decoration: underline; }
+  .cal-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; }
+  .cal-row.cancelled .cal-what > a { text-decoration: line-through; }
+  :global(.tag--accent-soft) { background: var(--accent-tint); color: var(--accent); }
+  .more { margin-top: 3rem; }
+  .more h2 { font-size: var(--step-title); margin-bottom: 0.75rem; }
+  .foot { margin-top: 2rem; }
 </style>

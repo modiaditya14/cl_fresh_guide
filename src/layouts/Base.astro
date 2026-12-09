@@ -8,19 +8,28 @@ import { VISIBLE_SECTIONS } from '../config/sections';
 import { t } from '../i18n';
 import { formatDate } from '../lib/content';
 import LogoMark from '../components/LogoMark.astro';
+import { PHOTOS } from '../lib/photos';
 
 interface Props {
   title: string;
   description?: string;
   /** Hide from search engines even after launch (e.g. the tracker). */
   noindex?: boolean;
+  /** Show the photograph credits in the footer (pages that use campus photos). */
+  photoCredits?: boolean;
 }
-const { title, description = SITE.tagline, noindex = false } = Astro.props;
+const { title, description = SITE.tagline, noindex = false, photoCredits = false } = Astro.props;
+const credits = [...new Set(Object.values(PHOTOS).map((p) => `${p.credit} (${p.licence})`))].join(', ');
 const fullTitle = title === SITE.name ? title : `${title} · ${SITE.name}`;
 const robots = !SITE.indexable || noindex || IS_PREVIEW ? 'noindex, nofollow' : 'index, follow';
 const canonical = new URL(Astro.url.pathname, SITE.url);
 const builtOn = formatDate(new Date());
 const path = Astro.url.pathname;
+const tools = [
+  { href: '/subjects/', label: t('nav.subjects') },
+  { href: '/map/', label: t('nav.map') },
+  { href: '/events/', label: t('nav.calendar') },
+];
 ---
 <!doctype html>
 <html lang="en">
@@ -34,8 +43,8 @@ const path = Astro.url.pathname;
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#f8f5ef" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f7f9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0f14" media="(prefers-color-scheme: dark)" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="alternate" type="text/calendar" title="Events calendar" href="/events.ics" />
@@ -60,22 +69,17 @@ const path = Astro.url.pathname;
     <header class="site-header no-print">
       <div class="wrap header-row">
         <a class="brand" href="/" aria-label={`${SITE.name}, home`}>
-          <LogoMark size={36} />
-          <!-- "Fresh" + "Kit" is a styled brand name, not translatable text. -->
-          <span class="brand-name">Fresh<span class="brand-kit">Kit</span></span>
+          <LogoMark size={30} />
+          <span class="brand-name">{SITE.shortName}</span>
         </a>
         <nav class="quick-nav" aria-label="Quick links">
-          <a href="/map/" aria-current={path.startsWith('/map') ? 'page' : undefined}>{t('nav.map')}</a>
-          <a href="/events/" aria-current={path.startsWith('/events') ? 'page' : undefined}>{t('nav.calendar')}</a>
-          <a href="/subjects/" aria-current={path.startsWith('/subjects') ? 'page' : undefined}>{t('nav.subjects')}</a>
+          {tools.map((l) => <a href={l.href} aria-current={path.startsWith(l.href.slice(0, -1)) ? 'page' : undefined}>{l.label}</a>)}
         </nav>
         <button class="icon-btn theme-toggle" type="button" aria-label={t('theme.toggle')}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36A5.5 5.5 0 0 1 13.36 3.1C12.92 3.04 12.46 3 12 3Z"/></svg>
         </button>
         <details class="menu">
-          <summary class="icon-btn" aria-label={t('nav.menu')}>
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
-          </summary>
+          <summary class="menu-btn">{t('nav.guide')}</summary>
           <nav class="menu-panel" aria-label="Sections">
             <ul>
               {VISIBLE_SECTIONS.map((s) => (
@@ -93,13 +97,28 @@ const path = Astro.url.pathname;
 
     <footer class="site-footer no-print">
       <div class="wrap footer-grid">
-        <div>
+        <div class="footer-about">
+          <p class="footer-name">{SITE.name}</p>
           <p class="footer-motto">{t('footer.motto')}</p>
-          <p><strong>{SITE.name}</strong><br /><span class="muted small">{t('footer.independent')}</span></p>
+          <p class="small muted">{t('footer.independent')}</p>
         </div>
-        <p class="small muted">{t('footer.updated')}: {builtOn}<br />Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
+        <nav aria-label={t('footer.guide')}>
+          <h2 class="footer-h">{t('footer.guide')}</h2>
+          <ul>
+            {VISIBLE_SECTIONS.map((s) => <li><a href={`/${s.id}/`}>{s.title}</a></li>)}
+          </ul>
+        </nav>
+        <nav aria-label={t('footer.tools')}>
+          <h2 class="footer-h">{t('footer.tools')}</h2>
+          <ul>
+            {tools.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+            <li><a href="/events.ics">Calendar feed (.ics)</a></li>
+          </ul>
+          <p class="small muted footer-meta">{t('footer.updated')}: {builtOn}<br />Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
+        </nav>
       </div>
-      <p class="wrap made-by small">{t('footer.madeBy')}</p>
+      {photoCredits && <p class="wrap made-by small muted">{t('footer.photos')}: {credits}, via Wikimedia Commons.</p>}
+      <p class="wrap made-by small muted">{t('footer.madeBy')}</p>
     </footer>
 
     <script>
@@ -122,59 +141,75 @@ const path = Astro.url.pathname;
 <style>
   .preview-banner {
     background: var(--warn-bg); color: var(--warn-ink);
-    font: 0.8rem/1.4 var(--font-mono); text-align: center; padding: 0.45rem 1rem;
+    font-size: var(--step-small); line-height: 1.4; text-align: center; padding: 0.5rem 1rem;
   }
-  .site-header {
-    position: sticky; top: 0; z-index: 50;
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--line);
+  .site-header { position: sticky; top: 0; z-index: 50; background: var(--card); }
+  /* A soft shadow fades in under the header once the page has scrolled. CSS only. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      .site-header { animation: shade linear both; animation-timeline: scroll(root); animation-range: 0 90px; }
+    }
   }
-  .header-row { display: flex; align-items: center; gap: 0.5rem; height: 3.75rem; }
+  .header-row { display: flex; align-items: center; gap: 0.25rem; height: var(--header-h); }
   .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--ink); margin-right: auto; }
-  .brand-name { font: 750 1.15rem/1 var(--font-display); letter-spacing: -0.02em; }
-  .brand-kit { color: var(--accent); }
-  .quick-nav { display: none; gap: 0.25rem; margin-right: 0.25rem; }
+  .brand-name { font: 700 1.2rem/1 var(--font-display); letter-spacing: -0.03em; }
+  .quick-nav { display: none; gap: 0.25rem; margin-right: 0.5rem; }
   .quick-nav a {
-    color: var(--ink-soft); text-decoration: none; font: 500 0.85rem/1 var(--font-mono);
-    text-transform: lowercase; padding: 0.55rem 0.7rem; border-radius: 8px;
+    color: var(--ink-soft); text-decoration: none; font-weight: 500; font-size: var(--step-body);
+    padding: 0.6rem 0.85rem; border-radius: var(--radius); transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
   }
-  .quick-nav a:hover { color: var(--ink); background: var(--accent-tint); }
-  .quick-nav a[aria-current='page'] { color: var(--accent); }
-  .quick-nav a[aria-current='page']::before { content: '> '; }
+  .quick-nav a:hover { color: var(--ink); background: var(--surface-2); }
+  .quick-nav a[aria-current='page'] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.45em; }
   @media (min-width: 40rem) { .quick-nav { display: flex; } }
 
   .icon-btn {
     display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
-    border: 0; background: transparent; color: var(--ink); border-radius: 10px; cursor: pointer;
-    list-style: none;
+    border: 0; background: transparent; color: var(--ink); border-radius: var(--radius); cursor: pointer;
+    transition: background-color var(--dur-short) var(--ease-out);
   }
-  .icon-btn:hover { background: var(--accent-tint); }
-  summary.icon-btn::-webkit-details-marker { display: none; }
+  .icon-btn:hover { background: var(--surface-2); }
 
   .menu { position: relative; }
+  .menu-btn {
+    display: flex; align-items: center; gap: 0.55rem; list-style: none; cursor: pointer;
+    min-height: 2.5rem; padding: 0 0.95rem; border-radius: var(--radius);
+    background: var(--ink); color: var(--bg); font-weight: 600; font-size: var(--step-body);
+    transition: background-color var(--dur-short) var(--ease-out);
+  }
+  .menu-btn::-webkit-details-marker { display: none; }
+  .menu-btn::after {
+    content: ''; width: 0.45rem; height: 0.45rem; margin-top: -0.2rem;
+    border-bottom: 2px solid currentColor; border-right: 2px solid currentColor; rotate: 45deg;
+    transition: rotate var(--dur-short) var(--ease-out);
+  }
+  .menu[open] .menu-btn::after { rotate: 225deg; margin-top: 0.2rem; }
+  .menu-btn:hover { background: var(--accent-strong); color: var(--on-accent); }
   .menu-panel {
-    position: absolute; right: 0; top: calc(100% + 0.5rem);
-    width: min(19rem, calc(100vw - 2rem));
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-    box-shadow: 0 12px 40px rgb(0 0 0 / 0.15); padding: 0.5rem;
+    position: absolute; right: 0; top: calc(100% + 0.6rem);
+    width: min(20rem, calc(100vw - 2rem));
+    background: var(--card); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-2); padding: 0.45rem;
   }
-  .menu-panel ul { list-style: none; margin: 0; padding: 0; counter-reset: sec; }
-  .menu-panel li { counter-increment: sec; }
+  .menu-panel ul { list-style: none; margin: 0; padding: 0; }
   .menu-panel a {
-    display: flex; gap: 0.75rem; align-items: baseline; padding: 0.7rem 0.8rem; border-radius: 8px;
+    display: block; padding: 0.8rem 0.9rem; border-radius: var(--radius);
     color: var(--ink); text-decoration: none; font-weight: 600;
+    transition: background-color var(--dur-micro) var(--ease-out);
   }
-  .menu-panel a::before {
-    content: counter(sec, decimal-leading-zero); font: 500 0.75rem/1 var(--font-mono); color: var(--ink-soft);
-  }
-  .menu-panel a:hover, .menu-panel a[aria-current='page'] { background: var(--accent-tint); color: var(--accent); }
+  .menu-panel a:hover, .menu-panel a[aria-current='page'] { background: var(--surface); color: var(--accent); }
 
-  main { min-height: 70vh; padding-bottom: 4rem; }
+  main { min-height: 70vh; padding-bottom: var(--section-gap); }
 
-  .site-footer { border-top: 1px solid var(--line); padding: 2.25rem 0 3rem; }
-  .footer-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
-  .made-by { margin: 1.5rem 0 0; text-align: center; opacity: 0.45; font-size: 0.72rem; }
-  .footer-grid p { margin: 0; }
-  .footer-motto { font: 0.8rem/1.4 var(--font-mono); color: var(--accent); margin-bottom: 0.75rem !important; }
+  .site-footer { background: var(--surface); padding: clamp(2.5rem, 6vw, 4rem) 0 2.5rem; }
+  .footer-grid { display: grid; gap: 2.5rem var(--gap); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+  .footer-grid p, .footer-grid ul { margin: 0; }
+  .footer-name { font: 700 1.5rem/1 var(--font-display); letter-spacing: -0.03em; }
+  .footer-motto { margin: 0.75rem 0 1rem !important; font-size: var(--step-lead); line-height: 1.35; max-width: 20ch; }
+  .footer-h { font: 600 var(--step-small)/1.2 var(--font-body); letter-spacing: 0; color: var(--ink-soft); margin: 0 0 0.9rem; }
+  .footer-grid ul { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+  .footer-grid li a { text-decoration: none; }
+  .footer-grid li a:hover { color: var(--accent); text-decoration: underline; }
+  .footer-meta { margin-top: 1.5rem !important; }
+  .made-by { margin: 1.5rem auto 0; }
+  .made-by + .made-by { margin-top: 0.5rem; }
 </style>

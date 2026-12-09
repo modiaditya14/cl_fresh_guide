@@ -50,18 +50,20 @@ const sectionsWithNothing = VISIBLE_SECTIONS.filter((s) => !rows.some((r) => r.k
 ---
 <Base title="Content tracker" noindex>
   <div class="wrap tracker">
-    <h1>Content tracker</h1>
-    <p class="muted">Preview builds only. Generated from the content files, so it's always current.</p>
+    <header class="page-head">
+      <h1>Content tracker</h1>
+      <p class="lede">Preview builds only. Generated from the content files, so it's always current.</p>
+    </header>
     <div class="stats">
-      <div><strong>{total}</strong><span>pages</span></div>
-      <div><strong>{count('published')}</strong><span>published</span></div>
-      <div><strong>{count('in-review')}</strong><span>in review</span></div>
-      <div><strong>{count('draft')}</strong><span>draft</span></div>
+      <div class="card"><strong class="num">{total}</strong><span>pages</span></div>
+      <div class="card"><strong class="num">{count('published')}</strong><span>published</span></div>
+      <div class="card"><strong class="num">{count('in-review')}</strong><span>in review</span></div>
+      <div class="card"><strong class="num">{count('draft')}</strong><span>draft</span></div>
     </div>
     {sectionsWithNothing.length > 0 && <p class="warn">Sections with no pages yet: {sectionsWithNothing.join(', ')}</p>}
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Page</th><th>Type</th><th>Owner</th><th>Status</th><th>Checked</th><th>Needs</th></tr></thead>
+    <div class="table-wrap card">
+      <table class="table">
+        <thead><tr><th scope="col">Page</th><th scope="col">Type</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col">Checked</th><th scope="col">Needs</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr>
@@ -70,15 +72,24 @@ const sectionsWithNothing = VISIBLE_SECTIONS.filter((s) => !rows.some((r) => r.k
               <td>{r.owner}</td>
               <td><span class:list={['tag', { 'tag--draft': r.status !== 'published' }]}>{r.status}</span></td>
               <td class="small">{formatDate(r.checked)}<br /><span class="muted">{daysSince(r.checked)}d ago</span></td>
-              <td class="small">{r.issues.join(', ') || '✓'}</td>
+              <td class="small">{r.issues.join(', ') || 'Nothing'}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
-    <p class="small muted">"Unfilled" counts <code>TODO</code> and <code>[[ placeholder ]]</code> markers left in the text.</p>
+    <p class="small muted note">"Unfilled" counts <code>TODO</code> and <code>[[ placeholder ]]</code> markers left in the text.</p>
   </div>
 </Base>
+<style>
+  .tracker .page-head { margin-bottom: 1.5rem; }
+  .stats { display: flex; flex-wrap: wrap; gap: var(--gap); margin: 0 0 1.5rem; }
+  .stats .card { display: grid; min-width: 8rem; padding: 1rem 1.25rem; }
+  .stats strong { font: 700 2rem/1 var(--font-display); letter-spacing: -0.04em; }
+  .stats span { color: var(--ink-soft); font-size: var(--step-small); }
+  .warn { background: var(--warn-bg); color: var(--warn-ink); padding: 0.7rem 0.95rem; border-radius: var(--radius); margin-bottom: 1.5rem; }
+  .note { margin-top: 1rem; }
+</style>
 <style>
   .tracker { padding-top: 1.5rem; }
   .stats { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }

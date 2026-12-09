@@ -7,6 +7,9 @@ category: sports
 lat: 25.259607
 lng: 82.988983
 pinVerified: false
+photo: ../../../assets/photos/gymkhana.jpg
+photoAlt: "The Gymkhana building at IIT (BHU), seen from the front"
+credits: "Photo: Kuber Patel (Rosehub), CC BY-SA 4.0, via Wikimedia Commons"
 tip: "TODO: one-line tip for students"
 ---
 

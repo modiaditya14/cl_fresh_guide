@@ -14,37 +14,59 @@ const pages = (await getGuidePages()).filter((p) => p.data.section === section.i
 ---
 <Base title={section.title} description={section.blurb}>
   <div class="wrap section-page">
-    <p class="kicker"><a href="/">home</a> / {section.id}</p>
-    <h1>{section.title}</h1>
-    <p class="lede">{section.blurb}</p>
+    <header class="page-head">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/">{t('nav.home')}</a><span aria-hidden="true">/</span><span>{section.title}</span></nav>
+      <h1>{section.title}</h1>
+      <p class="lede">{section.blurb}</p>
+    </header>
+
     {section.id === 'academics' && (
-      <a class="card subj-link" href="/subjects/"><span class="card-path">/subjects</span><h3>Subject explorer</h3><p>Course-by-course common mistakes for semesters 1 and 2.</p><span class="card-foot"><span class="arrow" aria-hidden="true">→</span></span></a>
+      <a class="card subj-link" href="/subjects/">
+        <span class="subj-title">Subject explorer</span>
+        <span class="muted">Course-by-course common mistakes for semesters 1 and 2.</span>
+      </a>
     )}
-    {pages.length === 0 && <p class="muted">Nothing here yet. This section is being written.</p>}
-    {TIMELINE.map((stage) => {
-      const list = pages.filter((p) => p.data.timeline === stage.id);
-      return list.length > 0 && (
-        <section>
-          <h2>{stage.title}</h2>
-          <div class="grid">
-            {list.map((p) => (
-              <a class="card" href={guideUrl(p)}>
-                <h3>{p.data.title}</h3>
-                {p.data.description && <p>{p.data.description}</p>}
-                <span class="card-foot">
-                  {p.data.status !== 'published' && <span class="tag tag--draft">{t(`status.${p.data.status}`)}</span>}
-                  {p.data.opinion && <span class="tag tag--accent">{t('page.opinion')}</span>}
-                  <span class="arrow" aria-hidden="true">→</span>
-                </span>
-              </a>
-            ))}
-          </div>
-        </section>
-      );
-    })}
+    {pages.length === 0 && <p class="muted empty">Nothing here yet. This section is being written.</p>}
+
+    <div class="stages">
+      {TIMELINE.map((stage) => {
+        const list = pages.filter((p) => p.data.timeline === stage.id);
+        return list.length > 0 && (
+          <section class="stage" aria-labelledby={`st-${stage.id}`}>
+            <div class="stage-label">
+              <h2 id={`st-${stage.id}`}>{stage.title}</h2>
+              <p class="muted small">{stage.blurb}</p>
+            </div>
+            <ul class="rows card">
+              {list.map((p) => (
+                <li>
+                  <a class="row-link" href={guideUrl(p)}>
+                    <span class="row-title">{p.data.title}</span>
+                    {p.data.description && <span class="row-desc">{p.data.description}</span>}
+                    <span class="row-side">
+                      {p.data.status !== 'published' && <span class="tag tag--draft">{t(`status.${p.data.status}`)}</span>}
+                      {p.data.opinion && <span class="tag tag--official">{t('page.opinion')}</span>}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   </div>
 </Base>
 <style>
-  .section-page { padding-top: 1.5rem; }
-  .subj-link { margin: 1.5rem 0; max-width: 30rem; border-color: var(--accent); }
+  .section-page { padding-bottom: 1rem; }
+  .section-page .page-head { margin-bottom: 2.5rem; }
+  .subj-link { display: grid; gap: 0.3rem; max-width: 32rem; margin-bottom: 2.5rem; text-decoration: none; color: inherit; transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out); }
+  .subj-title { font: 700 var(--step-lead)/1.2 var(--font-display); letter-spacing: -0.02em; }
+  @media (hover: hover) and (pointer: fine) { .subj-link:hover { transform: translateY(-3px); box-shadow: var(--shadow-2); } }
+  .stages { display: grid; gap: clamp(2rem, 5vw, 3.5rem); }
+  .stage { display: grid; gap: 1rem; }
+  @media (min-width: 62rem) { .stage { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 3rem; align-items: start; } }
+  .stage-label h2 { font-size: var(--step-title); }
+  .stage-label p { margin-top: 0.35rem; }
+  .empty { margin-top: 1rem; }
 </style>

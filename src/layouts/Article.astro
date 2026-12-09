@@ -5,42 +5,71 @@ import PageMeta from '../components/PageMeta.astro';
 import Feedback from '../components/Feedback.astro';
 import type { Status } from '../lib/content';
 import { markFlags } from '../lib/flags';
+import { t } from '../i18n';
 
 interface Props {
   title: string;
   description?: string;
   crumbs?: { label: string; href: string }[];
+  /** A short label shown with the page's tags, e.g. "First week" or "Semester 1". */
   kicker?: string;
   meta: { owner: string; lastChecked: Date; status: Status; reviewedBy?: string[]; opinion?: boolean };
   sources?: { label: string; url: string }[];
+  /** Other pages in the same section, shown in a side list. */
+  rail?: { title: string; href: string; items: { label: string; href: string; current?: boolean }[] };
 }
-const { title, description, crumbs = [], kicker, meta, sources = [] } = Astro.props;
+const { title, description, crumbs = [], kicker, meta, rail } = Astro.props;
 // Turn (unconfirmed), [[ gaps ]] and TODO notes into visible labels.
 const body = markFlags(await Astro.slots.render('default'));
 ---
 <Base title={title} description={description}>
-  <article class="wrap article">
-    {crumbs.length > 0 && (
-      <nav class="crumbs small" aria-label="Breadcrumb">
-        {crumbs.map((c) => <><a href={c.href}>{c.label}</a><span aria-hidden="true"> / </span></>)}
-      </nav>
+  <div class:list={['wrap', 'article-grid', { 'has-rail': !!rail }]}>
+    <article class="article">
+      <header class="page-head">
+        {crumbs.length > 0 && (
+          <nav class="crumbs" aria-label="Breadcrumb">
+            {crumbs.map((c, i) => <>{i > 0 && <span aria-hidden="true">/</span>}<a href={c.href}>{c.label}</a></>)}
+          </nav>
+        )}
+        <h1>{title}</h1>
+        {description && <p class="lede">{description}</p>}
+        <PageMeta {...meta} kicker={kicker} />
+      </header>
+      <slot name="before" />
+      <div class="prose" set:html={body} />
+      <div class="prose">
+        <Feedback />
+      </div>
+    </article>
+    {rail && (
+      <aside class="rail" aria-labelledby="rail-h">
+        <h2 id="rail-h"><a href={rail.href}>{rail.title}</a></h2>
+        <p class="rail-more muted small">{t('page.moreInSection')}</p>
+        <ul>
+          {rail.items.map((i) => <li><a href={i.href} aria-current={i.current ? 'page' : undefined}>{i.label}</a></li>)}
+        </ul>
+      </aside>
     )}
-    {kicker && <p class="kicker">{kicker}</p>}
-    <h1>{title}</h1>
-    {description && <p class="lede">{description}</p>}
-    <PageMeta {...meta} />
-    <slot name="before" />
-    <div class="prose" set:html={body} />
-    <div class="prose">
-      <Feedback />
-    </div>
-  </article>
+  </div>
 </Base>
 
 <style>
-  .article { padding-top: 1.5rem; }
-  /* Breadcrumbs look like a file path: home / academics / */
-  .crumbs { color: var(--ink-soft); font-family: var(--font-mono); font-size: 0.8rem; text-transform: lowercase; }
-  .crumbs a { color: var(--ink-soft); text-decoration: none; }
-  .crumbs a:hover { color: var(--accent); text-decoration: underline; }
+  .article-grid { display: grid; gap: 3rem; padding-bottom: 1rem; }
+  .article { min-width: 0; }
+  .article .page-head { padding-top: clamp(1.5rem, 4vw, 3rem); margin-bottom: 3rem; }
+  @media (min-width: 64rem) {
+    .article-grid.has-rail { grid-template-columns: 16rem minmax(0, 1fr); gap: 4rem; align-items: start; }
+    .has-rail .rail { grid-column: 1; grid-row: 1; position: sticky; top: calc(var(--header-h) + 2rem); margin-top: clamp(1.5rem, 4vw, 3rem); }
+    .has-rail .article { grid-column: 2; grid-row: 1; }
+  }
+  .rail h2 { font-size: var(--step-lead); letter-spacing: -0.02em; }
+  .rail h2 a { text-decoration: none; }
+  .rail-more { margin: 0.25rem 0 0.75rem; }
+  .rail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .rail li a {
+    display: block; padding: 0.55rem 0.8rem; margin-inline: -0.8rem; border-radius: var(--radius); color: var(--ink-soft); text-decoration: none; line-height: 1.35;
+    transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+  }
+  .rail li a:hover { background: var(--surface); color: var(--ink); }
+  .rail li a[aria-current='page'] { background: var(--accent-tint); color: var(--accent); font-weight: 600; }
 </style>

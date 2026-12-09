@@ -44,22 +44,40 @@ const popupText = {
 };
 ---
 <Base title={ui['map.title']}>
-  <div class="wrap" style="padding-top:1.5rem">
-    <h1>{ui['map.title']}</h1>
-    <p class="muted">{SITE.mapView === '3d' ? ui['map.intro3d'] : ui['map.intro']}</p>
+  <div class="wrap map-page">
+    <header class="page-head">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Map</span></nav>
+      <h1>{ui['map.title']}</h1>
+      <p class="lede">{SITE.mapView === '3d' ? ui['map.intro3d'] : ui['map.intro']}</p>
+    </header>
 
-    <div id="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} data-view={SITE.mapView} role="region" aria-label={ui['map.title']}
-      style="height:65vh;min-height:320px;border-radius:12px;overflow:hidden;margin:1rem 0"></div>
-    <p class="muted" style="font-size:.9rem">{ui['map.legend']}</p>
+    <div id="campus-map" class="map-frame" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} data-view={SITE.mapView} role="region" aria-label={ui['map.title']}></div>
+    <p class="muted small legend">{ui['map.legend']}</p>
 
-    <h2>{ui['map.listTitle']}</h2>
-    <ul class="grid" style="list-style:none;padding:0">
-      {pins.map((p) => (
-        <li><a class="card" href={p.url}><h3>{p.title}</h3><p>{p.tip}</p></a></li>
-      ))}
-    </ul>
+    <section class="places" aria-labelledby="places-h">
+      <h2 id="places-h">{ui['map.listTitle']}</h2>
+      <ul class="rows card place-list">
+        {pins.map((p) => (
+          <li><a class="row-link" href={p.url}><span class="row-title">{p.title}</span><span class="row-desc">{p.tip}</span></a></li>
+        ))}
+      </ul>
+    </section>
   </div>
 </Base>
+
+<style>
+  .map-page .page-head { margin-bottom: 1.5rem; }
+  .map-frame { height: 68vh; min-height: 22rem; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-2); background: var(--map-ground); }
+  .legend { margin: 0.75rem 0 0; }
+  .places { margin-top: var(--section-gap); display: grid; gap: 1.25rem; }
+  .places h2 { font-size: var(--step-title); }
+  @media (min-width: 48rem) { .place-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; } }
+  /* Pop-ups and controls drawn by the map library. */
+  :global(.maplibregl-popup-content) { font-family: var(--font-body); font-size: 1rem; line-height: 1.4; border-radius: var(--radius); padding: 0.9rem 1rem; background: var(--card); color: var(--ink); box-shadow: var(--shadow-2); }
+  :global(.maplibregl-popup-content a) { color: var(--accent); font-weight: 600; }
+  :global(.maplibregl-popup-content p) { margin: 0.35rem 0 0; color: var(--ink-soft); font-size: 0.9375rem; }
+  :global(.maplibregl-popup-tip) { border-top-color: var(--card) !important; border-bottom-color: var(--card) !important; }
+</style>
 
 <script>
   import * as maplibregl from 'maplibre-gl';
@@ -78,6 +96,9 @@ const popupText = {
     }>;
     const text = JSON.parse(el.dataset.text || '{}') as Record<'notChecked' | 'thisWeek' | 'today' | 'cancelled', string>;
     const week = weekWindow();
+    const css = getComputedStyle(document.documentElement);
+    const accentColour = css.getPropertyValue('--accent-block').trim() || 'red';
+    const mutedColour = css.getPropertyValue('--ink-soft').trim() || 'grey';
 
     // Which look to use is set by `mapView` in src/config/site.ts.
     const is3d = el.dataset.view === '3d';
@@ -165,7 +186,7 @@ const popupText = {
         popupBody.append(heading, list);
       }
 
-      new maplibregl.Marker({ color: pin.verified ? '#c2410c' : '#6b7280' })
+      new maplibregl.Marker({ color: pin.verified ? accentColour : mutedColour })
         .setLngLat([pin.lng, pin.lat])
         .setPopup(new maplibregl.Popup({ offset: 24 }).setDOMContent(popupBody))
         .addTo(map);

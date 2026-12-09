@@ -9,37 +9,42 @@ const sems = [1, 2] as const;
 ---
 <Base title="Subject explorer" description="Course-by-course common mistakes in first-year CSE at IIT (BHU), and how to avoid them.">
   <div class="wrap explorer">
-    <p class="kicker"><a href="/academics/">academics</a> / subjects</p>
-    <h1>Subject explorer</h1>
-    <p class="lede">Every first-year course, the same four questions: what it covers, the mistakes people make, how to avoid each one, and where to get help.</p>
-    <p class="note small">We describe course-level patterns only. No professor is named or rated here.</p>
-    {sems.map((sem) => {
-      const list = subjects.filter((s) => s.data.semester === sem);
-      return (
-        <section>
-          <h2>Semester {sem}</h2>
-          {list.length === 0 ? <p class="muted">Being written.</p> : (
-            <div class="grid">
-              {list.map((s) => (
-                <a class="card" href={subjectUrl(s)}>
-                  <span class="code">{s.data.code}</span>
-                  <h3>{s.data.title}</h3>
-                  <span class="card-foot">
-                    <span>{s.data.credits} credits{s.data.ltp && ` · ${s.data.ltp}`}</span>
-                    {s.data.status !== 'published' && <span class="tag tag--draft">{t(`status.${s.data.status}`)}</span>}
-                    <span class="arrow" aria-hidden="true">→</span>
-                  </span>
-                </a>
-              ))}
-            </div>
-          )}
-        </section>
-      );
-    })}
+    <header class="page-head">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/academics/">Academics</a><span aria-hidden="true">/</span><span>Subjects</span></nav>
+      <h1>Subject explorer</h1>
+      <p class="lede">Every first-year course, the same four questions: what it covers, the mistakes people make, how to avoid each one, and where to get help.</p>
+      <p class="note small">We describe course-level patterns only. No professor is named or rated here.</p>
+    </header>
+    <div class="sems">
+      {sems.map((sem) => {
+        const list = subjects.filter((s) => s.data.semester === sem);
+        return (
+          <section class="sem" aria-labelledby={`sem-${sem}`}>
+            <h2 id={`sem-${sem}`}>Semester {sem}</h2>
+            {list.length === 0 ? <p class="muted">Being written.</p> : (
+              <ul class="rows card">
+                {list.map((s) => (
+                  <li>
+                    <a class="row-link" href={subjectUrl(s)}>
+                      <span class="row-title">{s.data.title}</span>
+                      <span class="row-desc num">{s.data.code}, {s.data.credits} credits{s.data.ltp && `, L-T-P ${s.data.ltp}`}</span>
+                      {s.data.status !== 'published' && <span class="row-side"><span class="tag tag--draft">{t(`status.${s.data.status}`)}</span></span>}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+    </div>
   </div>
 </Base>
 <style>
-  .explorer { padding-top: 1.5rem; }
-  .note { color: var(--ink-soft); border-left: 3px solid var(--accent-block); padding-left: 0.75rem; }
-  .code { font: 600 0.85rem/1 var(--font-mono); color: var(--accent); }
+  .explorer .page-head { margin-bottom: 2.5rem; }
+  .note { padding: 0.7rem 0.9rem; background: var(--info-bg); color: var(--info-ink); border-radius: var(--radius); }
+  .sems { display: grid; gap: 2.5rem; }
+  .sem { display: grid; gap: 1rem; }
+  @media (min-width: 62rem) { .sem { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 3rem; align-items: start; } }
+  .sem h2 { font-size: var(--step-title); }
 </style>

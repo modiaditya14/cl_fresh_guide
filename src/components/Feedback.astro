@@ -9,7 +9,7 @@ import { t } from '../i18n';
 const pageUrl = new URL(Astro.url.pathname, SITE.url).href;
 const formUrl = SITE.feedbackFormUrl ? SITE.feedbackFormUrl.replace('{url}', encodeURIComponent(pageUrl)) : '';
 ---
-<section class="feedback no-print" aria-label="Feedback">
+<section class="feedback card no-print" aria-label="Feedback">
   <div class="helpful" data-path={Astro.url.pathname}>
     <span class="q">{t('helpful.question')}</span>
     <button type="button" data-answer="yes">{t('helpful.yes')}</button>
@@ -17,8 +17,8 @@ const formUrl = SITE.feedbackFormUrl ? SITE.feedbackFormUrl.replace('{url}', enc
     <span class="thanks" role="status" hidden>{t('helpful.thanks')}</span>
   </div>
   {formUrl
-    ? <a class="form-link" href={formUrl} rel="noopener">{t('feedback.cta')} →</a>
-    : <span class="form-link muted small">{t('feedback.cta')}: feedback form coming soon.</span>}
+    ? <a class="form-link" href={formUrl} rel="noopener">{t('feedback.cta')}</a>
+    : <span class="form-link muted small">{t('feedback.cta')}: {t('feedback.soon')}</span>}
 </section>
 
 <script>
@@ -37,21 +37,19 @@ const formUrl = SITE.feedbackFormUrl ? SITE.feedbackFormUrl.replace('{url}', enc
 </script>
 
 <style>
-  .feedback {
-    margin-top: 3rem; padding: 1.1rem 1.2rem;
-    background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius);
-    display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between;
-  }
+  .feedback { margin-top: 3rem; display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between; font-size: 1rem; line-height: 1.5; }
   .helpful { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
   .q { font-weight: 600; margin-right: 0.25rem; flex-basis: 100%; }
   @media (min-width: 30rem) { .q { flex-basis: auto; } }
   .helpful button {
-    font: inherit; font-weight: 600; min-height: 2.5rem; padding: 0 1.1rem;
-    border-radius: 999px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer;
+    font: inherit; font-weight: 600; min-height: 2.75rem; padding: 0 1.2rem;
+    border-radius: 999px; border: 0; background: var(--surface-2); color: var(--ink); cursor: pointer;
+    transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out);
   }
-  .helpful button:hover:not(:disabled) { border-color: var(--accent); }
-  .helpful button[aria-pressed='true'] { background: var(--accent-block); border-color: var(--accent-block); color: var(--on-accent); }
+  .helpful button:hover:not(:disabled) { background: var(--accent-tint); color: var(--accent); }
+  .helpful button:active:not(:disabled) { transform: scale(0.97); }
+  .helpful button[aria-pressed='true'] { background: var(--accent-block); color: var(--on-accent); }
   .helpful button:disabled:not([aria-pressed]) { opacity: 0.5; }
-  .thanks { color: var(--ink-soft); font-size: 0.9rem; }
+  .thanks { color: var(--ink-soft); }
   .form-link { font-weight: 600; }
 </style>

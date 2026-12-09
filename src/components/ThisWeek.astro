@@ -1,88 +1,172 @@
 ---
 /**
- * "This week" block. The build includes every upcoming event, and a tiny
- * script on the reader's phone hides the ones outside today–next 7 days.
- * So the block stays correct without rebuilding the site every day.
- * Without JavaScript it simply shows all upcoming events.
+ * The "Next up" / "This week" block: upcoming events and official dates.
+ *
+ * The build includes every upcoming item, and a tiny script on the reader's
+ * phone trims the list to what is current. So the block stays correct without
+ * rebuilding the site every day. Without JavaScript it simply shows the
+ * upcoming items as they were at build time.
+ *
+ *   upcoming = true  -> the next `limit` items from today onward (the homepage)
+ *   upcoming = false -> only items in today to today + 7 days (place pages)
+ *   layout = 'strip' -> a row of date cards; 'table' -> a table inside a card
  */
 import { getEvents, getAcademicDates, eventUrl, isoDay } from '../lib/content';
 import { t } from '../i18n';
 
-interface Props { place?: string; heading?: string; limit?: number }
-const { place, heading = t('events.thisWeek'), limit = 8 } = Astro.props;
+interface Props { place?: string; heading?: string; limit?: number; upcoming?: boolean; layout?: 'table' | 'strip' }
+const { place, heading = t('events.thisWeek'), limit = 8, upcoming = false, layout = 'table' } = Astro.props;
 
 const cutoff = new Date(Date.now() - 2 * 86_400_000);
 const events = (await getEvents()).filter((e) => (e.data.endDate ?? e.data.date) >= cutoff && (!place || e.data.place?.id === place));
 const academic = place ? [] : (await getAcademicDates()).filter((d) => (d.data.endDate ?? d.data.date) >= cutoff);
 
-type Item = { start: string; end: string; title: string; href?: string; when: string; where?: string; kind: 'event' | 'official'; cancelled?: boolean; note?: string };
-const items: Item[] = [
+type Item = { start: string; end: string; title: string; href?: string; when?: string; where?: string; kind: 'event' | 'official'; cancelled?: boolean; note?: string };
+const merged: Item[] = [
   ...events.map((e) => ({
     start: isoDay(e.data.date), end: isoDay(e.data.endDate ?? e.data.date), title: e.data.title, href: eventUrl(e),
     when: e.data.startTime, where: e.data.venue, kind: 'event' as const, cancelled: e.data.cancelled, note: e.data.liveNote,
   })),
   ...academic.map((d) => ({
-    start: isoDay(d.data.date), end: isoDay(d.data.endDate ?? d.data.date), title: d.data.title, when: 'Official', kind: 'official' as const,
+    start: isoDay(d.data.date), end: isoDay(d.data.endDate ?? d.data.date), title: d.data.title, kind: 'official' as const,
   })),
-].sort((a, b) => a.start.localeCompare(b.start) || a.when.localeCompare(b.when));
+];
+let items = merged.sort((a, b) => a.start.localeCompare(b.start) || (a.when ?? '').localeCompare(b.when ?? ''));
+// On the homepage, keep the page small: the reader's phone trims further.
+if (upcoming) items = items.slice(0, limit + 6);
+
+const month = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' });
+const day = (iso: string) => iso.slice(8).replace(/^0/, '');
+const strip = layout === 'strip';
 ---
-<section class="this-week" data-limit={limit} aria-labelledby="tw-h">
-  <div class="tw-head">
-    <h2 id="tw-h">{heading}</h2>
-    <a href="/events/" class="small">{t('events.all')} →</a>
+<section class:list={['board', { 'board--strip': strip }]} data-ui={strip ? undefined : ''} data-limit={limit} data-mode={upcoming ? 'upcoming' : 'week'} aria-labelledby="board-h">
+  <div class="board-head">
+    <h2 id="board-h">{heading}</h2>
+    <a href="/events/" class="small">{t('events.all')}</a>
   </div>
-  <ul class="tw-list">
-    {items.map((i) => (
-      <li data-start={i.start} data-end={i.end} class:list={[i.kind, { cancelled: i.cancelled }]}>
-        <span class="tw-date"><time datetime={i.start}>{i.start.slice(8)}</time><span>{new Date(i.start).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' })}</span></span>
-        <span class="tw-body">
-          {i.href ? <a href={i.href}>{i.title}</a> : <strong>{i.title}</strong>}
-          <span class="small muted">{[i.when, i.where].filter(Boolean).join(' · ')}{i.cancelled && ' · Cancelled'}</span>
-          {i.note && <span class="small live-note">{i.note}</span>}
-        </span>
-      </li>
-    ))}
-  </ul>
-  <p class="tw-empty muted" hidden={items.length > 0}>{t('events.nothing')}</p>
+
+  {strip ? (
+    <ol class="strip">
+      {items.map((i, n) => (
+        <li data-start={i.start} data-end={i.end} class:list={['item', i.kind, { cancelled: i.cancelled }]} style={`--i:${n}`}>
+          <div class="item-date"><time datetime={i.start}>{day(i.start)}</time><span>{month(i.start)}</span></div>
+          <div class="item-what">
+            {i.href ? <a href={i.href}>{i.title}</a> : <strong>{i.title}</strong>}
+            <span class="board-meta">
+              <span class="board-today" hidden>{t('events.today')}</span>
+              {i.kind === 'official' ? <span class="tag tag--official">{t('events.official')}</span> : <><span>{i.when}</span>{i.where && <span>{i.where}</span>}</>}
+              {i.cancelled && <span>Cancelled</span>}
+            </span>
+          </div>
+        </li>
+      ))}
+    </ol>
+  ) : (
+    <table class="board-table">
+      <caption class="visually-hidden">{heading}</caption>
+      <tbody>
+        {items.map((i, n) => (
+          <tr data-start={i.start} data-end={i.end} class:list={[i.kind, { cancelled: i.cancelled }]} style={`--i:${n}`}>
+            <td class="board-date">
+              <time datetime={i.start}>{day(i.start)}</time>
+              <span>{month(i.start)}</span>
+            </td>
+            <td class="board-what">
+              {i.href ? <a href={i.href}>{i.title}</a> : <strong>{i.title}</strong>}
+              <span class="board-meta">
+                <span class="board-today" hidden>{t('events.today')}</span>
+                {i.kind === 'official' ? <span class="tag tag--official">{t('events.official')}</span> : <><span>{i.when}</span>{i.where && <span>{i.where}</span>}</>}
+                {i.cancelled && <span>Cancelled</span>}
+                {i.note && <span class="board-note">{i.note}</span>}
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )}
+  <p class="board-empty muted" hidden={items.length > 0}>{upcoming ? t('home.nextUpEmpty') : t('events.nothing')}</p>
 </section>
 
 <script>
   import { weekWindow, isThisWeek, isToday } from '../lib/week';
 
-  // Show only items overlapping [today, today + 7 days], in India time.
   const week = weekWindow();
-  document.querySelectorAll<HTMLElement>('.this-week').forEach((box) => {
+  document.querySelectorAll<HTMLElement>('.board').forEach((box) => {
     const limit = Number(box.dataset.limit) || 8;
+    const upcoming = box.dataset.mode === 'upcoming';
     let shown = 0;
-    box.querySelectorAll<HTMLElement>('li[data-start]').forEach((li) => {
-      const start = li.dataset.start!, end = li.dataset.end!;
-      li.hidden = !isThisWeek(start, end, week) || shown >= limit;
-      if (!li.hidden) shown++;
-      if (isToday(start, end, week)) li.classList.add('today');
+    box.querySelectorAll<HTMLElement>('[data-start]').forEach((row) => {
+      const start = row.dataset.start!, end = row.dataset.end!;
+      const current = upcoming ? end >= week.today : isThisWeek(start, end, week);
+      row.hidden = !current || shown >= limit;
+      if (!row.hidden) shown++;
+      if (isToday(start, end, week)) {
+        row.classList.add('today');
+        row.querySelector<HTMLElement>('.board-today')!.hidden = false;
+      }
     });
-    box.querySelector<HTMLElement>('.tw-empty')!.hidden = shown > 0;
+    box.querySelector<HTMLElement>('.board-empty')!.hidden = shown > 0;
+    const list = box.querySelector<HTMLElement>('.board-table, .strip');
+    if (list) list.hidden = shown === 0;
   });
 </script>
 
 <style>
-  .this-week { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem 1.2rem; }
-  .tw-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-  .tw-head h2 { margin: 0 0 0.75rem; font-size: 1.35rem; }
-  .tw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
-  .tw-list li { display: flex; gap: 0.9rem; align-items: center; padding: 0.55rem 0; border-top: 1px solid var(--line); }
-  .tw-list li:first-child { border-top: 0; }
-  .tw-date {
-    flex: none; width: 3.1rem; height: 3.1rem; border-radius: 12px; display: grid; place-content: center; text-align: center;
-    background: var(--accent-tint); color: var(--accent-strong); line-height: 1;
+  /* ----- table layout: a raised card (place pages) ----- */
+  .board { background: var(--card); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); padding: clamp(1.1rem, 2.5vw, 1.75rem); }
+  .board-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+  .board-head h2 { font-size: var(--step-lead); letter-spacing: -0.02em; }
+  .board-head a { color: var(--ink-soft); }
+  .board-head a:hover { color: var(--accent); }
+  .board-table { width: 100%; border-collapse: collapse; }
+  .board-table td { padding: 0.8rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .board-table tr:last-child td { border-bottom: 0; }
+  .board-date { width: 4.25rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .board-date time { display: block; font: 700 1.875rem/1 var(--font-display); letter-spacing: -0.04em; }
+  .board-date span { display: block; margin-top: 0.3rem; font-size: var(--step-small); color: var(--ink-soft); }
+  .board-what { display: grid; gap: 0.2rem; padding-left: 0.25rem; }
+  .board-what a, .board-what strong { font-weight: 600; line-height: 1.3; text-decoration: none; color: var(--ink); }
+  .board-what a:hover { color: var(--accent); text-decoration: underline; }
+  .board-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.9rem; margin-top: 0.15rem; font-size: var(--step-small); color: var(--ink-soft); }
+  .board-note { color: var(--accent); font-weight: 600; }
+  tr.cancelled .board-what a { text-decoration: line-through; }
+
+  tr.today td { background: var(--accent-block); color: var(--on-accent); border-bottom-color: transparent; }
+  tr.today td:first-child { border-radius: var(--radius) 0 0 var(--radius); padding-left: 0.75rem; }
+  tr.today td:last-child { border-radius: 0 var(--radius) var(--radius) 0; padding-right: 0.75rem; }
+  tr.today .board-date span, tr.today .board-meta, tr.today .board-what a, tr.today .board-what strong { color: var(--on-accent); }
+  .board-today { font-weight: 700; }
+  .board-empty { margin: 0.75rem 0 0; }
+
+  /* ----- strip layout: a row of date cards (homepage) ----- */
+  .board--strip { background: none; box-shadow: none; padding: 0; border-radius: 0; }
+  .board--strip .board-head { margin-bottom: 1rem; }
+  .board--strip .board-head h2 { font-size: var(--step-title); letter-spacing: -0.03em; }
+  .strip { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+  .item {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: start;
+    background: var(--card); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: 1.1rem 1.2rem;
+    transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
   }
-  .tw-date time { font: 700 1.2rem/1 var(--font-mono); }
-  .tw-date span { font: 0.65rem/1 var(--font-mono); text-transform: lowercase; margin-top: 0.2rem; }
-  li.today .tw-date { background: var(--accent-block); color: var(--on-accent); }
-  li.official .tw-date { background: transparent; border: 1.5px dashed var(--line); color: var(--ink-soft); }
-  .tw-body { display: grid; gap: 0.1rem; }
-  .tw-body a { font-weight: 650; color: var(--ink); text-decoration: none; }
-  .tw-body a:hover { color: var(--accent); }
-  li.cancelled .tw-body a { text-decoration: line-through; }
-  .live-note { color: var(--accent); font-weight: 600; }
-  .tw-empty { margin: 0; }
+  @media (hover: hover) and (pointer: fine) { .item:hover { transform: translateY(-3px); box-shadow: var(--shadow-2); } }
+  .item-date { min-width: 3.25rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .item-date time { display: block; font: 700 2.25rem/1 var(--font-display); letter-spacing: -0.04em; }
+  .item-date span { display: block; margin-top: 0.35rem; font-size: var(--step-small); color: var(--ink-soft); }
+  .item-what { display: grid; gap: 0.35rem; }
+  .item-what a, .item-what strong { font-weight: 600; line-height: 1.3; text-decoration: none; color: var(--ink); }
+  .item-what a:hover { color: var(--accent); text-decoration: underline; }
+  .item.cancelled .item-what a { text-decoration: line-through; }
+  .item.today { background: var(--accent-block); color: var(--on-accent); }
+  .item.today .item-date span, .item.today .board-meta, .item.today .item-what a, .item.today .item-what strong { color: var(--on-accent); }
+  .item.today .tag--official { background: color-mix(in oklab, var(--on-accent) 22%, transparent); color: var(--on-accent); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .board-table tr, .item { animation: rise 520ms var(--ease-out) calc(120ms + var(--i, 0) * 70ms) both; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .item { animation: rise linear both; animation-timeline: view(); animation-range: entry calc(var(--i, 0) * 6%) entry calc(40% + var(--i, 0) * 6%); }
+    }
+  }
 </style>

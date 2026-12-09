@@ -4,6 +4,7 @@ import { Image } from 'astro:assets';
 import Article from '../../layouts/Article.astro';
 import ThisWeek from '../../components/ThisWeek.astro';
 import { getPlaces, splitId } from '../../lib/content';
+import { t } from '../../i18n';
 
 export async function getStaticPaths() {
   return (await getPlaces()).map((p) => ({ params: { slug: splitId(p.id).slug }, props: { place: p } }));
@@ -32,11 +33,16 @@ const slug = splitId(place.id).slug;
     </figure>
   )}
   {d.credits && <p class="small muted">{d.credits}</p>}
-  <p><a href={`/map/#${slug}`}>Show on the map →</a> · <a href={`https://www.openstreetmap.org/?mlat=${d.lat}&mlon=${d.lng}#map=18/${d.lat}/${d.lng}`} rel="noopener">Open in OpenStreetMap</a></p>
+  <p class="links">
+    <a class="btn btn--quiet" href={`/map/#${slug}`}>{t('map.showOnMap')}</a>
+    <a class="btn btn--quiet" href={`https://www.openstreetmap.org/?mlat=${d.lat}&mlon=${d.lng}#map=18/${d.lat}/${d.lng}`} rel="noopener">{t('map.openOsm')}</a>
+  </p>
   {!d.pinVerified && <p class="small muted">Pin position not yet checked on campus.</p>}
-  <ThisWeek place={place.id} heading="On here this week" limit={5} />
+  <div class="week"><ThisWeek place={place.id} heading={t('events.onHere')} limit={5} /></div>
 </Article>
 <style>
-  .tip { font-size: 1.1rem; max-width: var(--measure); padding: 0.8rem 1rem; background: var(--accent-tint); border-radius: var(--radius); }
-  .photo { border-radius: var(--radius); margin: 1rem 0 1.5rem; max-width: var(--measure); }
+  .tip { max-width: var(--measure); margin: 0 0 1.5rem; padding: 1rem 1.25rem; background: var(--accent-tint); color: var(--ink); border-radius: var(--radius-lg); font-size: 1.125rem; }
+  .photo { border-radius: var(--radius-lg); margin: 0 0 1.5rem; max-width: var(--measure); }
+  .links { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0; }
+  .week { max-width: var(--measure); margin-top: 2rem; }
 </style>

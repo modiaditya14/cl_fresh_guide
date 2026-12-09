@@ -30,12 +30,16 @@ const place = props.kind === 'event' && props.entry.data.place ? await getEntry(
 ) : (
   <Base title={props.entry.data.title}>
     <article class="wrap event">
-      <nav class="small"><a href="/events/">← Calendar</a></nav>
-      {props.entry.data.status !== 'published' && <span class="tag tag--draft">Draft</span>}
-      {props.entry.data.cancelled && <p class="cancel">Cancelled</p>}
-      <h1>{props.entry.data.title}</h1>
-      {props.entry.data.liveNote && <p class="live">{props.entry.data.liveNote}</p>}
-      <dl class="facts">
+      <header class="page-head">
+        <nav class="crumbs" aria-label="Breadcrumb"><a href="/events/">Calendar</a><span aria-hidden="true">/</span><span>Event</span></nav>
+        <h1>{props.entry.data.title}</h1>
+        <div class="tags">
+          {props.entry.data.status !== 'published' && <span class="tag tag--draft">Draft</span>}
+          {props.entry.data.cancelled && <span class="tag tag--warn">Cancelled</span>}
+        </div>
+        {props.entry.data.liveNote && <p class="live">{props.entry.data.liveNote}</p>}
+      </header>
+      <dl class="facts card">
         <dt>When</dt>
         <dd>
           {formatDate(props.entry.data.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
@@ -53,10 +57,11 @@ const place = props.kind === 'event' && props.entry.data.place ? await getEntry(
   </Base>
 )}
 <style>
-  .event { padding-top: 1.5rem; }
-  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.25rem; max-width: var(--measure); padding: 1rem 1.2rem; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); }
-  .facts dt { font-weight: 700; color: var(--ink-soft); }
-  .facts dd { margin: 0; }
-  .cancel { color: var(--warn-ink); background: var(--warn-bg); display: inline-block; padding: 0.3rem 0.7rem; border-radius: 8px; font-weight: 700; }
+  .event .page-head { margin-bottom: 2rem; }
+  .tags { display: flex; gap: 0.5rem; }
+  .tags:empty { display: none; }
   .live { font-weight: 700; color: var(--accent); }
+  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.75rem 1.5rem; max-width: var(--measure); margin: 0 0 2rem; }
+  .facts dt { font-weight: 600; color: var(--ink-soft); }
+  .facts dd { margin: 0; }
 </style>

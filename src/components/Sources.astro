@@ -10,11 +10,8 @@ const { sources } = Astro.props;
   </aside>
 )}
 <style>
-  .sources { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
-  .sources h2 { font-size: 1.1rem; margin-top: 0; }
-  .sources h2::before { content: none; }
-  /* Numbered like footnotes: [1] [2] ... */
-  .sources ol { list-style: none; padding: 0; margin: 0; counter-reset: src; display: grid; gap: 0.5rem; }
-  .sources li { counter-increment: src; display: grid; grid-template-columns: 2.25rem 1fr; font-size: 0.92rem; }
-  .sources li::before { content: '[' counter(src) ']'; font: 0.8rem/1.6 var(--font-mono); color: var(--accent); }
+  .sources { margin-top: 3rem; padding: 1.25rem 1.5rem; background: var(--surface); border-radius: var(--radius-lg); }
+  .sources h2 { font-size: var(--step-lead); margin: 0 0 0.75rem; }
+  .sources ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.4rem; }
+  .sources li::marker { color: var(--accent); }
 </style>

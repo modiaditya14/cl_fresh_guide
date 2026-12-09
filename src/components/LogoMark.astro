@@ -1,28 +1,21 @@
 ---
 /**
- * The FreshKit logo mark: a kit case with a tilted graduation cap.
+ * The FreshKit logo mark: a rounded tile with a plain "F" and one red dot,
+ * the "you are here" pin on a map, which is also the full stop of the name.
  * It uses the site's colour variables, so it follows light and dark mode.
- * The favicon (public/favicon.svg) is the same drawing on a marigold tile.
+ * The favicon (public/favicon.svg) is the same drawing in fixed colours.
  */
 interface Props { size?: number }
 const { size = 36 } = Astro.props;
 ---
 <svg class="logo-mark" viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" focusable="false">
-  <path class="ink-line" d="M17 14V10H31V14" fill="none" stroke-width="4.5" stroke-linejoin="round" />
-  <rect class="ink" x="4" y="14" width="40" height="28" rx="7" />
-  <g transform="rotate(-14 24 25)">
-    <path class="cut" d="M24 19 36 24.5 24 30 12 24.5Z" />
-    <path class="cut-line" d="M18 28V32.5Q24 36 30 32.5V28" fill="none" stroke-width="3" />
-    <path class="tassel-line" d="M36 24.5V32" stroke-width="2.6" fill="none" />
-    <circle class="tassel" cx="36" cy="33.5" r="2.2" />
-  </g>
+  <rect class="tile" x="2" y="2" width="44" height="44" rx="12" />
+  <path class="stem" d="M17 36V15H33M17 25.5H28" fill="none" stroke-width="6" />
+  <circle class="dot" cx="34.5" cy="33" r="4.5" />
 </svg>
 
 <style>
-  .ink { fill: var(--ink); }
-  .ink-line { stroke: var(--ink); }
-  .cut { fill: var(--bg); }
-  .cut-line { stroke: var(--bg); }
-  .tassel { fill: var(--accent-block); }
-  .tassel-line { stroke: var(--accent-block); }
+  .tile { fill: var(--ink); }
+  .stem { stroke: var(--bg); }
+  .dot { fill: var(--accent-block); }
 </style>
