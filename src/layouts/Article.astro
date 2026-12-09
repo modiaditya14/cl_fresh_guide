@@ -2,7 +2,6 @@
 /** Layout for any content page: guide pages, subjects, places. */
 import Base from './Base.astro';
 import PageMeta from '../components/PageMeta.astro';
-import Sources from '../components/Sources.astro';
 import Feedback from '../components/Feedback.astro';
 import type { Status } from '../lib/content';
 import { markFlags } from '../lib/flags';
@@ -33,7 +32,6 @@ const body = markFlags(await Astro.slots.render('default'));
     <slot name="before" />
     <div class="prose" set:html={body} />
     <div class="prose">
-      <Sources sources={sources} />
       <Feedback />
     </div>
   </article>

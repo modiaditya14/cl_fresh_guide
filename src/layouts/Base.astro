@@ -99,6 +99,7 @@ const path = Astro.url.pathname;
         </div>
         <p class="small muted">{t('footer.updated')}: {builtOn}<br />Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
       </div>
+      <p class="wrap made-by small">{t('footer.madeBy')}</p>
     </footer>
 
     <script>
@@ -173,6 +174,7 @@ const path = Astro.url.pathname;
 
   .site-footer { border-top: 1px solid var(--line); padding: 2.25rem 0 3rem; }
   .footer-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+  .made-by { margin: 1.5rem 0 0; text-align: center; opacity: 0.45; font-size: 0.72rem; }
   .footer-grid p { margin: 0; }
   .footer-motto { font: 0.8rem/1.4 var(--font-mono); color: var(--accent); margin-bottom: 0.75rem !important; }
 </style>
