@@ -7,8 +7,8 @@ import { IS_PREVIEW, SITE } from '../config/site';
 
 export type Status = 'draft' | 'in-review' | 'published';
 
-/** Live site: published only. Preview builds and dev: everything (except guide pages marked `hidden`). */
-export const isVisible = (status: Status) => IS_PREVIEW || status === 'published';
+/** Preview, dev, or SITE.showDrafts: everything (except guide pages marked `hidden`). Otherwise published only. */
+export const isVisible = (status: Status) => IS_PREVIEW || SITE.showDrafts || status === 'published';
 
 /** "en/academics/grading" → { lang: "en", slug: "grading" } */
 export function splitId(id: string) {
