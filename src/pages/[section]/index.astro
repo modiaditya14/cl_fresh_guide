@@ -1,13 +1,13 @@
 ---
 /** A section's landing page, e.g. /academics/ */
 import Base from '../../layouts/Base.astro';
-import { SECTIONS, TIMELINE } from '../../config/sections';
+import { VISIBLE_SECTIONS, TIMELINE } from '../../config/sections';
 import { getGuidePages, guideUrl } from '../../lib/content';
 import { t } from '../../i18n';
 
 export function getStaticPaths() {
   // /events/ has its own page (the calendar).
-  return SECTIONS.filter((s) => s.id !== 'events').map((s) => ({ params: { section: s.id }, props: { section: s } }));
+  return VISIBLE_SECTIONS.filter((s) => s.id !== 'events').map((s) => ({ params: { section: s.id }, props: { section: s } }));
 }
 const { section } = Astro.props;
 const pages = (await getGuidePages()).filter((p) => p.data.section === section.id);

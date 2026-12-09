@@ -18,6 +18,14 @@ export type SectionId = (typeof SECTIONS)[number]['id'];
 export const SECTION_IDS = SECTIONS.map((s) => s.id) as [SectionId, ...SectionId[]];
 export const sectionById = (id: string) => SECTIONS.find((s) => s.id === id);
 
+/**
+ * Sections kept off the site for now (menu, homepage and section pages), even on previews.
+ * Their pages can still exist as files. Remove an id from this list to show the section again.
+ */
+export const HIDDEN_SECTIONS: SectionId[] = ['money'];
+/** The sections readers actually see. Use this for menus and lists. */
+export const VISIBLE_SECTIONS = SECTIONS.filter((s) => !HIDDEN_SECTIONS.includes(s.id));
+
 /** The first-year timeline the guide is organised by. */
 export const TIMELINE = [
   { id: 'week-1', title: 'First week', blurb: 'Survive orientation, find your way, set things up.' },

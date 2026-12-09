@@ -4,7 +4,7 @@
  */
 import '../styles/global.css';
 import { SITE, IS_PREVIEW } from '../config/site';
-import { SECTIONS } from '../config/sections';
+import { VISIBLE_SECTIONS } from '../config/sections';
 import { t } from '../i18n';
 import { formatDate } from '../lib/content';
 import LogoMark from '../components/LogoMark.astro';
@@ -78,7 +78,7 @@ const path = Astro.url.pathname;
           </summary>
           <nav class="menu-panel" aria-label="Sections">
             <ul>
-              {SECTIONS.map((s) => (
+              {VISIBLE_SECTIONS.map((s) => (
                 <li><a href={`/${s.id}/`} aria-current={path.startsWith(`/${s.id}/`) ? 'page' : undefined}>{s.title}</a></li>
               ))}
             </ul>

@@ -6,7 +6,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import { IS_PREVIEW } from '../config/site';
-import { SECTIONS } from '../config/sections';
+import { SECTIONS, VISIBLE_SECTIONS } from '../config/sections';
 import { daysSince, formatDate, guideUrl, subjectUrl, placeUrl, isStale } from '../lib/content';
 
 export function getStaticPaths() {
@@ -46,7 +46,7 @@ rows.sort((a, b) => order[a.status] - order[b.status] || b.issues.length - a.iss
 
 const total = rows.length;
 const count = (s: string) => rows.filter((r) => r.status === s).length;
-const sectionsWithNothing = SECTIONS.filter((s) => !rows.some((r) => r.kind === s.title)).map((s) => s.title);
+const sectionsWithNothing = VISIBLE_SECTIONS.filter((s) => !rows.some((r) => r.kind === s.title)).map((s) => s.title);
 ---
 <Base title="Content tracker" noindex>
   <div class="wrap tracker">

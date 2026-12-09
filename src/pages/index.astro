@@ -2,14 +2,14 @@
 import Base from '../layouts/Base.astro';
 import ThisWeek from '../components/ThisWeek.astro';
 import { SITE } from '../config/site';
-import { SECTIONS, TIMELINE } from '../config/sections';
+import { VISIBLE_SECTIONS, TIMELINE } from '../config/sections';
 import { getGuidePages, getSubjects, guideUrl } from '../lib/content';
 import { t } from '../i18n';
 
 const pages = await getGuidePages();
 const subjects = await getSubjects();
 const byTimeline = Object.fromEntries(TIMELINE.map((s) => [s.id, pages.filter((p) => p.data.timeline === s.id)]));
-const countBySection = Object.fromEntries(SECTIONS.map((s) => [s.id, pages.filter((p) => p.data.section === s.id).length]));
+const countBySection = Object.fromEntries(VISIBLE_SECTIONS.map((s) => [s.id, pages.filter((p) => p.data.section === s.id).length]));
 const features = [
   { href: '/map/', path: '/map', title: t('home.featureMap'), blurb: t('home.featureMapBlurb') },
   { href: '/subjects/', path: '/subjects', title: t('home.featureSubjects'), blurb: t('home.featureSubjectsBlurb') },
@@ -29,7 +29,7 @@ const features = [
       <p class="stats mono">
         <span><b>{pages.length}</b> {t('home.statPages')}</span>
         <span><b>{subjects.length}</b> {t('home.statSubjects')}</span>
-        <span><b>{SECTIONS.length}</b> {t('home.statSections')}</span>
+        <span><b>{VISIBLE_SECTIONS.length}</b> {t('home.statSections')}</span>
       </p>
     </div>
   </section>
@@ -81,7 +81,7 @@ const features = [
     <div class="section-label"><span class="mono">// {t('home.browseLabel')}</span></div>
     <h2 id="sec-h">{t('home.browse')}</h2>
     <div class="grid">
-      {SECTIONS.map((s) => (
+      {VISIBLE_SECTIONS.map((s) => (
         <a class="card" href={`/${s.id}/`}>
           <span class="card-path">/{s.id}</span>
           <h3>{s.title}</h3>
