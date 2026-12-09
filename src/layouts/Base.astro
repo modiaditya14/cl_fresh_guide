@@ -34,17 +34,16 @@ const path = Astro.url.pathname;
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#f8f5ef" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5eedd" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="alternate" type="text/calendar" title="Events calendar" href="/events.ics" />
-    <!-- Set the theme before paint so there's no flash. -->
+    <!-- Set the theme before paint so there's no flash. Cream (light) is the default for everyone;
+         dark is used only after the reader picks it with the toggle. -->
     <script is:inline>
       (() => {
         const saved = localStorage.getItem('theme');
-        const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.documentElement.dataset.theme = saved === 'dark' ? 'dark' : 'light';
       })();
     </script>
     {SITE.goatcounterCode && !IS_PREVIEW && (

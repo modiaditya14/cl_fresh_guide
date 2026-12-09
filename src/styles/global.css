@@ -19,20 +19,20 @@
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Roboto Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
-  /* light: warm paper */
-  --bg: #f8f5ef;
-  --surface: #fffdf9;
-  --ink: #2a2520;           /* softened from #1a1714: about 13:1 on --bg, easier on the eyes */
-  --ink-soft: #5c554d;
-  --line: #e4ddd2;
-  --grid-dot: #d9d1c4;
-  --accent: #c2410c;        /* text-safe on --bg and --surface (meets 4.5:1) */
-  --accent-strong: #9a3412;
-  --accent-block: #f97316;  /* large blocks, bars and backgrounds only */
-  --accent-tint: #fdebd8;
-  --on-accent: #1a1714;
-  --warn-bg: #fef3c7;
-  --warn-ink: #78350f;
+  /* light: cream paper (the default theme) */
+  --bg: #f5eedd;
+  --surface: #fbf7ec;
+  --ink: #2e281f;           /* softened dark brown, about 12:1 on --bg, easier on the eyes than black */
+  --ink-soft: #5f5646;
+  --line: #e0d5bd;
+  --grid-dot: #d6caae;
+  --accent: #b83f0a;        /* text-safe on --bg and --surface (meets 4.5:1) */
+  --accent-strong: #8f300a;
+  --accent-block: #ee7a1f;  /* large blocks, bars and backgrounds only */
+  --accent-tint: #f8e3c3;
+  --on-accent: #2a1f12;
+  --warn-bg: #f8e7ab;
+  --warn-ink: #6b3010;
 
   --radius: 12px;
   --radius-sm: 6px;
