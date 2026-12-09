@@ -47,17 +47,18 @@ const items: Item[] = [
 </section>
 
 <script>
+  import { weekWindow, isThisWeek, isToday } from '../lib/week';
+
   // Show only items overlapping [today, today + 7 days], in India time.
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-  const weekEnd = new Date(Date.parse(today) + 7 * 86_400_000).toISOString().slice(0, 10);
+  const week = weekWindow();
   document.querySelectorAll<HTMLElement>('.this-week').forEach((box) => {
     const limit = Number(box.dataset.limit) || 8;
     let shown = 0;
     box.querySelectorAll<HTMLElement>('li[data-start]').forEach((li) => {
-      const inWeek = li.dataset.start! <= weekEnd && li.dataset.end! >= today;
-      li.hidden = !inWeek || shown >= limit;
+      const start = li.dataset.start!, end = li.dataset.end!;
+      li.hidden = !isThisWeek(start, end, week) || shown >= limit;
       if (!li.hidden) shown++;
-      if (li.dataset.start! <= today && li.dataset.end! >= today) li.classList.add('today');
+      if (isToday(start, end, week)) li.classList.add('today');
     });
     box.querySelector<HTMLElement>('.tw-empty')!.hidden = shown > 0;
   });
