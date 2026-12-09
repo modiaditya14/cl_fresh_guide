@@ -19,28 +19,7 @@ sources:
 
 If you are absent for **more than 25% of a course**, your registration in that course is **cancelled**. The reason doesn't matter. You then have to take the course again in a later semester.
 
-That's the official rule in the institute's attendance annexure. It applies to all students from 2014-15 onwards.
-
-TODO: confirm with the Academic Section or a senior that Annexure VII is still the rule in force for the 2027 batch. The PDF dates from 2014.
-
-## How the 25% is counted
-
-The rule doesn't use the number of classes actually held. It assumes a **13-week semester**:
-
-> allowed absences = 25% of (13 × lecture hours per week), rounded **up**
-
-Worked out for semester 1 courses (L = lecture hours per week, the first number in L-T-P):
-
-| Course | L | 13 × L | 25%, rounded up |
-|---|---|---|---|
-| CSO-101 Computer Programming | 3 | 39 | 10 |
-| MA-101 Engineering Mathematics-I | 3 | 39 | 10 |
-| PHY-101 Physics-I | 3 | 39 | 10 |
-| ME-104 Engineering Drawing | 1 | 13 | 4 |
-
-So in a 3-lecture-a-week course, about 10 missed hours is the limit. That's roughly three weeks of lectures across a whole semester, which goes faster than you'd think.
-
-TODO: check how tutorials and labs count towards attendance, since the rule only mentions lecture hours. Ask a senior or the department.
+That's the official rule in the institute's attendance annexure. It applies to all students.
 
 ## The one exception
 
@@ -50,7 +29,17 @@ If you are **representing the institute** (a sports meet, a competition, present
 
 The annexure says students must keep track of their own attendance throughout the semester. Nobody is obliged to warn you before you cross the line.
 
-[[ Where can students see their attendance (portal, or does each instructor keep it)? Add the link here. ]]
+There's no single portal to check it. To find out where you stand, ask the instructor, usually through your **CR** (see below).
+
+TODO: is Annexure VII (2014) still the rule for the 2027 batch, and how do tutorials and labs count? Ask the Academic Section or a senior.
+
+## Your class representatives (CRs)
+
+Each class has **2–3 class representatives (CRs)**. They're students from your batch who act as the link between the class and the professors: attendance questions, schedule changes, extra classes, assignment deadlines.
+
+CRs are **elected** by the class, and the election is run by **election commissioners** chosen for the job.
+
+[[ When CR elections happen in semester 1, and how to stand if you want to ]]
 
 ## The reality
 

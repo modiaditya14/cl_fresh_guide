@@ -23,11 +23,11 @@ You learn programming in C in **[CSO-101](/subjects/cso-101/)**. Use that course
 
 **Alongside it, if you have time:**
 - **Git and GitHub.** Make an account, put your lab code in a repo, and learn `add`, `commit`, `push`. It takes an afternoon. Get the **GitHub Student Developer Pack** with your institute email.
-- **Start competitive programming lightly.** Make a Codeforces or CodeChef account and solve easy problems (Div 3 / 800–1000 rated). Switch to **C++** for CP once your C basics are solid.
+- **Start competitive programming lightly.** Make a Codeforces or CodeChef account and solve easy problems (Div 3 / 800–1000 rated). Switch to **C++** for CP once your C basics are solid. Most CSE first-years here do (unconfirmed).
 
 ## Semester 2: data structures, then choose a direction
 
-**CSE-101 Data Structures** is the most important course of your first year for CSE.
+**CSE-101 Data Structures** (course code unconfirmed) is the most important course of your first year for CSE.
 
 - Do the course's DS in **C++ (or C)**: arrays, linked lists, stacks, queues, trees, and a first look at graphs.
 - Keep up CP. Aim for regular contests, not daily marathons.
@@ -42,26 +42,18 @@ By the end of semester 2, **try one direction** for a few weeks. Pick whichever 
 | CP / DSA | Keep climbing on Codeforces; try ICPC-style team practice |
 | Systems / security | Linux, the shell, CTF beginner challenges |
 
-COPS runs groups for most of these. See [how clubs recruit](/clubs/how-clubs-recruit/).
+COPS (the Club of Programmers) has groups for software development, competitive programming, AI/ML (its "Intelligence" group) and information security, and it publishes free web, Web3 and Flutter tracks on its [resources page](https://copsiitbhu.co.in/resources). See [how clubs recruit](/clubs/how-clubs-recruit/).
 
 ## What to ignore for now
 
 - **Learning five languages.** One language properly beats five tutorials.
-- **Paid courses and bootcamps.** Everything you need in year one is free.
-- **Internship panic.** First-year internships are rare and not expected. Build things instead.
 - **Comparing yourself to the JEE-to-ICPC kid in your wing.** Everyone starts somewhere different.
-- **Expensive laptops.** A mid-range laptop with 16 GB of RAM is plenty.
 
 ## Free resources seniors actually use
 
-
-
-- **C / C++:** *The C Programming Language* (Kernighan & Ritchie, from the library), learncpp.com
-- **CP:** the CSES Problem Set, cp-algorithms.com, Codeforces EDU
-- **DSA:** Abdul Bari's algorithms videos, NPTEL's Data Structures course
-- **Git:** the "Pro Git" book (free online), GitHub's own Skills courses
-- **Web:** The Odin Project, MDN Web Docs
-- **ML:** Andrew Ng's Machine Learning course, fast.ai
+- **C / C++:** [[ which C/C++ resources seniors here actually use ]]
+- **CP:** the CSES Problem Set, cp-algorithms.com, Codeforces EDU, the USACO Guide
+- **DSA:** Striver (takeUforward) and Luv's YouTube playlists
 
 ## One habit that matters most
 

@@ -5,8 +5,9 @@ section: money
 timeline: month-1
 owner: editor
 lastChecked: 2026-12-09
-# Hidden on purpose (Dec 2026): keep as draft, and don't link to it, until the team decides to publish it.
+# Hidden on purpose (Dec 2026): not shown anywhere, not even on previews, until the team decides to publish it.
 status: draft
+hidden: true
 reviewedBy: []
 opinion: true
 sources:

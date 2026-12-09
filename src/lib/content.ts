@@ -7,7 +7,7 @@ import { IS_PREVIEW, SITE } from '../config/site';
 
 export type Status = 'draft' | 'in-review' | 'published';
 
-/** Live site: published only. Preview builds and dev: everything. */
+/** Live site: published only. Preview builds and dev: everything (except guide pages marked `hidden`). */
 export const isVisible = (status: Status) => IS_PREVIEW || status === 'published';
 
 /** "en/academics/grading" → { lang: "en", slug: "grading" } */
@@ -21,7 +21,7 @@ export const byOrderThenTitle = <T extends { data: { order?: number; title: stri
   (a.data.order ?? 100) - (b.data.order ?? 100) || a.data.title.localeCompare(b.data.title);
 
 export async function getGuidePages(lang = 'en') {
-  const all = await getCollection('guide', (e) => isVisible(e.data.status) && splitId(e.id).lang === lang);
+  const all = await getCollection('guide', (e) => !e.data.hidden && isVisible(e.data.status) && splitId(e.id).lang === lang);
   return all.sort(byOrderThenTitle);
 }
 

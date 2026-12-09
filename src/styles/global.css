@@ -246,3 +246,17 @@ hr { border: 0; border-top: 1px dashed var(--line); margin: 2.5rem 0; }
   .dot-grid { background: none; }
   .cursor { display: none; }
 }
+
+/* Labels for unfinished content (see src/lib/remark-flags.mjs). */
+.flag {
+  display: inline-block; margin: 0 0.15em; padding: 0.05em 0.45em;
+  border-radius: var(--radius-sm); font: 600 0.72rem/1.5 var(--font-mono);
+  text-transform: lowercase; vertical-align: 0.1em;
+}
+.flag-unconfirmed { background: var(--warn-bg); color: var(--warn-ink); border: 1px dashed currentColor; }
+.flag-gap { background: var(--accent-tint); color: var(--accent); border: 1px dashed currentColor; text-transform: none; font-weight: 500; }
+.prose .flag-todo {
+  padding: 0.6rem 0.8rem; border-left: 3px solid var(--warn-ink);
+  background: var(--warn-bg); color: var(--warn-ink); font-size: 0.9rem; border-radius: var(--radius-sm);
+}
+@media print { .flag-todo { display: none; } }

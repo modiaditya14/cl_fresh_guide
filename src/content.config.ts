@@ -56,6 +56,11 @@ const guide = defineCollection({
       order: z.number().default(100),
       /** Shows the "Opinion" tag: use for anything subjective. */
       opinion: z.boolean().default(false),
+      /**
+       * Keeps the page off the site completely, even on preview builds, but keeps the file.
+       * Use it for pages the team isn't ready to show anyone yet.
+       */
+      hidden: z.boolean().default(false),
       /** Include in the PDF edition. Set false for fast-changing pages. */
       inPdf: z.boolean().default(true),
     })

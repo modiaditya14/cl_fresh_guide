@@ -28,31 +28,31 @@ IIT (BHU) is **inside the BHU campus**, about 3 km in from the BHU main gate (La
 
 | You arrive at | Distance to campus | How to get in |
 |---|---|---|
-| **Varanasi Junction / Cantt** (BSB) | ~10 km | Auto or cab, about 30–45 min |
-| **Banaras** station (BSBS, old name Manduadih) | ~4–5 km | Auto or e-rickshaw, the closest station |
-| **Pt. Deen Dayal Upadhyaya Jn** (DDU, old name Mughalsarai) | ~17 km | Cab is easiest; it's across the Ganga |
+| **Varanasi Junction / Cantt** (BSB) | ~10 km | Auto or cab, about 30–45 min (unconfirmed) |
 | **Varanasi airport** (VNS, Babatpur) | ~30–35 km | Prepaid or app cab, about 1 hour |
 
+<!-- Fares are hidden for now (not confirmed). This text is stripped from the site completely. To show it again, delete this comment's start and end lines.
 **Fares**:
 - Reserved auto from Varanasi Junction to Lanka: about ₹150–250. Agree the price before you get in.
 - App cab (Ola/Uber/Rapido) from the junction: about ₹200–350.
 - Cab from the airport: about ₹700–1,000.
 - E-rickshaws inside the BHU campus: about ₹10–20 a ride.
+-->
 
-Tell the driver **"BHU, Lanka gate, then IIT hostels"**. Most autos can drive right up to the hostel.
+Tell the driver **"BHU, Lanka gate, then IIT hostels"**. Most autos can drive right up to **DG Corner**.
 
 ## The order things happen in
 
 For the 2026 batch, the official sequence was:
 
 1. **Pay the fee and fill in the online profile** at profileregistration.iitbhu.ac.in. It opened on 22 July. You log in with your JEE (Advanced) roll number, and your JEE (Main) application number is the password.
-2. **Report straight to your hostel**, between 27 and 31 July. First-years are provisionally put in **[Prafulla Chandra Ray Hostel](/places/pc-ray-hostel/)** (boys) or **[GSMC Extension](/places/gsmc-hostel/)** (girls). Ask the official on duty to open your room.
+2. **Report straight to your hostel**, between 27 and 31 July. First-years are put in **[Prafulla Chandra Ray Hostel](/places/pc-ray-hostel/)** (boys) or **[GSMC Extension](/places/gsmc-hostel/)** (girls).
 3. **Biometric verification** happens in the hostel during the same days.
 4. **Physical registration** with your documents was on 30 July, 8:30 am to 1:30 pm. **This was also the last date of admission**, so don't arrive late.
 5. **Orientation** is the same day, then a **one-week induction programme** (30 July – 5 August in 2026). Classes began on 7 August. See [induction week and your mentors](/campus/induction-and-mentors/).
 6. A **Basic English diagnostic test** is held on the evening of 31 July. It's only for students who scored under 80% in English or didn't take English in Class 12.
 
-> The instructions PDF says hostel reporting runs from 27 to 30 July in one place and from 27 to 31 July in another. Go by the earlier date to be safe.
+> The instructions PDF says hostel reporting runs from 27 to 30 July in one place and from 27 to 31 July in another. Go by the earlier date to be safe. (unconfirmed)
 
 ## Fees, in one line
 
@@ -73,27 +73,26 @@ For 2026, the first-semester fee at admission was **₹1,21,600**, less the ₹2
 - Passport-size photos. Carry **at least 10**, because clubs, the library and forms keep asking for them
 - Form-A undertaking (anti-ragging, no vehicles and so on), signed by you **and** a parent
 
-**Tip:** Put a full set of photocopies in a separate folder, and scan everything to your phone as well. Someone always runs out of copies, and the photocopy shop queue on day one is long.
+**Tip:** Put a full set of photocopies in a separate folder, and scan everything to your phone as well. Someone always runs out of copies.
 
 ## What to bring for the room
 
-The room comes with a **cot, table, chair and ceiling fan**, and you'll share it with a batchmate. The institute says to bring:
+The room comes with a **cot, table, chair and ceiling fan**, and you'll share it with 2 other freshers. The institute says to bring:
 
 - Mattress, pillow, bed sheets, towels
-- **Mosquito net.** Varanasi in July and August is humid and full of mosquitoes
+- **Mosquito net** (optional). Varanasi in July and August is humid and full of mosquitoes
 - **Lock and key**
-- Warm clothes for November to January. It gets properly cold.
 
-Things seniors usually add:
+Things seniors usually add (unconfirmed):
 - Bucket and mug, slippers, a clothes-drying rope and hangers
 - An extension board (rooms have few sockets), a LAN cable, and a table lamp
 - A water bottle, basic medicines, and an umbrella or raincoat (classes start in the monsoon)
 
-You can also buy most of this in **Lanka market**, just outside the main gate, during your first two days, often more cheaply than carrying it from home. Mattresses are often sold right outside the hostel in reporting week.
+You can also buy most of this in **Lanka market** (just outside the main gate) or near **Hyderabad Gate** during your first two days, often more cheaply than carrying it from home. In reporting week, **mattress and bicycle sellers** set up just outside campus.
 
-**Parents can't stay on campus.** They need to book a hotel or lodge in the city. Lanka and the area around BHU have plenty.
+**Parents can't stay on campus.** They need to book a hotel or lodge in the city. Lanka and the area around BHU have plenty (unconfirmed).
 
-**Motorised two-wheelers are banned** on campus for students, and you can be expelled for using one. A bicycle is allowed and very common.
+**Motorised two-wheelers are banned** on campus for students, and you can be expelled for using one. A bicycle is allowed, and most first-years buy one. A second-hand cycle costs about **₹2,000–4,000**.
 
 ## The places you'll need in week one
 
@@ -101,11 +100,11 @@ You can also buy most of this in **Lanka market**, just outside the main gate, d
 |---|---|
 | [PC Ray Hostel](/places/pc-ray-hostel/) / [GSMC](/places/gsmc-hostel/) | Your hostel, and where reporting and biometrics happen |
 | [Swatantrata Bhavan](/places/swatantrata-bhavan/) | The big auditorium where most induction sessions happen |
-| [LT-1](/places/lt-1/), [LT-2](/places/lt-2/), [LT-3](/places/lt-3/), [ABLT](/places/ablt/) | First-year lectures |
+| [LT-1](/places/lt-1/), [LT-2](/places/lt-2/), [LT-3](/places/lt-3/), [ABLT](/places/ablt/) | First-year lectures, mostly in LT-3 |
 | [Limbdi Corner](/places/limbdi-corner/) | The hangout and food spot near the departments |
 | [Student Health Centre](/places/student-health-centre/) | Medical checks and when you fall sick |
 | [SBI campus branch](/places/sbi-bank/) | ATM and bank account |
-| [Gymkhana](/places/gymkhana/) | Clubs, sports, student bodies |
+| [Gymkhana](/places/gymkhana/) | Clubs, sports, student bodies. The institute lists them on its [student bodies page](https://www.iitbhu.ac.in/cf/sdc/student_bodies) |
 
 Open the [campus map](/map/) on your phone before you walk anywhere. Campus is big, and Google Maps is fine for the main roads.
 
@@ -113,7 +112,7 @@ Open the [campus map](/map/) on your phone before you walk anywhere. Campus is b
 
 - **Arriving on the last day.** Hostel reporting is spread over several days, so come early, get the room sorted, and do registration calmly.
 - **Not enough photocopies or photos.** See above.
-- **Missing the department and batch WhatsApp groups.** Timetables, room changes and announcements all go there. Ask your hostel seniors for the links on day one.
+- **Missing the department and batch WhatsApp groups.** Timetables, room changes and announcements all go there. Your hostel seniors add you to the batch groups, so ask them on day one if you've been missed. Later, your **class representatives (CRs)** pass on class announcements. See [attendance](/academics/attendance/).
 - **Skipping the induction programme.** It's where you meet your mentors and most of your friends. See [induction week](/campus/induction-and-mentors/).
 
 TODO: add one short story from a senior about their first day. Tag it as opinion.
