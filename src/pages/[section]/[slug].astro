@@ -1,0 +1,28 @@
+---
+/** A guide page, e.g. /academics/how-grading-works/ */
+import { render } from 'astro:content';
+import Article from '../../layouts/Article.astro';
+import { sectionById, TIMELINE } from '../../config/sections';
+import { getGuidePages, splitId } from '../../lib/content';
+
+export async function getStaticPaths() {
+  const pages = await getGuidePages();
+  return pages
+    .filter((p) => p.data.section !== 'events') // served by /events/[slug]
+    .map((p) => ({ params: { section: p.data.section, slug: splitId(p.id).slug }, props: { page: p } }));
+}
+const { page } = Astro.props;
+const { Content } = await render(page);
+const section = sectionById(page.data.section)!;
+const stage = TIMELINE.find((s) => s.id === page.data.timeline)!;
+---
+<Article
+  title={page.data.title}
+  description={page.data.description}
+  crumbs={[{ label: 'Home', href: '/' }, { label: section.title, href: `/${section.id}/` }]}
+  kicker={stage.title}
+  meta={page.data}
+  sources={page.data.sources}
+>
+  <Content />
+</Article>

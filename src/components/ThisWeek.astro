@@ -1,0 +1,87 @@
+---
+/**
+ * "This week" block. The build includes every upcoming event, and a tiny
+ * script on the reader's phone hides the ones outside today–next 7 days.
+ * So the block stays correct without rebuilding the site every day.
+ * Without JavaScript it simply shows all upcoming events.
+ */
+import { getEvents, getAcademicDates, eventUrl, isoDay } from '../lib/content';
+import { t } from '../i18n';
+
+interface Props { place?: string; heading?: string; limit?: number }
+const { place, heading = t('events.thisWeek'), limit = 8 } = Astro.props;
+
+const cutoff = new Date(Date.now() - 2 * 86_400_000);
+const events = (await getEvents()).filter((e) => (e.data.endDate ?? e.data.date) >= cutoff && (!place || e.data.place?.id === place));
+const academic = place ? [] : (await getAcademicDates()).filter((d) => (d.data.endDate ?? d.data.date) >= cutoff);
+
+type Item = { start: string; end: string; title: string; href?: string; when: string; where?: string; kind: 'event' | 'official'; cancelled?: boolean; note?: string };
+const items: Item[] = [
+  ...events.map((e) => ({
+    start: isoDay(e.data.date), end: isoDay(e.data.endDate ?? e.data.date), title: e.data.title, href: eventUrl(e),
+    when: e.data.startTime, where: e.data.venue, kind: 'event' as const, cancelled: e.data.cancelled, note: e.data.liveNote,
+  })),
+  ...academic.map((d) => ({
+    start: isoDay(d.data.date), end: isoDay(d.data.endDate ?? d.data.date), title: d.data.title, when: 'Official', kind: 'official' as const,
+  })),
+].sort((a, b) => a.start.localeCompare(b.start) || a.when.localeCompare(b.when));
+---
+<section class="this-week" data-limit={limit} aria-labelledby="tw-h">
+  <div class="tw-head">
+    <h2 id="tw-h">{heading}</h2>
+    <a href="/events/" class="small">{t('events.all')} →</a>
+  </div>
+  <ul class="tw-list">
+    {items.map((i) => (
+      <li data-start={i.start} data-end={i.end} class:list={[i.kind, { cancelled: i.cancelled }]}>
+        <span class="tw-date"><time datetime={i.start}>{i.start.slice(8)}</time><span>{new Date(i.start).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' })}</span></span>
+        <span class="tw-body">
+          {i.href ? <a href={i.href}>{i.title}</a> : <strong>{i.title}</strong>}
+          <span class="small muted">{[i.when, i.where].filter(Boolean).join(' · ')}{i.cancelled && ' · Cancelled'}</span>
+          {i.note && <span class="small live-note">{i.note}</span>}
+        </span>
+      </li>
+    ))}
+  </ul>
+  <p class="tw-empty muted" hidden={items.length > 0}>{t('events.nothing')}</p>
+</section>
+
+<script>
+  // Show only items overlapping [today, today + 7 days], in India time.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const weekEnd = new Date(Date.parse(today) + 7 * 86_400_000).toISOString().slice(0, 10);
+  document.querySelectorAll<HTMLElement>('.this-week').forEach((box) => {
+    const limit = Number(box.dataset.limit) || 8;
+    let shown = 0;
+    box.querySelectorAll<HTMLElement>('li[data-start]').forEach((li) => {
+      const inWeek = li.dataset.start! <= weekEnd && li.dataset.end! >= today;
+      li.hidden = !inWeek || shown >= limit;
+      if (!li.hidden) shown++;
+      if (li.dataset.start! <= today && li.dataset.end! >= today) li.classList.add('today');
+    });
+    box.querySelector<HTMLElement>('.tw-empty')!.hidden = shown > 0;
+  });
+</script>
+
+<style>
+  .this-week { background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 1.1rem 1.2rem; }
+  .tw-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+  .tw-head h2 { margin: 0 0 0.75rem; font-size: 1.35rem; }
+  .tw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+  .tw-list li { display: flex; gap: 0.9rem; align-items: center; padding: 0.55rem 0; border-top: 1px solid var(--line); }
+  .tw-list li:first-child { border-top: 0; }
+  .tw-date {
+    flex: none; width: 3.1rem; height: 3.1rem; border-radius: 12px; display: grid; place-content: center; text-align: center;
+    background: var(--accent-tint); color: var(--accent-strong); line-height: 1;
+  }
+  .tw-date time { font: 800 1.25rem/1 var(--font-display); }
+  .tw-date span { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0.15rem; }
+  li.today .tw-date { background: var(--accent-block); color: var(--on-accent); }
+  li.official .tw-date { background: transparent; border: 1.5px dashed var(--line); color: var(--ink-soft); }
+  .tw-body { display: grid; gap: 0.1rem; }
+  .tw-body a { font-weight: 650; color: var(--ink); text-decoration: none; }
+  .tw-body a:hover { color: var(--accent); }
+  li.cancelled .tw-body a { text-decoration: line-through; }
+  .live-note { color: var(--accent); font-weight: 600; }
+  .tw-empty { margin: 0; }
+</style>

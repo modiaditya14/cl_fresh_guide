@@ -1,0 +1,50 @@
+---
+/** A section's landing page, e.g. /academics/ */
+import Base from '../../layouts/Base.astro';
+import { SECTIONS, TIMELINE } from '../../config/sections';
+import { getGuidePages, guideUrl } from '../../lib/content';
+import { t } from '../../i18n';
+
+export function getStaticPaths() {
+  // /events/ has its own page (the calendar).
+  return SECTIONS.filter((s) => s.id !== 'events').map((s) => ({ params: { section: s.id }, props: { section: s } }));
+}
+const { section } = Astro.props;
+const pages = (await getGuidePages()).filter((p) => p.data.section === section.id);
+---
+<Base title={section.title} description={section.blurb}>
+  <div class="wrap section-page">
+    <h1>{section.title}</h1>
+    <p class="lede">{section.blurb}</p>
+    {section.id === 'academics' && (
+      <a class="card subj-link" href="/subjects/"><h3>Subject explorer →</h3><p>Course-by-course common mistakes for semesters 1 and 2.</p></a>
+    )}
+    {pages.length === 0 && <p class="muted">Nothing here yet. This section is being written.</p>}
+    {TIMELINE.map((stage) => {
+      const list = pages.filter((p) => p.data.timeline === stage.id);
+      return list.length > 0 && (
+        <section>
+          <h2>{stage.title}</h2>
+          <div class="grid">
+            {list.map((p) => (
+              <a class="card" href={guideUrl(p)}>
+                <h3>{p.data.title}</h3>
+                {p.data.description && <p>{p.data.description}</p>}
+                <p class="tags">
+                  {p.data.status !== 'published' && <span class="tag tag--draft">{t(`status.${p.data.status}`)}</span>}
+                  {p.data.opinion && <span class="tag tag--accent">{t('page.opinion')}</span>}
+                </p>
+              </a>
+            ))}
+          </div>
+        </section>
+      );
+    })}
+  </div>
+</Base>
+<style>
+  .section-page { padding-top: 1.5rem; }
+  .lede { font-size: 1.2rem; color: var(--ink-soft); max-width: var(--measure); }
+  .subj-link { margin: 1.5rem 0; max-width: 30rem; border-color: var(--accent); }
+  .tags { display: flex; gap: 0.4rem; margin-top: 0.6rem !important; }
+</style>

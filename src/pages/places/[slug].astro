@@ -1,0 +1,42 @@
+---
+import { render } from 'astro:content';
+import { Image } from 'astro:assets';
+import Article from '../../layouts/Article.astro';
+import ThisWeek from '../../components/ThisWeek.astro';
+import { getPlaces, splitId } from '../../lib/content';
+
+export async function getStaticPaths() {
+  return (await getPlaces()).map((p) => ({ params: { slug: splitId(p.id).slug }, props: { place: p } }));
+}
+const { place } = Astro.props;
+const { Content } = await render(place);
+const d = place.data;
+const slug = splitId(place.id).slug;
+---
+<Article
+  title={d.title}
+  crumbs={[{ label: 'Home', href: '/' }, { label: 'Map', href: '/map/' }]}
+  kicker={d.category}
+  meta={d}
+  sources={d.sources}
+>
+  <Fragment slot="before">
+    <p class="tip"><strong>Tip:</strong> {d.tip}</p>
+    {d.photo && <Image src={d.photo} alt={d.photoAlt ?? ''} widths={[480, 960]} sizes="(min-width: 48rem) 48rem, 100vw" class="photo" />}
+  </Fragment>
+  <Content />
+  {d.drawing && (
+    <figure>
+      <Image src={d.drawing} alt={d.drawingAlt ?? ''} widths={[480, 960]} sizes="(min-width: 48rem) 48rem, 100vw" />
+      <figcaption class="small muted">Campus drawing</figcaption>
+    </figure>
+  )}
+  {d.credits && <p class="small muted">{d.credits}</p>}
+  <p><a href={`/map/#${slug}`}>Show on the map →</a> · <a href={`https://www.openstreetmap.org/?mlat=${d.lat}&mlon=${d.lng}#map=18/${d.lat}/${d.lng}`} rel="noopener">Open in OpenStreetMap</a></p>
+  {!d.pinVerified && <p class="small muted">Pin position not yet checked on campus.</p>}
+  <ThisWeek place={place.id} heading="On here this week" limit={5} />
+</Article>
+<style>
+  .tip { font-size: 1.1rem; max-width: var(--measure); padding: 0.8rem 1rem; background: var(--accent-tint); border-radius: var(--radius); }
+  .photo { border-radius: var(--radius); margin: 1rem 0 1.5rem; max-width: var(--measure); }
+</style>

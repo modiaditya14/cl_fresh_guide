@@ -1,0 +1,15 @@
+---
+import { t } from '../i18n';
+interface Props { sources: { label: string; url: string }[] }
+const { sources } = Astro.props;
+---
+{sources.length > 0 && (
+  <aside class="sources" aria-labelledby="sources-h">
+    <h2 id="sources-h">{t('page.sources')}</h2>
+    <ul>{sources.map((s) => <li><a href={s.url} rel="noopener">{s.label}</a></li>)}</ul>
+  </aside>
+)}
+<style>
+  .sources { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .sources h2 { font-size: 1.1rem; margin-top: 0; }
+</style>

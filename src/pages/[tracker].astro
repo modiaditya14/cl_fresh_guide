@@ -1,0 +1,90 @@
+---
+/**
+ * Content tracker: every page, who owns it, its status, and what's missing.
+ * Only built on preview builds and in dev. The live site never has it.
+ */
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { IS_PREVIEW } from '../config/site';
+import { SECTIONS } from '../config/sections';
+import { daysSince, formatDate, guideUrl, subjectUrl, placeUrl, isStale } from '../lib/content';
+
+export function getStaticPaths() {
+  return IS_PREVIEW ? [{ params: { tracker: 'tracker' } }] : [];
+}
+
+/** Unfilled placeholders writers leave in a body: TODO or [[ ... ]]. */
+const gapsIn = (body = '') => (body.match(/TODO|\[\[[^\]]*\]\]/g) ?? []).length;
+
+type Row = { kind: string; title: string; href: string; owner: string; status: string; reviewers: number; checked: Date; gaps: number; issues: string[] };
+const rows: Row[] = [];
+const issuesFor = (d: { status: string; reviewedBy: string[]; lastChecked: Date }, gaps: number) => {
+  const out: string[] = [];
+  if (gaps) out.push(`${gaps} unfilled`);
+  if (isStale(d.lastChecked)) out.push('stale');
+  if (d.status !== 'published' && d.reviewedBy.length === 0) out.push('needs reviewer');
+  return out;
+};
+
+for (const p of await getCollection('guide')) {
+  const g = gapsIn(p.body);
+  rows.push({ kind: SECTIONS.find((s) => s.id === p.data.section)!.title, title: p.data.title, href: guideUrl(p), owner: p.data.owner, status: p.data.status, reviewers: p.data.reviewedBy.length, checked: p.data.lastChecked, gaps: g, issues: issuesFor(p.data, g) });
+}
+for (const s of await getCollection('subjects')) {
+  const g = gapsIn(s.body);
+  rows.push({ kind: `Subject · Sem ${s.data.semester}`, title: `${s.data.code} ${s.data.title}`, href: subjectUrl(s), owner: s.data.owner, status: s.data.status, reviewers: s.data.reviewedBy.length, checked: s.data.lastChecked, gaps: g, issues: issuesFor(s.data, g) });
+}
+for (const p of await getCollection('places')) {
+  const g = gapsIn(p.body);
+  const issues = issuesFor(p.data, g);
+  if (!p.data.photo) issues.push('no photo');
+  if (!p.data.pinVerified) issues.push('pin unverified');
+  rows.push({ kind: 'Place', title: p.data.title, href: placeUrl(p), owner: p.data.owner, status: p.data.status, reviewers: p.data.reviewedBy.length, checked: p.data.lastChecked, gaps: g, issues });
+}
+const order = { draft: 0, 'in-review': 1, published: 2 } as Record<string, number>;
+rows.sort((a, b) => order[a.status] - order[b.status] || b.issues.length - a.issues.length);
+
+const total = rows.length;
+const count = (s: string) => rows.filter((r) => r.status === s).length;
+const sectionsWithNothing = SECTIONS.filter((s) => !rows.some((r) => r.kind === s.title)).map((s) => s.title);
+---
+<Base title="Content tracker" noindex>
+  <div class="wrap tracker">
+    <h1>Content tracker</h1>
+    <p class="muted">Preview builds only. Generated from the content files, so it's always current.</p>
+    <div class="stats">
+      <div><strong>{total}</strong><span>pages</span></div>
+      <div><strong>{count('published')}</strong><span>published</span></div>
+      <div><strong>{count('in-review')}</strong><span>in review</span></div>
+      <div><strong>{count('draft')}</strong><span>draft</span></div>
+    </div>
+    {sectionsWithNothing.length > 0 && <p class="warn">Sections with no pages yet: {sectionsWithNothing.join(', ')}</p>}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Page</th><th>Type</th><th>Owner</th><th>Status</th><th>Checked</th><th>Needs</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr>
+              <td><a href={r.href}>{r.title}</a></td>
+              <td class="small">{r.kind}</td>
+              <td>{r.owner}</td>
+              <td><span class:list={['tag', { 'tag--draft': r.status !== 'published' }]}>{r.status}</span></td>
+              <td class="small">{formatDate(r.checked)}<br /><span class="muted">{daysSince(r.checked)}d ago</span></td>
+              <td class="small">{r.issues.join(', ') || '✓'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">"Unfilled" counts <code>TODO</code> and <code>[[ placeholder ]]</code> markers left in the text.</p>
+  </div>
+</Base>
+<style>
+  .tracker { padding-top: 1.5rem; }
+  .stats { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+  .stats div { background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 0.7rem 1rem; min-width: 7rem; display: grid; }
+  .stats strong { font: 800 1.8rem/1 var(--font-display); }
+  .stats span { color: var(--ink-soft); font-size: 0.85rem; }
+  .warn { background: var(--warn-bg); color: var(--warn-ink); padding: 0.6rem 0.9rem; border-radius: 10px; }
+  .table-wrap { overflow-x: auto; }
+</style>

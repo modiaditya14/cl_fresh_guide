@@ -1,0 +1,165 @@
+---
+/**
+ * The shell every page uses: <head>, header, preview banner, footer.
+ */
+import '../styles/global.css';
+import { SITE, IS_PREVIEW } from '../config/site';
+import { SECTIONS } from '../config/sections';
+import { t } from '../i18n';
+import { formatDate } from '../lib/content';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Hide from search engines even after launch (e.g. the tracker). */
+  noindex?: boolean;
+}
+const { title, description = SITE.tagline, noindex = false } = Astro.props;
+const fullTitle = title === SITE.name ? title : `${title} · ${SITE.name}`;
+const robots = !SITE.indexable || noindex || IS_PREVIEW ? 'noindex, nofollow' : 'index, follow';
+const canonical = new URL(Astro.url.pathname, SITE.url);
+const builtOn = formatDate(new Date());
+const path = Astro.url.pathname;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content={robots} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14110f" media="(prefers-color-scheme: dark)" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <link rel="alternate" type="text/calendar" title="Events calendar" href="/events.ics" />
+    <!-- Set the theme before paint so there's no flash. -->
+    <script is:inline>
+      (() => {
+        const saved = localStorage.getItem('theme');
+        const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
+    {SITE.goatcounterCode && !IS_PREVIEW && (
+      <script is:inline async data-goatcounter={`https://${SITE.goatcounterCode}.goatcounter.com/count`} src="//gc.zgo.at/count.js"></script>
+    )}
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    {IS_PREVIEW && <div class="preview-banner no-print" role="note">{t('preview.banner')}</div>}
+
+    <header class="site-header no-print">
+      <div class="wrap header-row">
+        <a class="brand" href="/" aria-label={`${SITE.name}, home`}>
+          <span class="brand-mark" aria-hidden="true">FG</span>
+          <span class="brand-name">{SITE.name}</span>
+        </a>
+        <nav class="quick-nav" aria-label="Quick links">
+          <a href="/map/" aria-current={path.startsWith('/map') ? 'page' : undefined}>{t('nav.map')}</a>
+          <a href="/events/" aria-current={path.startsWith('/events') ? 'page' : undefined}>{t('nav.calendar')}</a>
+          <a href="/subjects/" aria-current={path.startsWith('/subjects') ? 'page' : undefined}>{t('nav.subjects')}</a>
+        </nav>
+        <button class="icon-btn theme-toggle" type="button" aria-label={t('theme.toggle')}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36A5.5 5.5 0 0 1 13.36 3.1C12.92 3.04 12.46 3 12 3Z"/></svg>
+        </button>
+        <details class="menu">
+          <summary class="icon-btn" aria-label={t('nav.menu')}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+          </summary>
+          <nav class="menu-panel" aria-label="Sections">
+            <ul>
+              {SECTIONS.map((s) => (
+                <li><a href={`/${s.id}/`} aria-current={path.startsWith(`/${s.id}/`) ? 'page' : undefined}>{s.title}</a></li>
+              ))}
+            </ul>
+          </nav>
+        </details>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="site-footer no-print">
+      <div class="wrap footer-grid">
+        <p><strong>{SITE.name}</strong><br /><span class="muted small">{t('footer.independent')}</span></p>
+        <p class="small muted">{t('footer.updated')}: {builtOn}<br />Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
+      </div>
+    </footer>
+
+    <script>
+      document.querySelector('.theme-toggle')?.addEventListener('click', () => {
+        const root = document.documentElement;
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        localStorage.setItem('theme', next);
+        document.dispatchEvent(new CustomEvent('themechange', { detail: next }));
+      });
+      // Close the menu when clicking outside it.
+      document.addEventListener('click', (e) => {
+        const menu = document.querySelector<HTMLDetailsElement>('details.menu');
+        if (menu?.open && !menu.contains(e.target as Node)) menu.open = false;
+      });
+    </script>
+  </body>
+</html>
+
+<style>
+  .preview-banner {
+    background: var(--warn-bg); color: var(--warn-ink);
+    font-size: 0.85rem; text-align: center; padding: 0.45rem 1rem;
+  }
+  .site-header {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .header-row { display: flex; align-items: center; gap: 0.5rem; height: 3.75rem; }
+  .brand { display: flex; align-items: center; gap: 0.55rem; text-decoration: none; color: var(--ink); margin-right: auto; }
+  .brand-mark {
+    display: grid; place-items: center; width: 2.1rem; height: 2.1rem;
+    background: var(--accent-block); color: var(--on-accent);
+    font: 800 0.95rem/1 var(--font-display); border-radius: 10px; transform: rotate(-4deg);
+  }
+  .brand-name { font: 750 1.05rem/1 var(--font-display); letter-spacing: -0.01em; }
+  .quick-nav { display: none; gap: 1.25rem; margin-right: 0.5rem; }
+  .quick-nav a { color: var(--ink); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
+  .quick-nav a[aria-current='page'], .quick-nav a:hover { color: var(--accent); }
+  @media (min-width: 40rem) { .quick-nav { display: flex; } }
+
+  .icon-btn {
+    display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
+    border: 0; background: transparent; color: var(--ink); border-radius: 10px; cursor: pointer;
+    list-style: none;
+  }
+  .icon-btn:hover { background: var(--accent-tint); }
+  summary.icon-btn::-webkit-details-marker { display: none; }
+
+  .menu { position: relative; }
+  .menu-panel {
+    position: absolute; right: 0; top: calc(100% + 0.5rem);
+    width: min(19rem, calc(100vw - 2rem));
+    background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 0.15); padding: 0.5rem;
+  }
+  .menu-panel ul { list-style: none; margin: 0; padding: 0; }
+  .menu-panel a {
+    display: block; padding: 0.7rem 0.8rem; border-radius: 10px;
+    color: var(--ink); text-decoration: none; font-weight: 600;
+  }
+  .menu-panel a:hover, .menu-panel a[aria-current='page'] { background: var(--accent-tint); color: var(--accent); }
+
+  main { min-height: 70vh; padding-bottom: 4rem; }
+
+  .site-footer { border-top: 1px solid var(--line); padding: 2rem 0 3rem; }
+  .footer-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+  .footer-grid p { margin: 0; }
+</style>

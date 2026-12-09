@@ -1,0 +1,12 @@
+# Official academic dates, merged into the first-year calendar.
+# Copy only from the official academic calendar, and put its link in `source`.
+# Example (delete the leading # to use):
+#
+# - id: induction-2027
+#   title: First-year induction programme
+#   date: 2027-07-29
+#   endDate: 2027-08-04
+#   kind: induction
+#   source: https://example.org/official-academic-calendar.pdf
+#   lastChecked: 2027-06-01
+[]

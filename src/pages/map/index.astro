@@ -1,0 +1,15 @@
+---
+/** Placeholder until the interactive map lands (Phase 1, step 6). */
+import Base from '../../layouts/Base.astro';
+import { getPlaces, placeUrl } from '../../lib/content';
+const places = await getPlaces();
+---
+<Base title="Campus map">
+  <div class="wrap" style="padding-top:1.5rem">
+    <h1>Campus map</h1>
+    <p class="muted">The interactive map is on its way. For now, here are the places so far:</p>
+    <div class="grid">
+      {places.map((p) => <a class="card" id={p.id.split('/').pop()} href={placeUrl(p)}><h3>{p.data.title}</h3><p>{p.data.tip}</p></a>)}
+    </div>
+  </div>
+</Base>

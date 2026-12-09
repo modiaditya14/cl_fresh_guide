@@ -1,0 +1,127 @@
+---
+import Base from '../layouts/Base.astro';
+import ThisWeek from '../components/ThisWeek.astro';
+import { SITE } from '../config/site';
+import { SECTIONS, TIMELINE } from '../config/sections';
+import { getGuidePages, guideUrl } from '../lib/content';
+import { t } from '../i18n';
+
+const pages = await getGuidePages();
+const byTimeline = Object.fromEntries(TIMELINE.map((s) => [s.id, pages.filter((p) => p.data.timeline === s.id)]));
+const countBySection = Object.fromEntries(SECTIONS.map((s) => [s.id, pages.filter((p) => p.data.section === s.id).length]));
+---
+<Base title={SITE.name}>
+  <section class="hero">
+    <div class="wrap">
+      <p class="hero-kicker">IIT (BHU) · B.Tech CSE · Joining in {SITE.edition}</p>
+      <h1 class="hero-title">You made it in.<br /><span>Here's the rest.</span></h1>
+      <p class="hero-lede">{SITE.tagline}</p>
+      <div class="hero-actions">
+        <a class="btn btn--solid" href="#timeline">Start with week one</a>
+        <a class="btn" href="/map/">Open the campus map</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap home-grid">
+    <section id="timeline" class="timeline" aria-labelledby="tl-h">
+      <h2 id="tl-h">{t('timeline.title')}</h2>
+      <ol class="tl">
+        {TIMELINE.map((stage, i) => (
+          <li class={`tl-stage tl-${i}`}>
+            <div class="tl-label">
+              <span class="tl-num">0{i + 1}</span>
+              <h3>{stage.title}</h3>
+              <p>{stage.blurb}</p>
+            </div>
+            <ul class="tl-pages">
+              {byTimeline[stage.id].length === 0 && <li class="muted small">Pages coming soon.</li>}
+              {byTimeline[stage.id].map((p) => (
+                <li>
+                  <a href={guideUrl(p)}>{p.data.title}</a>
+                  {p.data.status !== 'published' && <span class="tag tag--draft">{t(`status.${p.data.status}`)}</span>}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <aside class="side">
+      <ThisWeek />
+      <div class="features">
+        <a class="feature" href="/map/"><strong>Campus map</strong><span>Every place that matters, and what's on there this week.</span></a>
+        <a class="feature" href="/subjects/"><strong>Subject explorer</strong><span>Common mistakes in each first-year course, and how to dodge them.</span></a>
+        <a class="feature" href="/events/"><strong>First-year calendar</strong><span>Official dates and club events in one place.</span></a>
+      </div>
+    </aside>
+  </div>
+
+  <section class="wrap sections" aria-labelledby="sec-h">
+    <h2 id="sec-h">Browse by topic</h2>
+    <div class="grid">
+      {SECTIONS.map((s) => (
+        <a class="card" href={`/${s.id}/`}>
+          <h3>{s.title}</h3>
+          <p>{s.blurb}</p>
+          {countBySection[s.id] > 0 && <span class="count small muted">{countBySection[s.id]} {countBySection[s.id] === 1 ? 'page' : 'pages'}</span>}
+        </a>
+      ))}
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    background: var(--accent-block); color: var(--on-accent);
+    padding: clamp(2.5rem, 8vw, 5rem) 0 clamp(2.5rem, 7vw, 4.5rem);
+    position: relative; overflow: hidden;
+  }
+  .hero-kicker { font: 700 0.8rem/1 var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; margin: 0; }
+  .hero-title { font-size: clamp(2.6rem, 11vw, 6.5rem); line-height: 0.95; letter-spacing: -0.04em; margin: 0.75rem 0 1rem; }
+  .hero-title span { font-weight: 400; font-style: italic; }
+  .hero-lede { font-size: clamp(1.05rem, 2.6vw, 1.3rem); max-width: 34rem; margin: 0 0 1.75rem; font-weight: 500; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .btn {
+    display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1.3rem; border-radius: 999px;
+    font-weight: 700; text-decoration: none; border: 2px solid currentColor; color: inherit;
+  }
+  .btn:hover { color: inherit; background: rgb(0 0 0 / 0.08); }
+  .btn--solid { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .btn--solid:hover { background: var(--ink); color: var(--bg); opacity: 0.9; }
+  :root[data-theme='dark'] .btn--solid { background: var(--bg); border-color: var(--bg); color: var(--ink); }
+
+  .home-grid { display: grid; gap: 2.5rem; margin-top: 2.5rem; }
+  @media (min-width: 60rem) { .home-grid { grid-template-columns: 1.6fr 1fr; align-items: start; } .side { position: sticky; top: 5rem; } }
+  .timeline h2 { margin-top: 0; }
+
+  .tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+  .tl-stage {
+    display: grid; gap: 0.75rem 1.5rem; padding: 1.25rem; border-radius: var(--radius);
+    border: 1.5px solid var(--line); background: var(--surface);
+  }
+  @media (min-width: 40rem) { .tl-stage { grid-template-columns: 14rem 1fr; } }
+  .tl-0 { border-left: 6px solid var(--accent-block); }
+  .tl-num { font: 800 0.85rem/1 var(--font-display); color: var(--accent); }
+  .tl-label h3 { margin: 0.3rem 0 0.25rem; font-size: 1.45rem; }
+  .tl-label p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+  .tl-pages { list-style: none; margin: 0; padding: 0; display: grid; align-content: start; }
+  .tl-pages li { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
+  .tl-pages li:last-child { border-bottom: 0; }
+  .tl-pages a { font-weight: 600; color: var(--ink); text-decoration: none; }
+  .tl-pages a:hover { color: var(--accent); }
+
+  .side { display: grid; gap: 1rem; }
+  .features { display: grid; gap: 0.75rem; }
+  .feature {
+    display: grid; gap: 0.2rem; padding: 1rem 1.2rem; border-radius: var(--radius);
+    background: var(--accent-tint); color: var(--ink); text-decoration: none;
+  }
+  .feature strong { font: 750 1.1rem/1.2 var(--font-display); }
+  .feature span { color: var(--ink-soft); font-size: 0.9rem; }
+  .feature:hover strong { color: var(--accent); }
+
+  .sections { margin-top: 3rem; }
+  .count { display: block; margin-top: 0.6rem; }
+</style>

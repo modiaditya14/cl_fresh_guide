@@ -1,0 +1,33 @@
+---
+/** The strip under a page title: owner, last checked, status, opinion tag. */
+import { t } from '../i18n';
+import { formatDate, isStale, type Status } from '../lib/content';
+
+interface Props {
+  owner: string;
+  lastChecked: Date;
+  status: Status;
+  reviewedBy?: string[];
+  opinion?: boolean;
+}
+const { owner, lastChecked, status, reviewedBy = [], opinion = false } = Astro.props;
+const stale = isStale(lastChecked);
+---
+<div class="page-meta">
+  {status !== 'published' && <span class="tag tag--draft">{t(`status.${status}`)}</span>}
+  {opinion && <span class="tag tag--accent" title={t('page.opinionNote')}>{t('page.opinion')}</span>}
+  <span>{t('page.lastChecked')} <time datetime={lastChecked.toISOString().slice(0, 10)}>{formatDate(lastChecked)}</time></span>
+  <span>{t('page.owner')} {owner}</span>
+  {reviewedBy.length > 0 && <span>{t('page.reviewedBy')} {reviewedBy.join(', ')}</span>}
+</div>
+{opinion && <p class="opinion-note small">{t('page.opinionNote')}</p>}
+{stale && <p class="stale-note small" role="note">{t('page.stale')}</p>}
+
+<style>
+  .page-meta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem;
+    color: var(--ink-soft); font-size: 0.875rem; margin: 0.5rem 0 1.5rem;
+  }
+  .opinion-note { color: var(--ink-soft); margin: -0.75rem 0 1.5rem; font-style: italic; }
+  .stale-note { background: var(--warn-bg); color: var(--warn-ink); padding: 0.6rem 0.8rem; border-radius: 10px; }
+</style>

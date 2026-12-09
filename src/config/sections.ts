@@ -1,0 +1,33 @@
+/**
+ * The guide's sections. The `id` is used in URLs and in each page's
+ * `section:` field, so never rename an id once pages are live.
+ * Titles are display text and can change freely.
+ */
+export const SECTIONS = [
+  { id: 'campus', title: 'Campus & getting around', blurb: 'Where things are, and how to get there before the bell.' },
+  { id: 'academics', title: 'Academics', blurb: 'Credits, grading, attendance and the mistakes everyone makes once.' },
+  { id: 'hostel', title: 'Hostel & mess', blurb: 'Your room, your mess, your new neighbours.' },
+  { id: 'clubs', title: 'Clubs & societies', blurb: 'What exists, what it really takes, and how to get in.' },
+  { id: 'events', title: 'Events & fests', blurb: 'What is on this week, and the big fests of the year.' },
+  { id: 'cse-roadmap', title: 'CSE roadmap', blurb: 'What to learn in year one, how to start, and what to ignore for now.' },
+  { id: 'safety', title: 'Safety & support', blurb: 'Ragging, mental health and the people whose job is to help.' },
+  { id: 'money', title: 'Money & Varanasi', blurb: 'Budgeting, food outside the mess, and getting around the city.' },
+] as const;
+
+export type SectionId = (typeof SECTIONS)[number]['id'];
+export const SECTION_IDS = SECTIONS.map((s) => s.id) as [SectionId, ...SectionId[]];
+export const sectionById = (id: string) => SECTIONS.find((s) => s.id === id);
+
+/** The first-year timeline the guide is organised by. */
+export const TIMELINE = [
+  { id: 'week-1', title: 'First week', blurb: 'Survive orientation, find your way, set things up.' },
+  { id: 'month-1', title: 'First month', blurb: 'Classes get real, clubs start recruiting.' },
+  { id: 'year', title: 'Rest of the year', blurb: 'Exams, fests, and figuring out what you like.' },
+] as const;
+
+export type TimelineId = (typeof TIMELINE)[number]['id'];
+export const TIMELINE_IDS = TIMELINE.map((t) => t.id) as [TimelineId, ...TimelineId[]];
+
+export const PLACE_CATEGORIES = [
+  'academic', 'hostel', 'food', 'sports', 'health', 'admin', 'shop', 'landmark', 'transport',
+] as const;

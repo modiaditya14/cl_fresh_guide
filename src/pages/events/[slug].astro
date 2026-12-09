@@ -1,0 +1,62 @@
+---
+/** Single event pages, plus guide pages filed under the "events" section (e.g. fest recaps). */
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Article from '../../layouts/Article.astro';
+import Feedback from '../../components/Feedback.astro';
+import { getEvents, getGuidePages, splitId, formatDate, placeUrl } from '../../lib/content';
+import { getEntry } from 'astro:content';
+import { sectionById } from '../../config/sections';
+
+export async function getStaticPaths() {
+  const events = (await getEvents()).map((e) => ({ params: { slug: e.id }, props: { kind: 'event' as const, entry: e } }));
+  const guides = (await getGuidePages())
+    .filter((p) => p.data.section === 'events')
+    .map((p) => ({ params: { slug: splitId(p.id).slug }, props: { kind: 'guide' as const, entry: p } }));
+  return [...events, ...guides];
+}
+const props = Astro.props;
+const { Content } = await render(props.entry);
+const place = props.kind === 'event' && props.entry.data.place ? await getEntry(props.entry.data.place) : undefined;
+---
+{props.kind === 'guide' ? (
+  <Article
+    title={props.entry.data.title}
+    description={props.entry.data.description}
+    crumbs={[{ label: 'Home', href: '/' }, { label: sectionById('events')!.title, href: '/events/' }]}
+    meta={props.entry.data}
+    sources={props.entry.data.sources}
+  ><Content /></Article>
+) : (
+  <Base title={props.entry.data.title}>
+    <article class="wrap event">
+      <nav class="small"><a href="/events/">← Calendar</a></nav>
+      {props.entry.data.status !== 'published' && <span class="tag tag--draft">Draft</span>}
+      {props.entry.data.cancelled && <p class="cancel">Cancelled</p>}
+      <h1>{props.entry.data.title}</h1>
+      {props.entry.data.liveNote && <p class="live">{props.entry.data.liveNote}</p>}
+      <dl class="facts">
+        <dt>When</dt>
+        <dd>
+          {formatDate(props.entry.data.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+          {props.entry.data.endDate && <> to {formatDate(props.entry.data.endDate, { weekday: 'long', day: 'numeric', month: 'long' })}</>}
+          , {props.entry.data.startTime}{props.entry.data.endTime && `–${props.entry.data.endTime}`}
+        </dd>
+        <dt>Where</dt>
+        <dd>{place ? <a href={placeUrl(place)}>{props.entry.data.venue}</a> : props.entry.data.venue}</dd>
+        <dt>Organised by</dt>
+        <dd>{props.entry.data.organiser}</dd>
+        {props.entry.data.link && <><dt>More</dt><dd><a href={props.entry.data.link} rel="noopener">Official page / registration</a></dd></>}
+      </dl>
+      <div class="prose"><Content /><Feedback /></div>
+    </article>
+  </Base>
+)}
+<style>
+  .event { padding-top: 1.5rem; }
+  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.25rem; max-width: var(--measure); padding: 1rem 1.2rem; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); }
+  .facts dt { font-weight: 700; color: var(--ink-soft); }
+  .facts dd { margin: 0; }
+  .cancel { color: var(--warn-ink); background: var(--warn-bg); display: inline-block; padding: 0.3rem 0.7rem; border-radius: 8px; font-weight: 700; }
+  .live { font-weight: 700; color: var(--accent); }
+</style>
