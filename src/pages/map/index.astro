@@ -4,11 +4,15 @@
  * OpenStreetMap) and one pin per place file. MapLibre is loaded only on this page.
  */
 import Base from '../../layouts/Base.astro';
-import { getPlaces, getEvents, placeUrl, splitId, formatDate } from '../../lib/content';
+import { getPlaces, getEvents, placeUrl, eventUrl, splitId, formatDate, isoDay } from '../../lib/content';
 import ui from '../../i18n/en.json';
 
 const places = await getPlaces();
-const events = await getEvents();
+// Leave out events that ended more than 2 days before the build, to keep the page small.
+// The reader's phone then hides everything outside "this week" (see the script below),
+// so popups stay correct between rebuilds. Same approach as the "This week" block.
+const cutoff = new Date(Date.now() - 2 * 86_400_000);
+const events = (await getEvents()).filter((e) => (e.data.endDate ?? e.data.date) >= cutoff);
 const pins = places.map((p) => {
   const placeId = `${splitId(p.id).lang}/${splitId(p.id).slug}`;
   return {
@@ -22,18 +26,28 @@ const pins = places.map((p) => {
       .filter((e) => e.data.place?.id === placeId)
       .map((e) => ({
         title: e.data.title,
-        when: `${formatDate(e.data.date)} · ${e.data.startTime}`,
+        url: eventUrl(e),
+        start: isoDay(e.data.date),
+        end: isoDay(e.data.endDate ?? e.data.date),
+        when: `${formatDate(e.data.date, { day: 'numeric', month: 'short' })} · ${e.data.startTime}`,
         cancelled: e.data.cancelled,
       })),
   };
 });
+// Popup wording, passed to the browser script (keeps English out of the script).
+const popupText = {
+  notChecked: ui['map.pinNotChecked'],
+  thisWeek: ui['events.thisWeek'],
+  today: ui['map.today'],
+  cancelled: ui['map.cancelled'],
+};
 ---
 <Base title={ui['map.title']}>
   <div class="wrap" style="padding-top:1.5rem">
     <h1>{ui['map.title']}</h1>
     <p class="muted">{ui['map.intro']}</p>
 
-    <div id="campus-map" data-pins={JSON.stringify(pins)} role="region" aria-label={ui['map.title']}
+    <div id="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} role="region" aria-label={ui['map.title']}
       style="height:65vh;min-height:320px;border-radius:12px;overflow:hidden;margin:1rem 0"></div>
     <p class="muted" style="font-size:.9rem">{ui['map.legend']}</p>
 
@@ -53,13 +67,16 @@ const pins = places.map((p) => {
   // real URL, or the worker fails to load and GeoJSON layers never draw.
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
   maplibregl.setWorkerUrl(workerUrl);
+  import { weekWindow, isThisWeek, isToday } from '../../lib/week';
 
   const el = document.getElementById('campus-map');
   if (el) {
     const pins = JSON.parse(el.dataset.pins || '[]') as Array<{
       title: string; tip: string; lat: number; lng: number; verified: boolean; url: string;
-      events: Array<{ title: string; when: string; cancelled: boolean }>;
+      events: Array<{ title: string; url: string; start: string; end: string; when: string; cancelled: boolean }>;
     }>;
+    const text = JSON.parse(el.dataset.text || '{}') as Record<'notChecked' | 'thisWeek' | 'today' | 'cancelled', string>;
+    const week = weekWindow();
 
     // No street tiles: a plain background with the building shapes on top.
     const map = new maplibregl.Map({
@@ -97,21 +114,33 @@ const pins = places.map((p) => {
     });
 
     for (const pin of pins) {
+      const popupBody = document.createElement('div');
       const link = document.createElement('a');
       link.href = pin.url;
       link.textContent = pin.title;
-      const note = document.createElement('p');
-      note.textContent = pin.verified ? '' : 'Pin not checked on campus yet.';
-      const popupBody = document.createElement('div');
-      popupBody.append(link, note);
-      if (pin.events.length) {
+      popupBody.append(link);
+      if (!pin.verified) {
+        const note = document.createElement('p');
+        note.textContent = text.notChecked;
+        popupBody.append(note);
+      }
+
+      // Only this week's events (today to today + 7 days, India time).
+      const thisWeek = pin.events.filter((ev) => isThisWeek(ev.start, ev.end, week));
+      if (thisWeek.length) {
+        const heading = document.createElement('p');
+        heading.textContent = text.thisWeek;
         const list = document.createElement('ul');
-        for (const ev of pin.events) {
+        for (const ev of thisWeek) {
           const item = document.createElement('li');
-          item.textContent = `${ev.cancelled ? '[Cancelled] ' : ''}${ev.title}, ${ev.when}`;
+          const evLink = document.createElement('a');
+          evLink.href = ev.url;
+          evLink.textContent = ev.title;
+          const tags = [isToday(ev.start, ev.end, week) && text.today, ev.cancelled && text.cancelled].filter(Boolean);
+          item.append(evLink, `, ${ev.when}${tags.length ? ` (${tags.join(', ')})` : ''}`);
           list.append(item);
         }
-        popupBody.append(list);
+        popupBody.append(heading, list);
       }
 
       new maplibregl.Marker({ color: pin.verified ? '#c2410c' : '#6b7280' })
