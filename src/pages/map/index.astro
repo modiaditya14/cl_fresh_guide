@@ -1,15 +1,98 @@
 ---
-/** Placeholder until the interactive map lands (Phase 1, step 6). */
+/**
+ * Campus map: 3D building shapes (from map-data, downloaded once from
+ * OpenStreetMap) and one pin per place file. MapLibre is loaded only on this page.
+ */
 import Base from '../../layouts/Base.astro';
 import { getPlaces, placeUrl } from '../../lib/content';
+import ui from '../../i18n/en.json';
+
 const places = await getPlaces();
+const pins = places.map((p) => ({
+  title: p.data.title,
+  tip: p.data.tip,
+  lat: p.data.lat,
+  lng: p.data.lng,
+  verified: p.data.pinVerified,
+  url: placeUrl(p),
+}));
 ---
-<Base title="Campus map">
+<Base title={ui['map.title']}>
   <div class="wrap" style="padding-top:1.5rem">
-    <h1>Campus map</h1>
-    <p class="muted">The interactive map is on its way. For now, here are the places so far:</p>
-    <div class="grid">
-      {places.map((p) => <a class="card" id={p.id.split('/').pop()} href={placeUrl(p)}><h3>{p.data.title}</h3><p>{p.data.tip}</p></a>)}
-    </div>
+    <h1>{ui['map.title']}</h1>
+    <p class="muted">{ui['map.intro']}</p>
+
+    <div id="campus-map" data-pins={JSON.stringify(pins)} role="region" aria-label={ui['map.title']}
+      style="height:65vh;min-height:320px;border-radius:12px;overflow:hidden;margin:1rem 0"></div>
+    <p class="muted" style="font-size:.9rem">{ui['map.legend']}</p>
+
+    <h2>{ui['map.listTitle']}</h2>
+    <ul class="grid" style="list-style:none;padding:0">
+      {pins.map((p) => (
+        <li><a class="card" href={p.url}><h3>{p.title}</h3><p>{p.tip}</p></a></li>
+      ))}
+    </ul>
   </div>
 </Base>
+
+<script>
+  import * as maplibregl from 'maplibre-gl';
+  import 'maplibre-gl/dist/maplibre-gl.css';
+
+  const el = document.getElementById('campus-map');
+  if (el) {
+    const pins = JSON.parse(el.dataset.pins || '[]') as Array<{
+      title: string; tip: string; lat: number; lng: number; verified: boolean; url: string;
+    }>;
+
+    // No street tiles: a plain background with the building shapes on top.
+    const map = new maplibregl.Map({
+      container: el,
+      style: {
+        version: 8,
+        sources: {},
+        layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#ece7dc' } }],
+      },
+      center: [82.9895, 25.2625],
+      zoom: 15.2,
+      pitch: 60,
+      bearing: -17,
+      attributionControl: { compact: true },
+    });
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+
+    map.on('load', () => {
+      map.addSource('buildings', {
+        type: 'geojson',
+        data: '/map-data/campus-buildings.geojson',
+        attribution: '© OpenStreetMap contributors',
+      });
+      map.addLayer({
+        id: 'buildings-3d',
+        type: 'fill-extrusion',
+        source: 'buildings',
+        paint: {
+          'fill-extrusion-color': '#c9b79c',
+          'fill-extrusion-height': ['get', 'height'],
+          'fill-extrusion-base': 0,
+          'fill-extrusion-opacity': 0.9,
+        },
+      });
+    });
+
+    for (const pin of pins) {
+      const link = document.createElement('a');
+      link.href = pin.url;
+      link.textContent = pin.title;
+      const note = document.createElement('p');
+      note.textContent = pin.verified ? '' : 'Pin not checked on campus yet.';
+      const popupBody = document.createElement('div');
+      popupBody.append(link, note);
+
+      new maplibregl.Marker({ color: pin.verified ? '#c2410c' : '#6b7280' })
+        .setLngLat([pin.lng, pin.lat])
+        .setPopup(new maplibregl.Popup({ offset: 24 }).setDOMContent(popupBody))
+        .addTo(map);
+    }
+  }
+</script>

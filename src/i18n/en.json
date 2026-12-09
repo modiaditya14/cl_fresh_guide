@@ -27,5 +27,9 @@
   "events.thisWeek": "This week",
   "events.nothing": "Nothing listed for this week yet.",
   "events.all": "Full calendar",
-  "timeline.title": "Your first year, in order"
+  "timeline.title": "Your first year, in order",
+  "map.title": "Campus map",
+  "map.intro": "Drag to move, right-drag to tilt. Tap a pin to see the place.",
+  "map.legend": "Orange pins are checked on campus. Grey pins are not checked yet.",
+  "map.listTitle": "All places on the map"
 }
