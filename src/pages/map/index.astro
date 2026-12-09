@@ -37,6 +37,7 @@ const pins = places.map((p) => {
 });
 // Popup wording, passed to the browser script (keeps English out of the script).
 const popupText = {
+  pinLabel: ui['map.pinLabel'],
   notChecked: ui['map.pinNotChecked'],
   thisWeek: ui['events.thisWeek'],
   today: ui['map.today'],
@@ -76,7 +77,7 @@ const popupText = {
       title: string; tip: string; lat: number; lng: number; verified: boolean; url: string;
       events: Array<{ title: string; url: string; start: string; end: string; when: string; cancelled: boolean }>;
     }>;
-    const text = JSON.parse(el.dataset.text || '{}') as Record<'notChecked' | 'thisWeek' | 'today' | 'cancelled', string>;
+    const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled', string>;
     const week = weekWindow();
 
     // Which look to use is set by `mapView` in src/config/site.ts.
@@ -165,10 +166,13 @@ const popupText = {
         popupBody.append(heading, list);
       }
 
-      new maplibregl.Marker({ color: pin.verified ? '#c2410c' : '#6b7280' })
+      const marker = new maplibregl.Marker({ color: pin.verified ? '#c2410c' : '#6b7280' })
         .setLngLat([pin.lng, pin.lat])
         .setPopup(new maplibregl.Popup({ offset: 24 }).setDOMContent(popupBody))
         .addTo(map);
+      // MapLibre labels every pin "Map marker". Name each pin after its place,
+      // so screen readers (and anyone tabbing through) can tell them apart.
+      marker.getElement().setAttribute('aria-label', `${text.pinLabel}: ${pin.title}${pin.verified ? '' : ` (${text.notChecked.replace(/\.$/, '').toLowerCase()})`}`);
     }
   }
 </script>

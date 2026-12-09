@@ -156,9 +156,10 @@ const features = [
     list-style: none; margin: 0; padding: 0.35rem 1rem; display: grid; align-content: start;
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   }
-  .tl-pages li { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0; border-bottom: 1px dashed var(--line); }
+  .tl-pages li { display: flex; align-items: center; gap: 0.5rem; padding: 0; border-bottom: 1px dashed var(--line); }
   .tl-pages li:last-child { border-bottom: 0; }
-  .tl-pages a { font-weight: 600; color: var(--ink); text-decoration: none; margin-right: auto; }
+  /* min-height gives a 44px tap target for each page link */
+  .tl-pages a { font-weight: 600; color: var(--ink); text-decoration: none; margin-right: auto; display: flex; align-items: center; min-height: 2.75rem; padding: 0.35rem 0; }
   .tl-pages a::before { content: '→ '; font-family: var(--font-mono); color: var(--accent); }
   .tl-pages a:hover { color: var(--accent); }
 

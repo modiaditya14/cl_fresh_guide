@@ -22,7 +22,7 @@
   /* light: warm paper */
   --bg: #f8f5ef;
   --surface: #fffdf9;
-  --ink: #1a1714;
+  --ink: #2a2520;           /* softened from #1a1714: about 13:1 on --bg, easier on the eyes */
   --ink-soft: #5c554d;
   --line: #e4ddd2;
   --grid-dot: #d9d1c4;
@@ -37,7 +37,7 @@
   --radius: 12px;
   --radius-sm: 6px;
   --gap: clamp(1rem, 3vw, 1.5rem);
-  --measure: 68ch;
+  --measure: 60ch;          /* about 70 characters per line; 68ch gave about 86 */
   --page: 72rem;
   color-scheme: light;
 }
@@ -46,8 +46,8 @@
   /* dark: terminal */
   --bg: #12100e;
   --surface: #1b1815;
-  --ink: #f3ede4;
-  --ink-soft: #b3a99d;
+  --ink: #d9d2c7;           /* softened from #f3ede4: about 12:1 on --bg, less glare on a dark screen */
+  --ink-soft: #a89e92;
   --line: #342e28;
   --grid-dot: #2e2823;
   --accent: #fb923c;
@@ -61,6 +61,13 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+
+/*
+ * The browser hides [hidden] elements by default, but any CSS rule that sets
+ * `display` (like `display: flex` on a list item) quietly beats it. That bug
+ * made "This week" show the whole semester. This rule makes `hidden` always win.
+ */
+[hidden] { display: none !important; }
 
 html {
   -webkit-text-size-adjust: 100%;
@@ -80,13 +87,13 @@ body {
 h1, h2, h3, h4 {
   font-family: var(--font-display);
   line-height: 1.1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   text-wrap: balance;
   margin: 1.6em 0 0.5em;
 }
-h1 { font-size: clamp(2.2rem, 7vw, 3.75rem); font-weight: 800; margin-top: 0.3em; letter-spacing: -0.035em; }
-h2 { font-size: clamp(1.45rem, 4vw, 1.9rem); font-weight: 750; }
-h3 { font-size: 1.2rem; font-weight: 700; }
+h1 { font-size: clamp(2.2rem, 7vw, 3.75rem); font-weight: 700; margin-top: 0.3em; letter-spacing: -0.025em; line-height: 1.12; }
+h2 { font-size: clamp(1.45rem, 4vw, 1.9rem); font-weight: 700; line-height: 1.2; }
+h3 { font-size: 1.2rem; font-weight: 650; line-height: 1.25; }
 p, li { text-wrap: pretty; }
 
 a { color: var(--accent); text-underline-offset: 0.18em; text-decoration-thickness: 0.08em; }
@@ -103,7 +110,7 @@ img { max-width: 100%; height: auto; display: block; }
 table { border-collapse: collapse; width: 100%; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 th, td { border-bottom: 1px solid var(--line); padding: 0.55rem 0.6rem; text-align: left; vertical-align: top; }
 th {
-  font: 600 0.75rem/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em;
+  font: 600 0.8rem/1.35 var(--font-mono); text-transform: uppercase; letter-spacing: 0.03em;
   color: var(--ink-soft); border-bottom: 1.5px solid var(--ink);
 }
 
@@ -218,6 +225,8 @@ hr { border: 0; border-top: 1px dashed var(--line); margin: 2.5rem 0; }
 .prose h3 { margin-top: 1.8em; }
 .prose ul, .prose ol { padding-left: 1.3em; }
 .prose li { margin: 0.25em 0; }
+/* Bold stays bold but a touch lighter, so it stands out less on text-heavy pages. */
+.prose strong, .prose b { font-weight: 650; }
 .prose li::marker { color: var(--accent); }
 .prose table { margin: 1.5rem 0; }
 /* On small screens wide tables scroll sideways instead of squashing. */

@@ -29,8 +29,10 @@ const items: Item[] = [
 <section class="this-week" data-limit={limit} aria-labelledby="tw-h">
   <div class="tw-head">
     <h2 id="tw-h">{heading}</h2>
-    <a href="/events/" class="small">{t('events.all')} →</a>
+    <a href="/events/" class="small tw-all">{t('events.all')} →</a>
   </div>
+  <p class="tw-empty muted" hidden={items.length > 0}>{t('events.nothing')}</p>
+  <p class="tw-next small muted" hidden>{t('events.next')}</p>
   <ul class="tw-list">
     {items.map((i) => (
       <li data-start={i.start} data-end={i.end} class:list={[i.kind, { cancelled: i.cancelled }]}>
@@ -43,7 +45,6 @@ const items: Item[] = [
       </li>
     ))}
   </ul>
-  <p class="tw-empty muted" hidden={items.length > 0}>{t('events.nothing')}</p>
 </section>
 
 <script>
@@ -60,7 +61,15 @@ const items: Item[] = [
       if (!li.hidden) shown++;
       if (isToday(start, end, week)) li.classList.add('today');
     });
+    // Nothing this week: show the next few upcoming dates instead of an empty box.
+    let upcoming = 0;
+    if (shown === 0) {
+      box.querySelectorAll<HTMLElement>('li[data-start]').forEach((li) => {
+        if (li.dataset.end! >= week.today && upcoming < 3) { li.hidden = false; upcoming++; }
+      });
+    }
     box.querySelector<HTMLElement>('.tw-empty')!.hidden = shown > 0;
+    box.querySelector<HTMLElement>('.tw-next')!.hidden = upcoming === 0;
   });
 </script>
 
@@ -84,5 +93,8 @@ const items: Item[] = [
   .tw-body a:hover { color: var(--accent); }
   li.cancelled .tw-body a { text-decoration: line-through; }
   .live-note { color: var(--accent); font-weight: 600; }
-  .tw-empty { margin: 0; }
+  .tw-empty { margin: 0 0 0.5rem; }
+  .tw-next { margin: 0 0 0.25rem; font-family: var(--font-mono); }
+  /* Bigger tap area for "Full calendar" without changing how it looks. */
+  .tw-all { display: inline-block; padding: 0.7rem 0.25rem; margin: -0.7rem -0.25rem; }
 </style>

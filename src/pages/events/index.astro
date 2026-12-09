@@ -33,7 +33,10 @@ const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { we
   <div class="wrap cal">
     <h1>First-year calendar</h1>
     <p class="lede">Official academic dates and club events, merged. <a href="/events.ics">Add it to your phone's calendar</a> so it stays up to date.</p>
-    <p class="legend small"><span class="dot dot--event"></span> Club / student event <span class="dot dot--official"></span> Official date (always check the source)</p>
+    <p class="legend small">
+      <span class="key"><span class="bar bar--event" aria-hidden="true"></span>Club / student event</span>
+      <span class="key"><span class="bar bar--official" aria-hidden="true"></span>Official date (always check the source)</span>
+    </p>
     <label class="show-past small"><input type="checkbox" id="show-past" /> Show past dates</label>
 
     {months.size === 0 && <p class="muted">No dates added yet.</p>}
@@ -84,9 +87,11 @@ const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { we
 <style>
   .cal { padding-top: 1.5rem; max-width: 52rem; }
   .legend { display: flex; align-items: center; gap: 0.4rem 0.6rem; flex-wrap: wrap; color: var(--ink-soft); }
-  .dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; display: inline-block; }
-  .dot--event { background: var(--accent-block); }
-  .dot--official { border: 2px dashed var(--ink-soft); }
+  /* Each legend item keeps its marker and its words together. The markers match the bars on the left of each row. */
+  .key { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .bar { display: inline-block; width: 0; height: 1.1rem; }
+  .bar--event { border-left: 4px solid var(--accent-block); }
+  .bar--official { border-left: 4px dashed var(--ink-soft); }
   .show-past { display: inline-flex; gap: 0.4rem; align-items: center; color: var(--ink-soft); }
   .month h2 { position: sticky; top: 3.75rem; background: var(--bg); padding: 0.5rem 0; margin-bottom: 0.25rem; z-index: 1; }
   .rows { list-style: none; margin: 0; padding: 0; }

@@ -4,6 +4,7 @@
  */
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { IS_PREVIEW, SITE } from '../config/site';
+import { TIMELINE_IDS } from '../config/sections';
 
 export type Status = 'draft' | 'in-review' | 'published';
 
@@ -23,6 +24,18 @@ export const byOrderThenTitle = <T extends { data: { order?: number; title: stri
 export async function getGuidePages(lang = 'en') {
   const all = await getCollection('guide', (e) => !e.data.hidden && isVisible(e.data.status) && splitId(e.id).lang === lang);
   return all.sort(byOrderThenTitle);
+}
+
+/**
+ * The page before and after this one, in the same order as the homepage timeline
+ * (first week, first month, rest of the year). Used for "Previous / Next" links.
+ */
+export async function getPrevNext(page: CollectionEntry<'guide'>) {
+  const rank = (p: CollectionEntry<'guide'>) => TIMELINE_IDS.indexOf(p.data.timeline);
+  const ordered = [...(await getGuidePages())].sort((a, b) => rank(a) - rank(b) || byOrderThenTitle(a, b));
+  const i = ordered.findIndex((p) => p.id === page.id);
+  const link = (p?: CollectionEntry<'guide'>) => (p ? { title: p.data.title, href: guideUrl(p) } : undefined);
+  return { prev: i > 0 ? link(ordered[i - 1]) : undefined, next: i >= 0 ? link(ordered[i + 1]) : undefined };
 }
 
 export async function getSubjects(lang = 'en') {

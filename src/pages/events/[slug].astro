@@ -4,7 +4,7 @@ import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Article from '../../layouts/Article.astro';
 import Feedback from '../../components/Feedback.astro';
-import { getEvents, getGuidePages, splitId, formatDate, placeUrl } from '../../lib/content';
+import { getEvents, getGuidePages, getPrevNext, splitId, formatDate, placeUrl } from '../../lib/content';
 import { getEntry } from 'astro:content';
 import { sectionById } from '../../config/sections';
 
@@ -18,6 +18,7 @@ export async function getStaticPaths() {
 const props = Astro.props;
 const { Content } = await render(props.entry);
 const place = props.kind === 'event' && props.entry.data.place ? await getEntry(props.entry.data.place) : undefined;
+const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefined;
 ---
 {props.kind === 'guide' ? (
   <Article
@@ -26,6 +27,7 @@ const place = props.kind === 'event' && props.entry.data.place ? await getEntry(
     crumbs={[{ label: 'Home', href: '/' }, { label: sectionById('events')!.title, href: '/events/' }]}
     meta={props.entry.data}
     sources={props.entry.data.sources}
+    pager={pager}
   ><Content /></Article>
 ) : (
   <Base title={props.entry.data.title}>

@@ -5,6 +5,7 @@ import PageMeta from '../components/PageMeta.astro';
 import Feedback from '../components/Feedback.astro';
 import type { Status } from '../lib/content';
 import { markFlags } from '../lib/flags';
+import { t } from '../i18n';
 
 interface Props {
   title: string;
@@ -13,10 +14,20 @@ interface Props {
   kicker?: string;
   meta: { owner: string; lastChecked: Date; status: Status; reviewedBy?: string[]; opinion?: boolean };
   sources?: { label: string; url: string }[];
+  /** Previous / next page links, shown under the text (guide pages only). */
+  pager?: { prev?: { title: string; href: string }; next?: { title: string; href: string } };
 }
-const { title, description, crumbs = [], kicker, meta, sources = [] } = Astro.props;
+const { title, description, crumbs = [], kicker, meta, sources = [], pager } = Astro.props;
 // Turn (unconfirmed), [[ gaps ]] and TODO notes into visible labels.
 const body = markFlags(await Astro.slots.render('default'));
+
+// "On this page": a short list of jump links, built from the page's own ## headings.
+// Astro already gives every heading an id, so we only read them back out.
+// Shown only when the page has enough sections to be worth jumping around in.
+const toc = [...body.matchAll(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)]
+  .map((m) => ({ id: m[1], text: m[2].replace(/<[^>]+>/g, '').trim() }))
+  .filter((h) => h.text);
+const showToc = toc.length >= 4;
 ---
 <Base title={title} description={description}>
   <article class="wrap article">
@@ -30,7 +41,28 @@ const body = markFlags(await Astro.slots.render('default'));
     {description && <p class="lede">{description}</p>}
     <PageMeta {...meta} />
     <slot name="before" />
+    {showToc && (
+      <nav class="toc no-print" aria-label={t('toc.title')}>
+        <details>
+          <summary>{t('toc.title')}</summary>
+          <ol>
+            {toc.map((h) => <li><a href={`#${h.id}`}>{h.text}</a></li>)}
+          </ol>
+        </details>
+      </nav>
+    )}
     <div class="prose" set:html={body} />
+    {pager && (pager.prev || pager.next) && (
+      <nav class="pager no-print" aria-label={t('pager.label')}>
+        {pager.prev ? (
+          <a class="pager-link" href={pager.prev.href} rel="prev"><span class="pager-dir">← {t('pager.prev')}</span><span class="pager-title">{pager.prev.title}</span></a>
+        ) : <span></span>}
+        {pager.next ? (
+          <a class="pager-link pager-link--next" href={pager.next.href} rel="next"><span class="pager-dir">{t('pager.next')} →</span><span class="pager-title">{pager.next.title}</span></a>
+        ) : <span></span>}
+      </nav>
+    )}
+    <p class="back-top no-print"><a href="#main">↑ {t('pager.top')}</a></p>
     <div class="prose">
       <Feedback />
     </div>
@@ -41,6 +73,38 @@ const body = markFlags(await Astro.slots.render('default'));
   .article { padding-top: 1.5rem; }
   /* Breadcrumbs look like a file path: home / academics / */
   .crumbs { color: var(--ink-soft); font-family: var(--font-mono); font-size: 0.8rem; text-transform: lowercase; }
-  .crumbs a { color: var(--ink-soft); text-decoration: none; }
+  .crumbs a { color: var(--ink-soft); text-decoration: none; display: inline-block; padding: 0.7rem 0.15rem; }
   .crumbs a:hover { color: var(--accent); text-decoration: underline; }
+
+  /* "On this page": collapsed by default so it never pushes the text down. */
+  .toc { max-width: var(--measure); margin: 0 0 2rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+  .toc summary {
+    cursor: pointer; list-style: none; padding: 0.85rem 1.1rem; min-height: 2.75rem;
+    font: 600 0.85rem/1.4 var(--font-mono); color: var(--ink-soft);
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc summary::after { content: '+'; color: var(--accent); font-size: 1.1rem; }
+  .toc details[open] summary::after { content: '–'; }
+  .toc ol { margin: 0; padding: 0 1.1rem 0.6rem 2.6rem; }
+  .toc li { margin: 0; }
+  .toc li::marker { color: var(--accent); font-family: var(--font-mono); font-size: 0.85rem; }
+  .toc a { display: block; padding: 0.55rem 0; color: var(--ink); text-decoration: none; font-size: 0.98rem; }
+  .toc a:hover { color: var(--accent); text-decoration: underline; }
+
+  /* Previous / next */
+  .pager { display: grid; gap: 0.75rem; grid-template-columns: 1fr; max-width: var(--measure); margin: 3rem 0 0; }
+  @media (min-width: 40rem) { .pager { grid-template-columns: 1fr 1fr; } }
+  .pager-link {
+    display: grid; gap: 0.2rem; padding: 0.9rem 1.1rem; min-height: 3.5rem;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    color: var(--ink); text-decoration: none;
+  }
+  .pager-link:hover { border-color: var(--accent); color: var(--ink); }
+  .pager-link--next { text-align: right; }
+  .pager-dir { font: 500 0.78rem/1.2 var(--font-mono); color: var(--accent); }
+  .pager-title { font-weight: 650; }
+  .back-top { margin: 1.5rem 0 0; }
+  .back-top a { display: inline-block; padding: 0.7rem 0; font: 500 0.85rem/1 var(--font-mono); color: var(--ink-soft); text-decoration: none; }
+  .back-top a:hover { color: var(--accent); text-decoration: underline; }
 </style>

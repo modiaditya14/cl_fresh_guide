@@ -131,13 +131,14 @@ const path = Astro.url.pathname;
     border-bottom: 1px solid var(--line);
   }
   .header-row { display: flex; align-items: center; gap: 0.5rem; height: 3.75rem; }
-  .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--ink); margin-right: auto; }
+  .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--ink); margin-right: auto; min-height: 2.75rem; }
   .brand-name { font: 750 1.15rem/1 var(--font-display); letter-spacing: -0.02em; }
   .brand-kit { color: var(--accent); }
   .quick-nav { display: none; gap: 0.25rem; margin-right: 0.25rem; }
   .quick-nav a {
     color: var(--ink-soft); text-decoration: none; font: 500 0.85rem/1 var(--font-mono);
-    text-transform: lowercase; padding: 0.55rem 0.7rem; border-radius: 8px;
+    text-transform: lowercase; padding: 0 0.7rem; border-radius: 8px;
+    display: inline-flex; align-items: center; min-height: 2.75rem; /* 44px tap target */
   }
   .quick-nav a:hover { color: var(--ink); background: var(--accent-tint); }
   .quick-nav a[aria-current='page'] { color: var(--accent); }
