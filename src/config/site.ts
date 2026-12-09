@@ -4,6 +4,7 @@
 export const SITE: {
   name: string; shortName: string; tagline: string; edition: string; url: string;
   indexable: boolean; feedbackFormUrl: string; goatcounterCode: string; staleAfterDays: number;
+  mapView: 'osm' | '3d';
 } = {
   /** Working title. The public name is decided by Phase 2. */
   name: "Freshers Guide '27",
@@ -26,6 +27,12 @@ export const SITE: {
 
   /** Pages whose lastChecked is older than this get flagged as stale. */
   staleAfterDays: 180,
+
+  /**
+   * Campus map look. 'osm': the normal OpenStreetMap street map (flat).
+   * '3d': our own tilted view with 3D building shapes and no street map.
+   */
+  mapView: 'osm',
 };
 
 /** True on preview builds and in `npm run dev`: drafts become visible. */

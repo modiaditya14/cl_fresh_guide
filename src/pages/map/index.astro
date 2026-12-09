@@ -6,6 +6,7 @@
 import Base from '../../layouts/Base.astro';
 import { getPlaces, getEvents, placeUrl, eventUrl, splitId, formatDate, isoDay } from '../../lib/content';
 import ui from '../../i18n/en.json';
+import { SITE } from '../../config/site';
 
 const places = await getPlaces();
 // Leave out events that ended more than 2 days before the build, to keep the page small.
@@ -45,9 +46,9 @@ const popupText = {
 <Base title={ui['map.title']}>
   <div class="wrap" style="padding-top:1.5rem">
     <h1>{ui['map.title']}</h1>
-    <p class="muted">{ui['map.intro']}</p>
+    <p class="muted">{SITE.mapView === '3d' ? ui['map.intro3d'] : ui['map.intro']}</p>
 
-    <div id="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} role="region" aria-label={ui['map.title']}
+    <div id="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} data-view={SITE.mapView} role="region" aria-label={ui['map.title']}
       style="height:65vh;min-height:320px;border-radius:12px;overflow:hidden;margin:1rem 0"></div>
     <p class="muted" style="font-size:.9rem">{ui['map.legend']}</p>
 
@@ -78,23 +79,44 @@ const popupText = {
     const text = JSON.parse(el.dataset.text || '{}') as Record<'notChecked' | 'thisWeek' | 'today' | 'cancelled', string>;
     const week = weekWindow();
 
-    // No street tiles: a plain background with the building shapes on top.
+    // Which look to use is set by `mapView` in src/config/site.ts.
+    const is3d = el.dataset.view === '3d';
+
+    // 'osm': the standard OpenStreetMap street map, loaded as picture tiles.
+    // '3d': no street tiles, a plain background with our building shapes on top.
+    const osmStyle: maplibregl.StyleSpecification = {
+      version: 8,
+      sources: {
+        osm: {
+          type: 'raster',
+          tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+          tileSize: 256,
+          maxzoom: 19,
+          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+        },
+      },
+      layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
+    };
+    const plainStyle: maplibregl.StyleSpecification = {
+      version: 8,
+      sources: {},
+      layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#ece7dc' } }],
+    };
+
     const map = new maplibregl.Map({
       container: el,
-      style: {
-        version: 8,
-        sources: {},
-        layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#ece7dc' } }],
-      },
+      style: is3d ? plainStyle : osmStyle,
       center: [82.9895, 25.2625],
-      zoom: 15.2,
-      pitch: 60,
-      bearing: -17,
+      zoom: is3d ? 15.2 : 15.5,
+      pitch: is3d ? 60 : 0,
+      bearing: is3d ? -17 : 0,
+      maxZoom: 19,
       attributionControl: { compact: true },
     });
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: is3d, showCompass: is3d }), 'top-right');
 
-    map.on('load', () => {
+    // 3D building shapes: only in the '3d' view.
+    if (is3d) map.on('load', () => {
       map.addSource('buildings', {
         type: 'geojson',
         data: '/map-data/campus-buildings.geojson',
