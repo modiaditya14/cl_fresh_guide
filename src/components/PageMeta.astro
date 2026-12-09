@@ -13,7 +13,7 @@ interface Props {
 const { owner, lastChecked, status, reviewedBy = [], opinion = false } = Astro.props;
 const stale = isStale(lastChecked);
 ---
-<div class="page-meta">
+<div class="page-meta mono">
   {status !== 'published' && <span class="tag tag--draft">{t(`status.${status}`)}</span>}
   {opinion && <span class="tag tag--accent" title={t('page.opinionNote')}>{t('page.opinion')}</span>}
   <span>{t('page.lastChecked')} <time datetime={lastChecked.toISOString().slice(0, 10)}>{formatDate(lastChecked)}</time></span>
@@ -24,10 +24,14 @@ const stale = isStale(lastChecked);
 {stale && <p class="stale-note small" role="note">{t('page.stale')}</p>}
 
 <style>
+  /* A "file header" strip: status, last checked, owner. */
   .page-meta {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem;
-    color: var(--ink-soft); font-size: 0.875rem; margin: 0.5rem 0 1.5rem;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem;
+    color: var(--ink-soft); font-size: 0.78rem; margin: 1rem 0 2rem;
+    padding: 0.7rem 0; border-block: 1px dashed var(--line);
+    max-width: var(--measure);
   }
-  .opinion-note { color: var(--ink-soft); margin: -0.75rem 0 1.5rem; font-style: italic; }
-  .stale-note { background: var(--warn-bg); color: var(--warn-ink); padding: 0.6rem 0.8rem; border-radius: 10px; }
+  .page-meta time { color: var(--ink); }
+  .opinion-note { color: var(--ink-soft); margin: -1.25rem 0 2rem; font-style: italic; }
+  .stale-note { background: var(--warn-bg); color: var(--warn-ink); padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); max-width: var(--measure); }
 </style>

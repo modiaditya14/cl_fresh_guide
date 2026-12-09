@@ -83,7 +83,6 @@ const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { we
 
 <style>
   .cal { padding-top: 1.5rem; max-width: 52rem; }
-  .lede { font-size: 1.15rem; color: var(--ink-soft); }
   .legend { display: flex; align-items: center; gap: 0.4rem 0.6rem; flex-wrap: wrap; color: var(--ink-soft); }
   .dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; display: inline-block; }
   .dot--event { background: var(--accent-block); }
@@ -94,7 +93,7 @@ const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { we
   .row { display: grid; grid-template-columns: 6.5rem 1fr; gap: 1rem; padding: 0.75rem 0 0.75rem 0.9rem; border-bottom: 1px solid var(--line); border-left: 4px solid var(--accent-block); }
   .row.official { border-left: 4px dashed var(--ink-soft); }
   .row.cancelled .what > a { text-decoration: line-through; }
-  .day { font-weight: 700; font-size: 0.95rem; }
+  .day { font: 600 0.85rem/1.5 var(--font-mono); }
   .what { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.5rem; }
   .what > a, .what > strong { font-weight: 650; flex-basis: auto; }
   .what > .small { flex-basis: 100%; }

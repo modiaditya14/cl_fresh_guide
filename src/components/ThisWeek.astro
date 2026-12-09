@@ -65,7 +65,7 @@ const items: Item[] = [
 </script>
 
 <style>
-  .this-week { background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 1.1rem 1.2rem; }
+  .this-week { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem 1.2rem; }
   .tw-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
   .tw-head h2 { margin: 0 0 0.75rem; font-size: 1.35rem; }
   .tw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
@@ -75,8 +75,8 @@ const items: Item[] = [
     flex: none; width: 3.1rem; height: 3.1rem; border-radius: 12px; display: grid; place-content: center; text-align: center;
     background: var(--accent-tint); color: var(--accent-strong); line-height: 1;
   }
-  .tw-date time { font: 800 1.25rem/1 var(--font-display); }
-  .tw-date span { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0.15rem; }
+  .tw-date time { font: 700 1.2rem/1 var(--font-mono); }
+  .tw-date span { font: 0.65rem/1 var(--font-mono); text-transform: lowercase; margin-top: 0.2rem; }
   li.today .tw-date { background: var(--accent-block); color: var(--on-accent); }
   li.official .tw-date { background: transparent; border: 1.5px dashed var(--line); color: var(--ink-soft); }
   .tw-body { display: grid; gap: 0.1rem; }

@@ -6,10 +6,15 @@ const { sources } = Astro.props;
 {sources.length > 0 && (
   <aside class="sources" aria-labelledby="sources-h">
     <h2 id="sources-h">{t('page.sources')}</h2>
-    <ul>{sources.map((s) => <li><a href={s.url} rel="noopener">{s.label}</a></li>)}</ul>
+    <ol>{sources.map((s) => <li><a href={s.url} rel="noopener">{s.label}</a></li>)}</ol>
   </aside>
 )}
 <style>
-  .sources { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .sources { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
   .sources h2 { font-size: 1.1rem; margin-top: 0; }
+  .sources h2::before { content: none; }
+  /* Numbered like footnotes: [1] [2] ... */
+  .sources ol { list-style: none; padding: 0; margin: 0; counter-reset: src; display: grid; gap: 0.5rem; }
+  .sources li { counter-increment: src; display: grid; grid-template-columns: 2.25rem 1fr; font-size: 0.92rem; }
+  .sources li::before { content: '[' counter(src) ']'; font: 0.8rem/1.6 var(--font-mono); color: var(--accent); }
 </style>

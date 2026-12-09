@@ -1,12 +1,113 @@
 # Official academic dates, merged into the first-year calendar.
 # Copy only from the official academic calendar, and put its link in `source`.
-# Example (delete the leading # to use):
 #
-# - id: induction-2027
-#   title: First-year induction programme
-#   date: 2027-07-29
-#   endDate: 2027-08-04
-#   kind: induction
-#   source: https://example.org/official-academic-calendar.pdf
-#   lastChecked: 2027-06-01
-[]
+# These are the 2026-27 EVEN semester dates (spring 2027), copied from the
+# official calendar dated 15 June 2026. They're here so the calendar works
+# while we build. When the 2027-28 calendar comes out (usually June), add its
+# odd-semester dates: that's the one the 2027 batch will actually use.
+# TODO: add 2027-28 dates (first-year induction, start of classes) when published.
+
+- id: even-2627-registration-opens
+  title: Online registration opens (even semester)
+  date: 2026-12-23
+  kind: registration
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: even-2627-physical-registration
+  title: Physical registration, and last date for online registration
+  date: 2027-01-04
+  kind: registration
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: even-2627-classes-start
+  title: Classes start (even semester)
+  date: 2027-01-05
+  kind: term
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: even-2627-add-drop
+  title: Last date to add or drop courses
+  date: 2027-01-15
+  kind: registration
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: kashiyatra-2027
+  title: Kashiyatra (classes suspended on 15 Jan)
+  date: 2027-01-15
+  endDate: 2027-01-17
+  kind: other
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: even-2627-withdrawal
+  title: Last date to withdraw from a course
+  date: 2027-01-29
+  kind: registration
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: even-2627-midsem
+  title: Mid-term exams
+  date: 2027-02-22
+  endDate: 2027-02-27
+  kind: exam
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: technex-2027
+  title: Technex (classes suspended on 5 Mar)
+  date: 2027-03-05
+  endDate: 2027-03-07
+  kind: other
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: even-2627-recess
+  title: Intra-semester recess
+  date: 2027-03-20
+  endDate: 2027-03-24
+  kind: holiday
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: even-2627-classes-end
+  title: Classes end (even semester)
+  date: 2027-04-30
+  kind: term
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: even-2627-endsem
+  title: End-semester exams
+  date: 2027-05-03
+  endDate: 2027-05-15
+  kind: exam
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: even-2627-summer
+  title: Summer vacation
+  date: 2027-05-17
+  endDate: 2027-07-21
+  kind: holiday
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: even-2627-makeup
+  title: Make-up exams
+  date: 2027-05-18
+  endDate: 2027-05-20
+  kind: exam
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
+
+- id: even-2627-results
+  title: End-semester results declared
+  date: 2027-05-21
+  kind: exam
+  source: https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf
+  lastChecked: 2026-12-09
