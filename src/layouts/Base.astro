@@ -7,6 +7,7 @@ import { SITE, IS_PREVIEW } from '../config/site';
 import { SECTIONS } from '../config/sections';
 import { t } from '../i18n';
 import { formatDate } from '../lib/content';
+import LogoMark from '../components/LogoMark.astro';
 
 interface Props {
   title: string;
@@ -31,6 +32,8 @@ const path = Astro.url.pathname;
     <meta name="robots" content={robots} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#f8f5ef" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)" />
     <meta property="og:title" content={fullTitle} />
@@ -57,8 +60,9 @@ const path = Astro.url.pathname;
     <header class="site-header no-print">
       <div class="wrap header-row">
         <a class="brand" href="/" aria-label={`${SITE.name}, home`}>
-          <span class="brand-mark" aria-hidden="true">fg<span class="brand-caret">_</span></span>
-          <span class="brand-name">{SITE.name}</span>
+          <LogoMark size={36} />
+          <!-- "Fresh" + "Kit" is a styled brand name, not translatable text. -->
+          <span class="brand-name">Fresh<span class="brand-kit">Kit</span></span>
         </a>
         <nav class="quick-nav" aria-label="Quick links">
           <a href="/map/" aria-current={path.startsWith('/map') ? 'page' : undefined}>{t('nav.map')}</a>
@@ -127,15 +131,8 @@ const path = Astro.url.pathname;
   }
   .header-row { display: flex; align-items: center; gap: 0.5rem; height: 3.75rem; }
   .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--ink); margin-right: auto; }
-  .brand-mark {
-    display: grid; place-items: center; grid-auto-flow: column; width: 2.25rem; height: 2.25rem;
-    background: var(--ink); color: var(--bg);
-    font: 700 0.95rem/1 var(--font-mono); border-radius: 8px; letter-spacing: -0.04em;
-  }
-  .brand-caret { color: var(--accent-block); }
-  .brand:hover .brand-mark { background: var(--accent-block); color: var(--on-accent); }
-  .brand:hover .brand-caret { color: var(--on-accent); }
-  .brand-name { font: 750 1.05rem/1 var(--font-display); letter-spacing: -0.02em; }
+  .brand-name { font: 750 1.15rem/1 var(--font-display); letter-spacing: -0.02em; }
+  .brand-kit { color: var(--accent); }
   .quick-nav { display: none; gap: 0.25rem; margin-right: 0.25rem; }
   .quick-nav a {
     color: var(--ink-soft); text-decoration: none; font: 500 0.85rem/1 var(--font-mono);

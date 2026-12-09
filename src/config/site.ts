@@ -7,8 +7,8 @@ export const SITE: {
   mapView: 'osm' | '3d';
 } = {
   /** Working title. The public name is decided by Phase 2. */
-  name: "Freshers Guide '27",
-  shortName: "FG'27",
+  name: 'FreshKit',
+  shortName: 'FreshKit',
   tagline: 'Your first year at IIT (BHU), written by people who just survived it.',
   edition: '2027',
   /** Same as `site` in astro.config.mjs. */
