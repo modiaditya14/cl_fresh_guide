@@ -13,3 +13,13 @@ Licence: © OpenStreetMap contributors, ODbL 1.0. Credit OpenStreetMap wherever 
 Any published copy of this data must stay under ODbL.
 
 Open items: no "LT4" found by name; two "Civil" entries (check which is the right building).
+
+## Places added 9 Dec 2026 (second batch)
+
+Pins for Computer Engineering, Main Library, ABLT, SAC, Gymkhana, Student Health Centre, Proctor
+Office, Training and Placement, SBI, GSMC, Rajputana Ground, Rampur Lawn and G11 use the centre of
+the matching outline in `campus-buildings.geojson`, or the OpenStreetMap point found by a name
+search (Nominatim) for features that are not buildings. None are checked on campus.
+
+Not on OpenStreetMap, so not added yet: G7. GSMC and Rampur Lawn pins are best guesses (see each
+place file).
