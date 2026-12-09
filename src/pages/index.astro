@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
 import ThisWeek from '../components/ThisWeek.astro';
-import Figure from '../components/Figure.astro';
 import { SITE } from '../config/site';
 import { VISIBLE_SECTIONS, TIMELINE } from '../config/sections';
 import { getGuidePages, guideUrl } from '../lib/content';
@@ -17,28 +16,17 @@ const tools = [
 ];
 ---
 <Base title={SITE.name}>
-  <!-- Masthead: left-aligned, like the title page of a book -->
+  <!-- Short intro. Regular readers come for "This week" and the timeline, so those sit right below. -->
   <section class="wrap masthead" aria-labelledby="hero-h">
-    <div class="masthead-text">
-      <p class="kicker">{t('home.edition')} {SITE.edition}</p>
-      <h1 id="hero-h" class="hero-title">
-        <span class="line">{t('home.title0')}</span>
-        <span class="line">{t('home.title1')}</span>
-        <span class="line"><span class="scribble">{t('home.title2')}</span></span>
-      </h1>
-      <p class="hero-lede">{t('home.lede')}</p>
-      <p class="hero-links">
-        <a class="go" href="#timeline">{t('home.ctaStart')} <span aria-hidden="true">→</span></a>
-        <span class="or">{t('home.or')} <a href="/map/">{t('home.ctaMap')}</a>.</span>
-      </p>
-    </div>
-    <div class="masthead-aside">
-      <Figure needed={t('home.figNeeded')} />
-    </div>
+    <p class="kicker">{t('home.edition')} {SITE.edition}</p>
+    <h1 id="hero-h" class="hero-title">{t('home.title0')} {t('home.title1')} <span class="scribble">{t('home.title2')}</span></h1>
+    <p class="hero-lede">{t('home.lede')}</p>
   </section>
 
   <div class="wrap home-grid">
-    <section id="timeline" aria-labelledby="tl-h">
+    <div class="cell-week"><ThisWeek /></div>
+
+    <section id="timeline" class="cell-tl" aria-labelledby="tl-h">
       <h2 id="tl-h" class="block-title">{t('timeline.title')}</h2>
       <p class="block-sub">{t('home.timelineIntro')}</p>
       <ol class="tl">
@@ -63,22 +51,19 @@ const tools = [
       </ol>
     </section>
 
-    <aside class="rail" aria-label="This week and tools">
-      <ThisWeek />
-      <section class="tools" aria-labelledby="tools-h">
-        <h2 id="tools-h" class="rail-title">{t('home.toolsLabel')}</h2>
-        <ul>
-          {tools.map((f) => (
-            <li>
-              <a class="tool" href={f.href}>
-                <span class="tool-title">{f.title} <span class="tool-arrow" aria-hidden="true">→</span></span>
-                <span class="tool-blurb">{f.blurb}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </aside>
+    <section class="tools cell-tools" aria-labelledby="tools-h">
+      <h2 id="tools-h" class="rail-title">{t('home.toolsLabel')}</h2>
+      <ul>
+        {tools.map((f) => (
+          <li>
+            <a class="tool" href={f.href}>
+              <span class="tool-title">{f.title} <span class="tool-arrow" aria-hidden="true">→</span></span>
+              <span class="tool-blurb">{f.blurb}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   </div>
 
   <section class="wrap index" aria-labelledby="sec-h">
@@ -100,42 +85,31 @@ const tools = [
 </Base>
 
 <style>
-  /* ---------- Masthead ---------- */
-  .masthead-aside { --ratio: 16 / 9; max-width: 30rem; }
-  .masthead { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding: var(--space-5) 0 var(--space-6); }
-  @media (min-width: 64rem) {
-    .masthead { grid-template-columns: minmax(0, 8fr) minmax(0, 3fr); gap: var(--space-6); align-items: start; padding: var(--space-6) 0 var(--space-7); }
-    /* The photo sits lower than the headline, so the two don't line up like a template. */
-    .masthead-aside { margin-top: var(--space-6); --ratio: 4 / 5; }
-  }
+  /* ---------- Masthead: kept short on purpose ---------- */
+  .masthead { padding: var(--space-4) 0 var(--space-4); }
   .hero-title {
-    font-size: var(--text-hero); font-weight: 600; line-height: 1.02; letter-spacing: -0.035em;
-    margin: var(--space-3) 0 var(--space-5); max-width: 16ch;
+    font-size: clamp(1.9rem, 1rem + 3vw, 3rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.025em;
+    margin: var(--space-2) 0 var(--space-2); max-width: 24ch;
   }
-  .hero-title .line { display: block; }
-  .hero-lede { font-size: var(--text-md); line-height: 1.55; max-width: 34rem; margin: 0 0 var(--space-4); }
-  .hero-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin: 0; }
-  /* The one big link: an accent underline that floods to a fill on hover. */
-  .go {
-    display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--tap); padding: 0.2rem 0.15rem 0.1rem;
-    font: 600 1.45rem/1.2 var(--font-display); color: var(--ink); text-decoration: none;
-    background: linear-gradient(var(--accent), var(--accent)) 0 100% / 100% 4px no-repeat;
-    transition: background-size 0.25s var(--ease), color 0.25s var(--ease);
-  }
-  .go:hover, .go:focus-visible { background-size: 100% 100%; color: var(--on-accent); }
-  .or { color: var(--muted); }
+  .hero-lede { color: var(--muted); max-width: 46rem; margin: 0; }
 
   /* ---------- Timeline + rail ---------- */
-  .home-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding-bottom: var(--space-6); }
+  /* Phone: This week, then the timeline, then the tools. Desktop: timeline on the left, the other two stacked on the right. */
+  .home-grid {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding-bottom: var(--space-6);
+    grid-template-areas: 'week' 'tl' 'tools';
+  }
+  .cell-week { grid-area: week; }
+  .cell-tl { grid-area: tl; }
+  .cell-tools { grid-area: tools; }
   @media (min-width: 64rem) {
-    .home-grid { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--space-6); align-items: start; }
-    .rail { position: sticky; top: calc(var(--header-h) + var(--space-4)); }
+    .home-grid { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); column-gap: var(--space-6); align-items: start; grid-template-areas: 'tl week' 'tl tools'; }
   }
   .block-title { margin: 0 0 var(--space-2); }
-  .block-sub { margin: 0 0 var(--space-5); color: var(--muted); max-width: 36rem; }
+  .block-sub { margin: 0 0 var(--space-4); color: var(--muted); max-width: 36rem; }
 
   .tl { list-style: none; margin: 0; padding: 0; }
-  .tl-stage { display: grid; gap: var(--space-3) var(--space-5); padding: var(--space-4) 0 var(--space-5); border-top: var(--rule-ink); }
+  .tl-stage { display: grid; gap: var(--space-3) var(--space-5); padding: var(--space-3) 0 var(--space-4); border-top: var(--rule-ink); }
   @media (min-width: 40rem) { .tl-stage { grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); } }
   .tl-label { margin: 0; font: italic 500 var(--text-xl)/1 var(--font-display); letter-spacing: -0.02em; }
   .tl-head h3 { margin: var(--space-2) 0 var(--space-1); font-size: 1.05rem; font-family: var(--font-body); font-weight: 650; letter-spacing: 0; }
@@ -149,7 +123,6 @@ const tools = [
   .tl-pages a:hover .tl-arrow, .tl-pages a:focus-visible .tl-arrow { opacity: 1; transform: none; }
   @media (hover: none) { .tl-arrow { opacity: 1; transform: none; } }
 
-  .rail { display: grid; gap: var(--space-6); }
   .rail-title { font: 650 0.72rem/1 var(--font-body); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 0 0 var(--space-2); }
   .tools ul { list-style: none; margin: 0; padding: 0; border-top: var(--rule-ink); }
   .tools li { border-bottom: var(--rule); }
