@@ -3,7 +3,9 @@ import Base from '../layouts/Base.astro';
 import ThisWeek from '../components/ThisWeek.astro';
 import StageList from '../components/StageList.astro';
 import Figure from '../components/Figure.astro';
-import campusPhoto from '../assets/campus-aerial.webp';
+// By Rosehubwiki, CC BY 4.0, cropped. The licence says the credit must stay visible next to the photo.
+import campusPhoto from '../assets/campus-front.jpg';
+const photoSource = 'https://commons.wikimedia.org/wiki/File:IIT_BHU_Varanasi.jpg';
 import { SITE } from '../config/site';
 import { VISIBLE_SECTIONS, TIMELINE, FEATURED_PLACES } from '../config/sections';
 import { getGuidePages, guideUrl, getPlaces, placeUrl, splitId } from '../lib/content';
@@ -50,7 +52,7 @@ const tools = [
       </div>
     </div>
     <div class="masthead-photo">
-      <Figure src={campusPhoto} alt={t('home.photoAlt')} />
+      <Figure src={campusPhoto} alt={t('home.photoAlt')} credit={t('home.photoCredit')} creditUrl={photoSource} sizes="(min-width: 56rem) 32rem, 100vw" />
     </div>
   </section>
 

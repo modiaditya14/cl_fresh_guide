@@ -19,15 +19,19 @@ interface Props {
   needed?: string;
   caption?: string;
   credit?: string;
+  /** Where the photo came from. Turns the credit into a link. */
+  creditUrl?: string;
+  /** How wide the photo shows, so the browser picks the right file. Wide photos cropped to a small box need a bigger number. */
+  sizes?: string;
   /** CSS aspect ratio, e.g. '4 / 5'. Default 3 / 2. A parent can also set --ratio. */
   ratio?: string;
   class?: string;
 }
-const { src, alt = '', needed, caption, credit, ratio, class: className } = Astro.props;
+const { src, alt = '', needed, caption, credit, creditUrl, sizes = '(min-width: 56rem) 22rem, 100vw', ratio, class: className } = Astro.props;
 ---
 <figure class:list={['figure', className]} style={ratio ? `--ratio:${ratio}` : undefined}>
   {src ? (
-    <Image src={src} alt={alt} widths={[400, 800]} sizes="(min-width: 56rem) 22rem, 100vw" class="figure-img" />
+    <Image src={src} alt={alt} widths={[400, 800, 1000]} sizes={sizes} class="figure-img" />
   ) : (
     <div class="figure-ph" role="img" aria-label={`${t('figure.needed')}: ${needed ?? ''}`}>
       <span class="tag">{t('figure.needed')}</span>
@@ -35,7 +39,7 @@ const { src, alt = '', needed, caption, credit, ratio, class: className } = Astr
     </div>
   )}
   {(caption || credit) && (
-    <figcaption>{caption}{credit && <span class="figure-credit"> {credit}</span>}</figcaption>
+    <figcaption>{caption}{credit && <span class="figure-credit"> {creditUrl ? <a href={creditUrl} rel="noopener">{credit}</a> : credit}</span>}</figcaption>
   )}
 </figure>
 
@@ -52,5 +56,6 @@ const { src, alt = '', needed, caption, credit, ratio, class: className } = Astr
   .figure-ph .tag { background: var(--bg); }
   .figure-need { max-width: 20rem; background: var(--bg); padding: 0.35em 0.5em; border-radius: var(--radius-xs); font-size: var(--text-sm); line-height: 1.4; color: var(--muted); }
   figcaption { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--muted); line-height: 1.45; }
+  .figure-credit a { color: inherit; }
   .figure-credit { font-family: var(--font-code); font-size: 0.8rem; letter-spacing: 0.02em; }
 </style>
