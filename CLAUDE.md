@@ -37,7 +37,7 @@ Run `npm run build` and `npm run check` before saying a content or code change i
   - `src/config/site.ts`: launch switches (`indexable`, `feedbackFormUrl`, `goatcounterCode`, `staleAfterDays`).
   - `src/i18n/en.json`: interface text (buttons, labels). Put UI wording here, not hard-coded in components.
 - **Layouts and components**: `src/layouts/`, `src/components/`. Styles in `src/styles/global.css`.
-- **Draft / preview / live**: the live build shows only `status: published` pages. `IS_PREVIEW` (`PUBLIC_PREVIEW=true` or dev mode) shows everything, adds a DRAFT banner, `noindex`, and the `/tracker/` page. Cloudflare Pages sets `CF_PAGES_BRANCH`, and any non-`main` branch becomes a preview.
+- **Draft / preview / live**: `SITE.showDrafts` (in `site.ts`) is currently `true`, so the live build also shows drafts; set it to `false` once pages are reviewed, and the live build shows only `status: published` pages. Source links are no longer shown on pages (the unofficial-guide decision). `IS_PREVIEW` (`PUBLIC_PREVIEW=true` or dev mode) shows everything, adds a DRAFT banner, `noindex`, and the `/tracker/` page. Cloudflare Pages sets `CF_PAGES_BRANCH`, and any non-`main` branch becomes a preview.
 
 ## Content rules (non-negotiable)
 

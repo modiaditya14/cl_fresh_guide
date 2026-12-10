@@ -1,6 +1,7 @@
 ---
 /** A section's landing page, e.g. /academics/ */
 import Base from '../../layouts/Base.astro';
+import StageList from '../../components/StageList.astro';
 import { VISIBLE_SECTIONS, TIMELINE } from '../../config/sections';
 import { getGuidePages, guideUrl } from '../../lib/content';
 import { t } from '../../i18n';
@@ -10,41 +11,40 @@ export function getStaticPaths() {
   return VISIBLE_SECTIONS.filter((s) => s.id !== 'events').map((s) => ({ params: { section: s.id }, props: { section: s } }));
 }
 const { section } = Astro.props;
+const number = String(VISIBLE_SECTIONS.findIndex((s) => s.id === section.id) + 1).padStart(2, '0');
 const pages = (await getGuidePages()).filter((p) => p.data.section === section.id);
+// One stage per timeline step that has pages in this section.
+const stages = TIMELINE.map((stage) => ({
+  label: stage.label,
+  title: stage.title,
+  pages: pages
+    .filter((p) => p.data.timeline === stage.id)
+    .map((p) => ({ href: guideUrl(p), title: p.data.title, meta: p.data.description, status: p.data.status, opinion: p.data.opinion })),
+})).filter((s) => s.pages.length > 0);
 ---
 <Base title={section.title} description={section.blurb}>
+  <div class="blueprint">
+    <div class="wrap page-top">
+      <p class="kicker">{t('section.kicker')} {number}</p>
+      <h1>{section.title}</h1>
+      <p class="lede">{section.blurb}</p>
+    </div>
+  </div>
   <div class="wrap section-page">
-    <p class="kicker"><a href="/">home</a> / {section.id}</p>
-    <h1>{section.title}</h1>
-    <p class="lede">{section.blurb}</p>
     {section.id === 'academics' && (
-      <a class="card subj-link" href="/subjects/"><span class="card-path">/subjects</span><h3>Subject explorer</h3><p>Course-by-course common mistakes for semesters 1 and 2.</p><span class="card-foot"><span class="arrow" aria-hidden="true">→</span></span></a>
+      <a class="card subj-link" href="/subjects/">
+        <span class="card-path">{t('nav.subjects')}</span>
+        <h3>{t('home.featureSubjects')}</h3>
+        <p>Course-by-course common mistakes for semesters 1 and 2.</p>
+        <span class="card-foot"><span class="arrow" aria-hidden="true">→</span></span>
+      </a>
     )}
     {pages.length === 0 && <p class="muted">Nothing here yet. This section is being written.</p>}
-    {TIMELINE.map((stage) => {
-      const list = pages.filter((p) => p.data.timeline === stage.id);
-      return list.length > 0 && (
-        <section>
-          <h2>{stage.title}</h2>
-          <div class="grid">
-            {list.map((p) => (
-              <a class="card" href={guideUrl(p)}>
-                <h3>{p.data.title}</h3>
-                {p.data.description && <p>{p.data.description}</p>}
-                <span class="card-foot">
-                  {p.data.status !== 'published' && <span class="tag tag--draft">{t(`status.${p.data.status}`)}</span>}
-                  {p.data.opinion && <span class="tag tag--accent">{t('page.opinion')}</span>}
-                  <span class="arrow" aria-hidden="true">→</span>
-                </span>
-              </a>
-            ))}
-          </div>
-        </section>
-      );
-    })}
+    <StageList stages={stages} />
   </div>
 </Base>
+
 <style>
-  .section-page { padding-top: 1.5rem; }
-  .subj-link { margin: 1.5rem 0; max-width: 30rem; border-color: var(--accent); }
+  .section-page { padding-top: var(--space-3); }
+  .subj-link { margin: var(--space-4) 0 var(--space-5); max-width: 30rem; border-top: var(--rule-ink); border-bottom: var(--rule); }
 </style>

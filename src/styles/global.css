@@ -1,118 +1,176 @@
 /*
  * Freshers Guide '27: base styles.
  *
- * The look: a quiet notebook with a programmer's habits. Plain warm paper
- * (light) or a dark terminal (dark), one accent colour (marigold, after the
- * garlands on every ghat, which also happens to be the colour of an old amber
- * terminal), and monospace "code" details: // comments, file paths, a cursor.
+ * The look: a campus blueprint. Pale blueprint paper (or, in dark mode, the deep blue
+ * of a real blueprint), soft rounded cards, a drawing grid and building outlines, ONE
+ * warm coral accent, firm ink rules, and small monospace labels like the notes on a drawing.
+ * Headings and body text both use one clean sans (Instrument Sans).
  *
- * Fonts: Bricolage Grotesque for headings (already installed), the phone's own
- * fonts for body text, and the phone's own monospace font for the code bits.
- * No extra font downloads, so pages stay light on slow data.
+ * HOW TO CHANGE THE LOOK
+ * Everything you are likely to change is in the "Design tokens" block just
+ * below: colours, fonts, text sizes, spacing, corner roundness. Change a value
+ * there and the whole site follows. Please don't type a colour or size directly
+ * into a component; add a token here instead.
+ *   - Rounder or squarer corners: change --radius (cards), --radius-s (small
+ *     boxes), --pill (chips and tags).
+ *   - Another accent colour: change --accent in BOTH palettes. The light one must
+ *     stay dark enough to read on pale paper (contrast 4.5:1 or more).
  *
- * Colours live in variables, so light and dark mode only swap the variables.
+ * Fonts are self-hosted (no Google Fonts request). The browser only downloads
+ * the "latin" file, and the italic file only on pages that use italics.
  */
-@import '@fontsource-variable/bricolage-grotesque/wght.css';
+@import '@fontsource-variable/instrument-sans/wght.css';
+@import '@fontsource-variable/instrument-sans/wght-italic.css';
+
+/* ========================================================================
+   Design tokens
+   ======================================================================== */
 
 :root {
-  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
-  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Roboto Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-
-  /* light: warm paper */
-  --bg: #f8f5ef;
-  --surface: #fffdf9;
-  --ink: #1a1714;
-  --ink-soft: #5c554d;
-  --line: #e4ddd2;
-  --grid-dot: #d9d1c4;
-  --accent: #c2410c;        /* text-safe on --bg and --surface (meets 4.5:1) */
-  --accent-strong: #9a3412;
-  --accent-block: #f97316;  /* large blocks, bars and backgrounds only */
-  --accent-tint: #fdebd8;
-  --on-accent: #1a1714;
-  --warn-bg: #fef3c7;
-  --warn-ink: #78350f;
-
-  --radius: 12px;
-  --radius-sm: 6px;
-  --gap: clamp(1rem, 3vw, 1.5rem);
-  --measure: 68ch;
-  --page: 72rem;
+  /* ---- Colour: light (the default). Pale blueprint paper, navy ink. ---- */
+  --bg: #e8f0f8;            /* paper. Also the browser bar colour in layouts/Base.astro */
+  --surface: #fbfdff;       /* cards sit on this */
+  --ink: #17304f;           /* text. Not darker on purpose: very high contrast tires the eyes */
+  --muted: #435973;         /* secondary text */
+  --line: #c3d4e6;          /* hairline rules */
+  --line-strong: #7794b5;   /* firmer rules: section breaks, dashed route */
+  --accent: #a83812;        /* the one accent: links, highlights, today */
+  --on-accent: #ffffff;     /* text that sits ON an accent fill */
+  --walk-line: var(--accent); /* dotted walking line on the street map (map page) */
+  /* A pale tint of the accent, for marked-up text. Derived, not a new colour. */
+  --accent-wash: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  /* The drawing layers: building outlines (home page) and the blueprint grid (see .blueprint). */
+  --map-tint: color-mix(in srgb, var(--ink) 13%, var(--bg));
+  --grid: color-mix(in srgb, var(--line) 80%, transparent);
+  --grid-size: 3rem;
   color-scheme: light;
+
+  /* ---- Fonts ---- */
+  --font-display: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font-body: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font-code: ui-monospace, 'SF Mono', 'Cascadia Code', 'Roboto Mono', Menlo, Consolas, monospace;
+
+  /* ---- Type scale (fluid: grows a little on wide screens) ---- */
+  --text-sm: 0.875rem;
+  --text-base: 1.125rem;                                   /* body text, 18px */
+  --text-md: 1.3rem;                                       /* lede, h4 */
+  --text-lg: clamp(1.4rem, 1.15rem + 1vw, 1.75rem);        /* h3 */
+  --text-xl: clamp(1.8rem, 1.3rem + 2vw, 2.6rem);          /* h2 */
+  --text-2xl: clamp(2.4rem, 1.5rem + 4vw, 4.25rem);        /* h1 */
+  --text-hero: clamp(2.4rem, 0.4rem + 9vw, 6.5rem);      /* home page headline */
+
+  /* ---- Spacing scale ---- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: 4rem;
+  --space-7: 6rem;
+
+  /* ---- Shape and layout ---- */
+  --radius: 14px;                                   /* cards and panels: soft */
+  --radius-s: 8px;                                  /* buttons, map popups, small boxes */
+  --radius-xs: 4px;                                 /* inline bits: code, labels */
+  --pill: 999px;                                    /* chips and tags */
+  --rule: 1px solid var(--line);                    /* hairline */
+  --rule-ink: 1px solid var(--line-strong);         /* a firmer line, for section breaks */
+  --rule-firm: 2px solid var(--ink);                /* the heavy border line of a drawing: header, title block */
+  --page: 72rem;                                    /* widest the page gets */
+  --gutter: clamp(1rem, 4vw, 2rem);                 /* space at the screen edges */
+  --measure: 62ch;                                  /* line length of reading text */
+  --rail-w: 12rem;                                  /* left column on content pages */
+  --margin-w: 14rem;                                /* right "margin note" column */
+  --col-gap: 2rem;
+  --tap: 2.75rem;                                   /* minimum tap target, 44px */
+  --header-h: 3.75rem;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
 }
 
+/* Dark mode is the same drawing as a real blueprint: deep blue, pale blue-white ink, a lighter coral. */
 :root[data-theme='dark'] {
-  /* dark: terminal */
-  --bg: #12100e;
-  --surface: #1b1815;
-  --ink: #f3ede4;
-  --ink-soft: #b3a99d;
-  --line: #342e28;
-  --grid-dot: #2e2823;
-  --accent: #fb923c;
-  --accent-strong: #fdba74;
-  --accent-block: #ea580c;
-  --accent-tint: #2f1f12;
-  --on-accent: #12100e;
-  --warn-bg: #3a2a0c;
-  --warn-ink: #fde68a;
+  --bg: #112b4a;
+  --surface: #1a3858;
+  --ink: #e9f0f8;
+  --muted: #b0c3d8;
+  --line: #33557b;
+  --line-strong: #6189b4;
+  --accent: #f7a080;
+  --on-accent: #0f2540;     /* the accent is light here, so text on it is dark */
+  --walk-line: #8c1a00;     /* looks wrong on purpose: the dark street map flips its colours, and this comes out pale coral */
+  --accent-wash: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  --map-tint: color-mix(in srgb, var(--ink) 13%, var(--bg));
+  --grid: color-mix(in srgb, var(--line) 62%, transparent);
   color-scheme: dark;
 }
 
+/* ========================================================================
+   Base
+   ======================================================================== */
+
 *, *::before, *::after { box-sizing: border-box; }
+
+/*
+ * The browser hides [hidden] elements by default, but any CSS rule that sets
+ * `display` (like `display: flex` on a list item) quietly beats it. That bug
+ * once made "This week" show the whole semester. This rule makes `hidden` always win.
+ */
+[hidden] { display: none !important; }
 
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: 5rem;
+  scroll-padding-top: calc(var(--header-h) + var(--space-3));
 }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 1.0625rem/1.65 var(--font-body);
+  font: var(--text-base)/1.7 var(--font-body);
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
-::selection { background: var(--accent-block); color: var(--on-accent); }
+::selection { background: var(--accent); color: var(--on-accent); }
 
 h1, h2, h3, h4 {
   font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1.1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   text-wrap: balance;
   margin: 1.6em 0 0.5em;
 }
-h1 { font-size: clamp(2.2rem, 7vw, 3.75rem); font-weight: 800; margin-top: 0.3em; letter-spacing: -0.035em; }
-h2 { font-size: clamp(1.45rem, 4vw, 1.9rem); font-weight: 750; }
-h3 { font-size: 1.2rem; font-weight: 700; }
+h1 { font-size: var(--text-2xl); font-weight: 700; letter-spacing: -0.04em; line-height: 1.04; margin: var(--space-2) 0 var(--space-3); }
+h2 { font-size: var(--text-xl); line-height: 1.12; }
+h3 { font-size: var(--text-lg); line-height: 1.2; }
+h4 { font-size: var(--text-md); line-height: 1.25; }
 p, li { text-wrap: pretty; }
 
-a { color: var(--accent); text-underline-offset: 0.18em; text-decoration-thickness: 0.08em; }
-a:hover { color: var(--accent-strong); }
+a { color: var(--accent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; transition: text-decoration-thickness 0.15s var(--ease); }
+a:hover { text-decoration-thickness: 2.5px; }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
-  border-radius: 4px;
 }
 
 img { max-width: 100%; height: auto; display: block; }
 
 table { border-collapse: collapse; width: 100%; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
-th, td { border-bottom: 1px solid var(--line); padding: 0.55rem 0.6rem; text-align: left; vertical-align: top; }
+th, td { border-bottom: var(--rule); padding: 0.6rem 0.7rem 0.6rem 0; text-align: left; vertical-align: top; }
 th {
-  font: 600 0.75rem/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em;
-  color: var(--ink-soft); border-bottom: 1.5px solid var(--ink);
+  font: 500 0.72rem/1.35 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--muted); border-bottom: var(--rule-ink);
 }
 
-code, kbd, samp { font-family: var(--font-mono); font-size: 0.88em; }
-code { background: var(--accent-tint); padding: 0.1em 0.35em; border-radius: 4px; }
+code, kbd, samp { font-family: var(--font-code); font-size: 0.88em; }
+code { background: var(--accent-wash); padding: 0.1em 0.35em; border-radius: var(--radius-xs); }
 
-hr { border: 0; border-top: 1px dashed var(--line); margin: 2.5rem 0; }
+hr { border: 0; border-top: var(--rule); margin: var(--space-5) 0; }
 
-.wrap { width: min(100% - 2rem, var(--page)); margin-inline: auto; }
+.wrap { width: min(100% - 2 * var(--gutter), var(--page)); margin-inline: auto; }
 
 .visually-hidden {
   position: absolute !important; width: 1px; height: 1px; overflow: hidden;
@@ -120,143 +178,237 @@ hr { border: 0; border-top: 1px dashed var(--line); margin: 2.5rem 0; }
 }
 
 .skip-link {
-  position: absolute; left: 1rem; top: -4rem; z-index: 100;
-  background: var(--ink); color: var(--bg); padding: 0.5rem 1rem; border-radius: 8px;
+  position: absolute; left: var(--space-3); top: -4rem; z-index: 100;
+  background: var(--ink); color: var(--bg); padding: 0.6rem 1rem; border-radius: var(--radius-s);
 }
-.skip-link:focus { top: 1rem; }
+.skip-link:focus { top: var(--space-3); }
 
-/* ---------- Shared bits ---------- */
+.muted { color: var(--muted); }
+.small { font-size: var(--text-sm); }
 
-/* "// first week": the small comment line above a title */
+/* ========================================================================
+   Small, reusable pieces
+   ======================================================================== */
+
+/* The small line above a title: "WEEK 1", with a short accent rule in front. */
 .kicker {
-  margin: 1.25rem 0 0;
-  font: 500 0.8rem/1.3 var(--font-mono);
-  letter-spacing: 0.02em;
+  margin: var(--space-3) 0 0;
+  font: 500 0.75rem/1.3 var(--font-code);
+  text-transform: uppercase; letter-spacing: 0.1em;
   color: var(--accent);
 }
-.kicker::before { content: '// '; opacity: 0.7; }
+.kicker::before {
+  content: ''; display: inline-block; width: 1.75rem; height: 2px; margin-right: 0.65rem;
+  background: var(--accent); vertical-align: 0.25em;
+}
 .kicker a { color: inherit; text-decoration: none; }
 .kicker a:hover { text-decoration: underline; }
 
-.lede { font-size: clamp(1.08rem, 2.4vw, 1.22rem); color: var(--ink-soft); max-width: var(--measure); margin: 0 0 0.75rem; }
+.lede { font-size: var(--text-md); line-height: 1.5; color: var(--muted); max-width: 40rem; margin: 0 0 var(--space-3); }
 
-/* Monospace text helper, e.g. file paths and codes */
-.mono { font-family: var(--font-mono); }
-
-/* Dot-grid "graph paper" texture */
-.dot-grid {
-  background-image: radial-gradient(var(--grid-dot) 1.2px, transparent 1.2px);
-  background-size: 22px 22px;
+/*
+ * Blueprint grid: the squared paper behind the title area of a page.
+ *   <div class="blueprint"> <div class="wrap"> title, intro </div> </div>
+ * It must go on a FULL-WIDTH box, with .wrap inside it. The grid fades out towards the
+ * bottom of the box; set --grid-hold to say how far down it stays at full strength.
+ * Never put it behind long reading text: lines behind words are tiring to read.
+ */
+.blueprint { position: relative; isolation: isolate; }
+.blueprint::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  background-position: calc(50% + var(--grid-size) / 2) 0;   /* a line down the exact middle, so the grid meets the page edges */
+  -webkit-mask-image: linear-gradient(#000 var(--grid-hold, 25%), transparent);
+  mask-image: linear-gradient(#000 var(--grid-hold, 25%), transparent);
 }
+@media print { .blueprint::after { content: none; } }
+/* The title area inside it, on index pages (sections, map, calendar, subjects). */
+.page-top { padding-block: var(--space-4) var(--space-2); }
 
-/* Blinking block cursor. Respects reduced motion (see the bottom of this file). */
-.cursor {
-  display: inline-block; width: 0.55em; height: 0.9em; margin-left: 0.08em;
-  background: var(--accent-block); vertical-align: -0.05em;
-  animation: blink 1.1s steps(1) infinite;
-}
-@keyframes blink { 50% { opacity: 0; } }
+/* Section heading on the home page and index pages. */
+.section-label { margin: 0 0 var(--space-3); }
 
-/* Small label chips: status, opinion, semester... */
+/* Small label tags: status, "my take", ... */
 .tag {
-  display: inline-flex; align-items: center; gap: 0.3em;
-  font: 500 0.72rem/1 var(--font-mono);
-  text-transform: lowercase; letter-spacing: 0.02em;
-  padding: 0.38em 0.55em; border-radius: var(--radius-sm);
-  border: 1px solid currentColor;
-  color: var(--ink-soft);
+  display: inline-flex; align-items: center; gap: 0.35em;
+  font: 500 0.68rem/1 var(--font-code);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  padding: 0.5em 0.75em; border-radius: var(--pill);
+  border: 1px solid currentColor; color: var(--muted);
   white-space: nowrap;
 }
-.tag--accent { color: var(--accent); }
-.tag--solid { background: var(--accent-block); border-color: var(--accent-block); color: var(--on-accent); }
-.tag--draft { color: var(--warn-ink); background: var(--warn-bg); border-color: transparent; }
-.tag--draft::before { content: '●'; font-size: 0.7em; }
+.tag--accent { background: var(--accent-wash); color: var(--ink); border-color: var(--accent); }   /* "my take" */
+.tag--solid { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tag--draft { border-style: dashed; }
 
-/* Card grid */
-.grid { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+/*
+ * Hand-drawn underline. Use on ONE phrase per page at most.
+ *   <span class="scribble">nobody explains</span>
+ * It is a wobbly line cut out with a mask, so it takes the accent colour (and both themes) for free.
+ */
+.scribble { position: relative; white-space: nowrap; }
+.scribble::after {
+  content: ''; position: absolute; left: -1%; right: -1%; bottom: -0.1em; height: 0.2em;
+  background: var(--accent);
+  -webkit-mask: var(--scribble) no-repeat center / 100% 100%;
+  mask: var(--scribble) no-repeat center / 100% 100%;
+}
+:root {
+  --scribble: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6.5C30 1.5 54 9 90 4.5S150 2.5 198 5.5' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Buttons. A solid accent one for the main action, an outlined one for the rest. */
+.btn {
+  display: inline-flex; align-items: center; gap: 0.55rem; min-height: 3rem; padding: 0 1.15rem;
+  font: 650 1rem/1 var(--font-body); color: var(--ink); text-decoration: none;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  transition: border-color 0.15s var(--ease);
+}
+.btn:hover { border-color: var(--ink); }
+.btn--solid { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--solid:hover { border-color: var(--accent); filter: brightness(1.08); }
+
+/* Highlighter, for a word or two. <mark>...</mark> */
+mark { background: linear-gradient(transparent 55%, var(--accent-wash) 55%); color: inherit; padding: 0 0.1em; }
+
+/*
+ * Soft cards (used for section indexes, subject lists, calendar links).
+ * `.grid` holds `.card` links.
+ */
+.grid { display: grid; column-gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); }
 .card {
   display: flex; flex-direction: column; position: relative;
-  background: var(--surface); color: inherit; text-decoration: none;
-  border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 1.1rem 1.2rem 1.2rem;
-  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+  color: inherit; text-decoration: none;
+  padding: var(--space-3) var(--space-3) var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--surface); border: var(--rule); border-radius: var(--radius);
+  transition: border-color 0.15s var(--ease);
 }
-.card:hover {
-  border-color: var(--accent); color: inherit; transform: translateY(-2px);
-  box-shadow: 4px 4px 0 var(--accent-tint);
-}
-.card h3 { margin: 0.25rem 0 0.35rem; }
-.card p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
-.card-path { font: 500 0.78rem/1 var(--font-mono); color: var(--accent); }
+.card:hover { color: inherit; border-color: var(--accent); }
+.card h3 { margin: 0.2rem 0 0.3rem; font-size: 1.25rem; }
+.card p { margin: 0; color: var(--muted); font-size: 1rem; line-height: 1.5; }
+.card-path { font: 500 0.7rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .card-foot {
-  margin-top: auto; padding-top: 0.9rem;
-  display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;
-  font: 0.75rem/1 var(--font-mono); color: var(--ink-soft);
+  margin-top: auto; padding-top: var(--space-3);
+  display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+  font-size: var(--text-sm); color: var(--muted);
 }
-.card .arrow { margin-left: auto; transition: transform 0.15s; color: var(--accent); }
-.card:hover .arrow { transform: translateX(3px); }
+.card .arrow { margin-left: auto; color: var(--accent); transition: transform 0.2s var(--ease); }
+.card:hover .arrow { transform: translateX(4px); }
 
-/* Section heading with a comment-style label, e.g. "// 02 browse" */
-.section-label {
-  display: flex; align-items: baseline; gap: 0.75rem; margin: 0 0 1.25rem;
-}
-.section-label h2 { margin: 0; }
-.section-label .mono { font-size: 0.8rem; color: var(--accent); }
+/* ========================================================================
+   Long-form text
+   ======================================================================== */
 
-/* ---------- Long-form text ---------- */
-
-.prose { max-width: var(--measure); }
+.prose { max-width: var(--measure); counter-reset: sec; }
 .prose > :first-child { margin-top: 0; }
-.prose h2 { position: relative; margin-top: 2.2em; }
+.prose p { margin: 0 0 1.1em; }
+
+/* Each ## heading starts a numbered section, with a firm line above it. */
+.prose h2 {
+  counter-increment: sec;
+  margin: var(--space-6) 0 var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--rule-ink);
+}
 .prose h2::before {
-  content: '#'; font-family: var(--font-mono); font-weight: 400;
-  color: var(--accent); margin-right: 0.4em; opacity: 0.75;
+  content: counter(sec, decimal-leading-zero);
+  display: block; margin-bottom: var(--space-3);
+  font: 500 0.72rem/1 var(--font-code); letter-spacing: 0.1em; color: var(--accent);
 }
-@media (min-width: 64rem) {
-  .prose h2::before { position: absolute; right: 100%; margin-right: 0.5em; }
-}
-.prose h3 { margin-top: 1.8em; }
-.prose ul, .prose ol { padding-left: 1.3em; }
-.prose li { margin: 0.25em 0; }
+.prose > h2:first-child { margin-top: 0; }
+.prose h3 { margin: var(--space-5) 0 var(--space-2); }
+.prose ul, .prose ol { padding-left: 1.3em; margin: 0 0 1.1em; }
+.prose li { margin: 0.3em 0; padding-left: 0.2em; }
+.prose strong, .prose b { font-weight: 650; }
 .prose li::marker { color: var(--accent); }
-.prose table { margin: 1.5rem 0; }
+.prose table { margin: var(--space-4) 0; }
 /* On small screens wide tables scroll sideways instead of squashing. */
 @media (max-width: 40rem) { .prose table { display: block; overflow-x: auto; } }
 
+/* A plain blockquote is a notice: a firm accent rule down the left side. */
 .prose blockquote {
-  margin: 1.5rem 0;
-  padding: 0.85rem 1.1rem;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--accent-block);
-  background: var(--surface);
-  border-radius: 0 var(--radius) var(--radius) 0;
+  margin: var(--space-4) 0; padding: 0.6rem var(--space-3);
+  background: var(--surface); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0;
 }
 .prose blockquote > :first-child { margin-top: 0; }
 .prose blockquote > :last-child { margin-bottom: 0; }
 
-.muted { color: var(--ink-soft); }
-.small { font-size: 0.875rem; }
+/*
+ * "Senior's tip": a margin note. In Markdown, start a paragraph (or a > quote) with
+ * **Senior's tip:** (or **Tip:**) and the build turns it into this. See src/lib/flags.ts.
+ * On phones it sits in the text with a tinted background. On wide screens it floats
+ * out into the right margin, like a note pencilled beside the paragraph.
+ */
+.tip {
+  margin: var(--space-4) 0; padding: var(--space-3);
+  background: var(--accent-wash); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  font: 500 1rem/1.5 var(--font-body);
+}
+.tip p { margin: 0 0 0.6em; }
+.tip p:last-child { margin-bottom: 0; }
+.tip-label {
+  display: block; margin: 0 0 0.45rem !important;
+  font: 500 0.68rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent);
+}
+@media (min-width: 76rem) {
+  .tip {
+    float: right; clear: right; width: var(--margin-w);
+    /* a negative right margin pushes the note out of the text column, into the margin */
+    margin: 0.2rem calc(-1 * (var(--margin-w) + var(--col-gap))) var(--space-3) 0;
+    padding: 0.7rem 0 0; background: none; border-left: 0; border-radius: 0; border-top: 2px solid var(--accent);
+    font-size: 0.98rem;
+  }
+}
+
+/* ========================================================================
+   Labels for unfinished content (see src/lib/flags.ts)
+   ======================================================================== */
+
+.flag {
+  display: inline-block; margin: 0 0.15em; padding: 0.05em 0.45em;
+  border-radius: var(--radius-xs); font: 650 0.72rem/1.55 var(--font-body);
+  text-transform: uppercase; letter-spacing: 0.06em; vertical-align: 0.08em;
+}
+.flag-unconfirmed { background: var(--accent-wash); color: var(--ink); border: 1px dashed var(--accent); }
+.flag-gap { background: var(--accent-wash); color: var(--ink); border: 1px dashed var(--muted); text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 0.85rem; }
+.prose .flag-todo {
+  padding: 0.7rem 0.9rem; border: 1px dashed var(--accent); border-left: 3px solid var(--accent);
+  background: var(--accent-wash); color: var(--ink); font-size: 0.92rem; line-height: 1.5; border-radius: var(--radius-s);
+}
+
+/* ========================================================================
+   Motion: small and purposeful. All of it switches off for readers who ask.
+   ======================================================================== */
+
+/* Page-to-page fade. Supported browsers do it with no JavaScript; others just load normally. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: 0.12s ease-out both vt-out; }
+::view-transition-new(root) { animation: 0.2s ease-out both vt-in; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* ========================================================================
+   Print (and the PDF): plain paper, black ink, never dark mode
+   ======================================================================== */
 
 @media print {
+  :root, :root[data-theme='dark'] {
+    --bg: #fff; --surface: #fff; --ink: #000; --muted: #444; --line: #bbb; --line-strong: #888; --accent: #a83812;
+    --on-accent: #fff; --accent-wash: #f6e8e3;
+    color-scheme: light;
+  }
+  body { font-size: 11pt; line-height: 1.5; }
   .no-print { display: none !important; }
-  .dot-grid { background: none; }
-  .cursor { display: none; }
+  a { color: inherit; text-decoration: none; }
+  .tip { float: none; width: auto; margin: 1rem 0; padding: 0.5rem 0.75rem; border-left: 3px solid var(--accent); border-top: 0; background: none; }
+  .prose h2, .tip, table, blockquote { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  .flag-todo { display: none; }
 }
-
-/* Labels for unfinished content (see src/lib/remark-flags.mjs). */
-.flag {
-  display: inline-block; margin: 0 0.15em; padding: 0.05em 0.45em;
-  border-radius: var(--radius-sm); font: 600 0.72rem/1.5 var(--font-mono);
-  text-transform: lowercase; vertical-align: 0.1em;
-}
-.flag-unconfirmed { background: var(--warn-bg); color: var(--warn-ink); border: 1px dashed currentColor; }
-.flag-gap { background: var(--accent-tint); color: var(--accent); border: 1px dashed currentColor; text-transform: none; font-weight: 500; }
-.prose .flag-todo {
-  padding: 0.6rem 0.8rem; border-left: 3px solid var(--warn-ink);
-  background: var(--warn-bg); color: var(--warn-ink); font-size: 0.9rem; border-radius: var(--radius-sm);
-}
-@media print { .flag-todo { display: none; } }

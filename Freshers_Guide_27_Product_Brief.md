@@ -151,6 +151,8 @@ My first-semester end-sems are done. The winter break (Dec 1–30) is the best b
 - Confirm the cut order, measurement and privacy approach, PDF contents, and device targets (all marked provisional above)
 - ~~"Live event updates" on the map~~ Decided 9 Dec 2026 (section 6)
 - Team roles and how contributors submit content (parked)
+- After launch: turn-by-turn walking routes on the map (v1 has only an estimated walk time and a straight dotted line)
+- After launch: offline use (installable app, saved map tiles)
 
 ## 14. How I'd like to work with you
 

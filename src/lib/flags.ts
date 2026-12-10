@@ -6,15 +6,26 @@
  *   [[ some missing bit ]] -> a highlighted "missing: ..." label
  *   TODO: something        -> a highlighted note (a paragraph starting with TODO)
  *   <!-- anything -->      -> removed completely, so hidden text never reaches readers
+ *   **Senior's tip:** ...  -> a margin note. Start a paragraph (or a > quote) with **Senior's tip:**
+ *                             or **Tip:** and it becomes a "Senior's tip" callout (see .tip in global.css).
  *
  * It runs on the finished HTML in src/layouts/Article.astro, so it needs no extra packages.
  * The /tracker/ page still counts TODO and [[ ]] from the raw Markdown, so nothing changes there.
  */
 import { t } from '../i18n';
 
+// "Senior's tip" or "Tip", in bold, then an optional colon. The apostrophe may be straight or curly.
+const TIP = String.raw`<strong>(?:Senior['\u2019]s tip|Tip):?<\/strong>:?\s*`;
+const tipLabel = () => `<span class="tip-label">${t('tip.label')}</span>`;
+
 export function markFlags(html: string): string {
   return html
     .replace(/<!--[\s\S]*?-->/g, '')
+    // a > quote that starts with the tip label
+    .replace(new RegExp(String.raw`<blockquote>\s*<p>${TIP}`, 'g'), () => `<aside class="tip">${tipLabel()}<p>`)
+    .replace(/(<aside class="tip">[\s\S]*?)<\/blockquote>/g, '$1</aside>')
+    // a plain paragraph that starts with the tip label
+    .replace(new RegExp(String.raw`<p>${TIP}([\s\S]*?)<\/p>`, 'g'), (_, body: string) => `<aside class="tip">${tipLabel()}<p>${body}</p></aside>`)
     .replace(
       /\(unconfirmed\)/g,
       `<span class="flag flag-unconfirmed" title="${t('flag.unconfirmedTitle')}">${t('flag.unconfirmed')}</span>`,

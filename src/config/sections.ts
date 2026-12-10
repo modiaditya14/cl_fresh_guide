@@ -28,9 +28,9 @@ export const VISIBLE_SECTIONS = SECTIONS.filter((s) => !HIDDEN_SECTIONS.includes
 
 /** The first-year timeline the guide is organised by. */
 export const TIMELINE = [
-  { id: 'week-1', title: 'First week', blurb: 'Survive orientation, find your way, set things up.' },
-  { id: 'month-1', title: 'First month', blurb: 'Classes get real, clubs start recruiting.' },
-  { id: 'year', title: 'Rest of the year', blurb: 'Exams, fests, and figuring out what you like.' },
+  { id: 'week-1', label: 'Week 1', title: 'First week', blurb: 'Survive orientation, find your way, set things up.' },
+  { id: 'month-1', label: 'Month 1', title: 'First month', blurb: 'Classes get real, clubs start recruiting.' },
+  { id: 'year', label: 'The year', title: 'Rest of the year', blurb: 'Exams, fests, and figuring out what you like.' },
 ] as const;
 
 export type TimelineId = (typeof TIMELINE)[number]['id'];
@@ -39,3 +39,12 @@ export const TIMELINE_IDS = TIMELINE.map((t) => t.id) as [TimelineId, ...Timelin
 export const PLACE_CATEGORIES = [
   'academic', 'hostel', 'food', 'sports', 'health', 'admin', 'shop', 'landmark', 'transport',
 ] as const;
+
+/**
+ * Places shown as quick chips on the home page ("Every place, on one plan").
+ * Each one is the file name of a page in src/content/places/en/, without ".md".
+ * A name that doesn't match a visible place is skipped, so a typo can't break the build.
+ */
+export const FEATURED_PLACES = [
+  'main-library', 'lt-1', 'gymkhana', 'student-health-centre', 'hyderabad-gate', 'training-and-placement-office',
+];

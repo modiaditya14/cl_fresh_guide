@@ -1,0 +1,210 @@
+---
+/**
+ * "Walk time" box on the map page: pick From and To, see roughly how long the walk is.
+ *
+ * The box works out the answer itself, then tells the map to draw the dotted line by
+ * sending out a "walkchange" message (the map page's script listens for it).
+ * It needs JavaScript, so it stays hidden until its script runs.
+ */
+import { getPlaces, splitId } from '../lib/content';
+import { t } from '../i18n';
+
+const places = (await getPlaces()).map((p) => ({ slug: splitId(p.id).slug, title: p.data.title, lat: p.data.lat, lng: p.data.lng, verified: p.data.pinVerified }));
+const points = Object.fromEntries(places.map(({ slug, lat, lng, verified }) => [slug, { lat, lng, verified }]));
+
+// Wording, passed to the browser script (keeps English out of the script).
+const text = {
+  pickBoth: t('walk.pickBoth'),
+  samePlace: t('walk.samePlace'),
+  result: t('walk.result'),
+  resultShort: t('walk.resultShort'),
+  metres: t('walk.metres'),
+  km: t('walk.km'),
+  estimate: t('walk.estimate'),
+  notChecked: t('map.pinNotChecked'),
+  locating: t('walk.locating'),
+  denied: t('walk.denied'),
+  failed: t('walk.failed'),
+  unsupported: t('walk.unsupported'),
+  far: t('walk.far'),
+};
+const openRoute = t('walk.openRoute');
+---
+<section id="walk" class="walk no-print" aria-labelledby="walk-h" data-points={JSON.stringify(points)} data-text={JSON.stringify(text)} hidden>
+  <h2 id="walk-h">{t('walk.title')}</h2>
+  <div class="walk-form">
+    <div class="walk-field">
+      <label for="walk-from">{t('walk.from')}</label>
+      <!-- autocomplete="off": start empty after a reload, so we never ask for the location by surprise -->
+      <select id="walk-from" autocomplete="off">
+        <option value="">{t('walk.choose')}</option>
+        <option value="my-location">{t('walk.myLocation')}</option>
+        {places.map((p) => <option value={p.slug}>{p.title}</option>)}
+      </select>
+    </div>
+    <button id="walk-swap" class="walk-swap" type="button" aria-label={t('walk.swap')}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 4v15M4 15l4 4 4-4M16 20V5M12 9l4-4 4 4" /></svg>
+    </button>
+    <div class="walk-field">
+      <label for="walk-to">{t('walk.to')}</label>
+      <select id="walk-to" autocomplete="off">
+        <option value="">{t('walk.choose')}</option>
+        {places.map((p) => <option value={p.slug}>{p.title}</option>)}
+      </select>
+    </div>
+  </div>
+  <!-- aria-live: screen readers read the answer out when it changes -->
+  <div class="walk-result" aria-live="polite" aria-atomic="true">
+    <p id="walk-answer" class="walk-answer"></p>
+    <p id="walk-note" class="walk-note"></p>
+    <p id="walk-warning" class="walk-warning"></p>
+    <!-- Opens Google Maps in a new tab; the address is filled in by the script below. -->
+    <a id="walk-gmaps" class="btn walk-gmaps" href="#" target="_blank" rel="noopener noreferrer" hidden>{openRoute}</a>
+  </div>
+</section>
+
+<script>
+  import { CAMPUS_CENTRE, FAR_FROM_CAMPUS_METRES, distanceMetres, walkMetres, walkMinutes, roundDistance, mapsRouteUrl, type Point } from '../lib/walk';
+
+  const MY_LOCATION = 'my-location';
+  const panel = document.getElementById('walk');
+  if (panel) {
+    const points = JSON.parse(panel.dataset.points || '{}') as Record<string, Point & { verified: boolean }>;
+    const text = JSON.parse(panel.dataset.text || '{}') as Record<string, string>;
+    const from = document.getElementById('walk-from') as HTMLSelectElement;
+    const to = document.getElementById('walk-to') as HTMLSelectElement;
+    const swap = document.getElementById('walk-swap') as HTMLButtonElement;
+    const answer = document.getElementById('walk-answer')!;
+    const note = document.getElementById('walk-note')!;
+    const warning = document.getElementById('walk-warning')!;
+    const gmaps = document.getElementById('walk-gmaps') as HTMLAnchorElement;
+
+    const distanceText = (metres: number) => {
+      const { value, unit } = roundDistance(metres);
+      return (unit === 'm' ? text.metres : text.km).replace('{n}', String(value));
+    };
+
+    // What the map should draw right now: two points, or nothing.
+    let line: { from: Point; to: Point; fromMe: boolean } | null = null;
+    const tellMap = () => document.dispatchEvent(new CustomEvent('walkchange', { detail: line }));
+    // The map may finish loading after a choice was made, so tell it again when it asks.
+    document.addEventListener('mapready', tellMap);
+
+    // A plain message, with no line on the map.
+    const showMessage = (message: string) => {
+      answer.textContent = '';
+      note.textContent = message;
+      warning.textContent = '';
+      gmaps.hidden = true;
+      line = null;
+      tellMap();
+    };
+
+    const showWalk = (start: Point, fromMe: boolean, checked: boolean) => {
+      const end = points[to.value];
+      const metres = walkMetres(start, end);
+      const minutes = walkMinutes(metres);
+      answer.textContent = (minutes === 0 ? text.resultShort : text.result)
+        .replace('{minutes}', String(minutes))
+        .replace('{distance}', distanceText(metres));
+      note.textContent = text.estimate;
+      warning.textContent = checked && end.verified ? '' : text.notChecked;
+      // "My location": no start in the link, so Google uses the reader's own position.
+      gmaps.href = mapsRouteUrl(end, fromMe ? undefined : start);
+      gmaps.hidden = false;
+      line = { from: start, to: end, fromMe };
+      tellMap();
+    };
+
+    // Counts the changes. A location that arrives after From or To changed again
+    // belongs to an older choice, so it is ignored.
+    let latest = 0;
+
+    const locate = () => {
+      const mine = latest;
+      // Say what went wrong, and set From back to empty so "My location" can be tried again.
+      const giveUp = (message: string) => {
+        if (mine !== latest) return;
+        from.value = '';
+        swap.disabled = false;
+        showMessage(message);
+      };
+      if (!('geolocation' in navigator)) return giveUp(text.unsupported);
+
+      showMessage(text.locating);
+      // The position is used here and nowhere else: it is never saved or sent.
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          if (mine !== latest) return;
+          const me = { lat: coords.latitude, lng: coords.longitude };
+          const fromCampus = distanceMetres(me, CAMPUS_CENTRE);
+          if (fromCampus > FAR_FROM_CAMPUS_METRES) showMessage(text.far.replace('{distance}', distanceText(fromCampus)));
+          else if (!to.value) showMessage(text.pickBoth);
+          else showWalk(me, true, true);
+        },
+        (error) => giveUp(error.code === error.PERMISSION_DENIED ? text.denied : text.failed),
+        // Wait up to 15 seconds. A position from the last minute is good enough.
+        { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
+      );
+    };
+
+    const update = () => {
+      latest++;
+      // "My location" is only in the From list, so it can't be swapped into To.
+      swap.disabled = from.value === MY_LOCATION;
+      if (from.value === MY_LOCATION) locate();
+      else if (!from.value || !to.value) showMessage(text.pickBoth);
+      else if (from.value === to.value) showMessage(text.samePlace);
+      else showWalk(points[from.value], false, points[from.value].verified);
+    };
+
+    from.addEventListener('change', update);
+    to.addEventListener('change', update);
+    swap.addEventListener('click', () => {
+      [from.value, to.value] = [to.value, from.value];
+      update();
+    });
+
+    panel.hidden = false;
+    update();
+  }
+</script>
+
+<style>
+  .walk { margin: 0 0 var(--space-5); padding: var(--space-3); background: var(--surface); border: var(--rule); border-radius: var(--radius); }
+  .walk h2 { margin: 0 0 var(--space-3); font-size: var(--text-lg); }
+
+  /* Phones: From above To, with the swap button beside them. Wider screens: all in one row. */
+  .walk-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); align-items: end; }
+  .walk-field { grid-column: 1; }
+  .walk-swap { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  @media (min-width: 40rem) {
+    .walk-form { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    .walk-field, .walk-swap { grid-column: auto; grid-row: auto; align-self: end; }
+  }
+
+  .walk-field label { display: block; margin-bottom: var(--space-2); font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .walk-field select {
+    width: 100%; min-height: 3rem; padding: 0 0.75rem; font: 600 1rem/1.2 var(--font-body); text-overflow: ellipsis;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  }
+  .walk-swap {
+    width: 3rem; height: 3rem; display: grid; place-items: center; padding: 0; cursor: pointer;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  }
+  .walk-field select:hover, .walk-swap:hover { border-color: var(--ink); }
+  .walk-swap:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
+  .walk-swap svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* Side by side, the arrows point left and right instead of up and down. */
+  @media (min-width: 40rem) { .walk-swap svg { transform: rotate(90deg); } }
+
+  .walk-result { margin-top: var(--space-3); }
+  .walk-result p { margin: 0 0 var(--space-1); }
+  .walk-result p:last-child { margin-bottom: 0; }
+  .walk-result p:empty { display: none; }
+  .walk-answer { font: 700 1.35rem/1.25 var(--font-display); letter-spacing: -0.02em; }
+  .walk-note { font-size: 1rem; line-height: 1.5; color: var(--muted); }
+  .walk-warning { font-size: 1rem; font-weight: 650; }
+  .walk-result .walk-gmaps { margin-top: var(--space-3); }
+  .walk-gmaps[hidden] { display: none; }
+</style>

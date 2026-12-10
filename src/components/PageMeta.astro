@@ -1,5 +1,5 @@
 ---
-/** The strip under a page title: owner, last checked, status, opinion tag. */
+/** The facts about a page: status, my-take tag, last checked, owner. Sits in the left rail of content pages. */
 import { t } from '../i18n';
 import { formatDate, isStale, type Status } from '../lib/content';
 
@@ -12,26 +12,32 @@ interface Props {
 }
 const { owner, lastChecked, status, reviewedBy = [], opinion = false } = Astro.props;
 const stale = isStale(lastChecked);
+// "Dec 2026": month and year is enough for readers; the full date is in the tooltip.
+const monthYear = lastChecked.toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 ---
-<div class="page-meta mono">
-  {status !== 'published' && <span class="tag tag--draft">{t(`status.${status}`)}</span>}
-  {opinion && <span class="tag tag--accent" title={t('page.opinionNote')}>{t('page.opinion')}</span>}
-  <span>{t('page.lastChecked')} <time datetime={lastChecked.toISOString().slice(0, 10)}>{formatDate(lastChecked)}</time></span>
-  <span>{t('page.owner')} {owner}</span>
-  {reviewedBy.length > 0 && <span>{t('page.reviewedBy')} {reviewedBy.join(', ')}</span>}
+<div class="page-meta">
+  <p class="tags">
+    {status !== 'published' && <span class="tag tag--draft">{t(`status.${status}`)}</span>}
+    {opinion && <span class="tag tag--accent" title={t('page.opinionNote')}>{t('page.opinion')}</span>}
+  </p>
+  <dl>
+    <div><dt>{t('page.lastChecked')}</dt><dd><time datetime={lastChecked.toISOString().slice(0, 10)} title={formatDate(lastChecked)}>{monthYear}</time></dd></div>
+    <div><dt>{t('page.owner')}</dt><dd>{owner}</dd></div>
+    {reviewedBy.length > 0 && <div><dt>{t('page.reviewedBy')}</dt><dd>{reviewedBy.join(', ')}</dd></div>}
+  </dl>
+  {opinion && <p class="opinion-note small">{t('page.opinionNote')}</p>}
+  {stale && <p class="stale-note small" role="note">{t('page.stale')}</p>}
 </div>
-{opinion && <p class="opinion-note small">{t('page.opinionNote')}</p>}
-{stale && <p class="stale-note small" role="note">{t('page.stale')}</p>}
 
 <style>
-  /* A "file header" strip: status, last checked, owner. */
-  .page-meta {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem;
-    color: var(--ink-soft); font-size: 0.78rem; margin: 1rem 0 2rem;
-    padding: 0.7rem 0; border-block: 1px dashed var(--line);
-    max-width: var(--measure);
-  }
-  .page-meta time { color: var(--ink); }
-  .opinion-note { color: var(--ink-soft); margin: -1.25rem 0 2rem; font-style: italic; }
-  .stale-note { background: var(--warn-bg); color: var(--warn-ink); padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); max-width: var(--measure); }
+  .page-meta { border-top: var(--rule-ink); padding-top: var(--space-3); }
+  .tags { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-3); }
+  .tags:empty { display: none; }
+  dl { margin: 0; display: grid; gap: var(--space-2); }
+  /* Side by side on phones and tablets (it is a strip under the title), stacked in the left rail. */
+  @media (max-width: 55.99rem) { dl { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-2) var(--space-4); } }
+  dt { font: 500 0.68rem/1.3 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  dd { margin: 0; font-size: 0.95rem; line-height: 1.4; }
+  .opinion-note { color: var(--muted); font-style: italic; margin: var(--space-3) 0 0; line-height: 1.45; }
+  .stale-note { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); border: 1px dashed var(--accent); background: var(--accent-wash); border-radius: var(--radius-s); line-height: 1.45; }
 </style>

@@ -1,173 +1,259 @@
 ---
 import Base from '../layouts/Base.astro';
 import ThisWeek from '../components/ThisWeek.astro';
+import StageList from '../components/StageList.astro';
+import Figure from '../components/Figure.astro';
+// By Rosehubwiki, CC BY 4.0, cropped. The licence says the credit must stay visible next to the photo.
+import campusPhoto from '../assets/campus-front.jpg';
+const photoSource = 'https://commons.wikimedia.org/wiki/File:IIT_BHU_Varanasi.jpg';
 import { SITE } from '../config/site';
-import { VISIBLE_SECTIONS, TIMELINE } from '../config/sections';
-import { getGuidePages, getSubjects, guideUrl } from '../lib/content';
+import { VISIBLE_SECTIONS, TIMELINE, FEATURED_PLACES } from '../config/sections';
+import { getGuidePages, guideUrl, getPlaces, placeUrl, splitId } from '../lib/content';
 import { t } from '../i18n';
 
 const pages = await getGuidePages();
-const subjects = await getSubjects();
 const byTimeline = Object.fromEntries(TIMELINE.map((s) => [s.id, pages.filter((p) => p.data.timeline === s.id)]));
+const stages = TIMELINE.map((stage) => ({
+  label: stage.label, title: stage.title, blurb: stage.blurb,
+  pages: byTimeline[stage.id].map((p) => ({ href: guideUrl(p), title: p.data.title, status: p.data.status })),
+}));
 const countBySection = Object.fromEntries(VISIBLE_SECTIONS.map((s) => [s.id, pages.filter((p) => p.data.section === s.id).length]));
-const features = [
-  { href: '/map/', path: '/map', title: t('home.featureMap'), blurb: t('home.featureMapBlurb') },
-  { href: '/subjects/', path: '/subjects', title: t('home.featureSubjects'), blurb: t('home.featureSubjectsBlurb') },
-  { href: '/events/', path: '/events', title: t('home.featureCalendar'), blurb: t('home.featureCalendarBlurb') },
+// "Start with week one" goes to the first page of week one (or down to the timeline if there are none yet).
+const startHref = byTimeline['week-1']?.[0] ? guideUrl(byTimeline['week-1'][0]) : '#timeline';
+// Place chips, in the order listed in config/sections.ts. Names that don't match a visible place are skipped.
+const allPlaces = await getPlaces();
+const chips = FEATURED_PLACES.flatMap((slug) => {
+  const place = allPlaces.find((p) => splitId(p.id).slug === slug);
+  return place ? [{ href: placeUrl(place), title: place.data.title }] : [];
+});
+const tools = [
+  { href: '/map/', title: t('home.featureMap'), blurb: t('home.featureMapBlurb') },
+  { href: '/subjects/', title: t('home.featureSubjects'), blurb: t('home.featureSubjectsBlurb') },
+  { href: '/events/', title: t('home.featureCalendar'), blurb: t('home.featureCalendarBlurb') },
 ];
 ---
 <Base title={SITE.name}>
-  <section class="hero">
-    <div class="wrap">
-      <p class="hero-prompt mono">{t('home.prompt')} <span class="hl">{SITE.edition}</span></p>
-      <h1 class="hero-title">{t('home.title1')}<br /><span class="soft">{t('home.title2')}</span><span class="cursor" aria-hidden="true"></span></h1>
-      <p class="hero-lede">{SITE.tagline}</p>
-      <div class="hero-actions">
-        <a class="btn btn--solid" href="#timeline">{t('home.ctaStart')} <span aria-hidden="true">↓</span></a>
+  <!-- The campus outline and the blueprint grid sit behind the top of the page (see .home-top below). -->
+  <div class="home-top blueprint">
+  <!-- Short intro. Regular readers come for "This week" and the timeline, so those sit right below. -->
+  <section class="wrap masthead" aria-labelledby="hero-h">
+    <div class="masthead-text">
+      <!-- Like the title block in the corner of a drawing. -->
+      <p class="title-block">
+        <span class="tb-name">{SITE.name} · {t('home.blockName')}</span>
+        <span class="tb-college">{t('home.blockCollege')}</span>
+        <span class="tb-ed">{t('home.blockEdition')} {SITE.edition}</span>
+      </p>
+      <h1 id="hero-h" class="hero-title">{t('home.title0')} {t('home.title1')} <span class="hl">{t('home.title2')}</span></h1>
+      <p class="hero-lede">{t('home.lede')}</p>
+      <div class="ctas">
+        <a class="btn btn--solid" href={startHref}>{t('home.ctaStart')} <span aria-hidden="true">→</span></a>
         <a class="btn" href="/map/">{t('home.ctaMap')}</a>
       </div>
-      <p class="stats mono">
-        <span><b>{pages.length}</b> {t('home.statPages')}</span>
-        <span><b>{subjects.length}</b> {t('home.statSubjects')}</span>
-        <span><b>{VISIBLE_SECTIONS.length}</b> {t('home.statSections')}</span>
-      </p>
+    </div>
+    <div class="masthead-photo">
+      <Figure src={campusPhoto} alt={t('home.photoAlt')} credit={t('home.photoCredit')} creditUrl={photoSource} sizes="(min-width: 56rem) 32rem, 100vw" />
     </div>
   </section>
 
   <div class="wrap home-grid">
-    <section id="timeline" class="timeline" aria-labelledby="tl-h">
-      <div class="section-label"><span class="mono">// {t('home.timelineLabel')}</span></div>
-      <h2 id="tl-h">{t('timeline.title')}</h2>
-      <ol class="tl">
-        {TIMELINE.map((stage, i) => (
-          <li class="tl-stage">
-            <span class="tl-node" aria-hidden="true"></span>
-            <div class="tl-label">
-              <span class="tl-num mono">0{i + 1}</span>
-              <h3>{stage.title}</h3>
-              <p>{stage.blurb}</p>
-            </div>
-            <ul class="tl-pages">
-              {byTimeline[stage.id].length === 0 && <li class="muted small">{t('home.soon')}</li>}
-              {byTimeline[stage.id].map((p) => (
-                <li>
-                  <a href={guideUrl(p)}>{p.data.title}</a>
-                  {p.data.status !== 'published' && <span class="tag tag--draft">{t(`status.${p.data.status}`)}</span>}
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ol>
+    <ThisWeek row limit={4} />
+
+    <section id="timeline" aria-labelledby="tl-h">
+      <h2 id="tl-h" class="block-title">{t('timeline.title')}</h2>
+      <p class="block-sub">{t('home.timelineIntro')}</p>
+      <StageList stages={stages} across />
     </section>
 
-    <aside class="side">
-      <ThisWeek />
-      <div class="section-label"><span class="mono">// {t('home.toolsLabel')}</span></div>
-      <div class="features">
-        {features.map((f) => (
-          <a class="card feature" href={f.href}>
-            <span class="card-path">{f.path}</span>
-            <h3>{f.title}</h3>
-            <p>{f.blurb}</p>
-            <span class="arrow feature-arrow" aria-hidden="true">→</span>
-          </a>
+    <section class="tools" aria-labelledby="tools-h">
+      <h2 id="tools-h" class="rail-title">{t('home.toolsLabel')}</h2>
+      <ul>
+        {tools.map((f) => (
+          <li>
+            <a class="tool" href={f.href}>
+              <span class="tool-title">{f.title} <span class="tool-arrow" aria-hidden="true">→</span></span>
+              <span class="tool-blurb">{f.blurb}</span>
+            </a>
+          </li>
         ))}
-      </div>
-    </aside>
+      </ul>
+    </section>
   </div>
 
-  <section class="wrap sections" aria-labelledby="sec-h">
-    <div class="section-label"><span class="mono">// {t('home.browseLabel')}</span></div>
-    <h2 id="sec-h">{t('home.browse')}</h2>
-    <div class="grid">
-      {VISIBLE_SECTIONS.map((s) => (
-        <a class="card" href={`/${s.id}/`}>
-          <span class="card-path">/{s.id}</span>
-          <h3>{s.title}</h3>
-          <p>{s.blurb}</p>
-          <span class="card-foot">
-            {countBySection[s.id] > 0 && <span>{countBySection[s.id]} {countBySection[s.id] === 1 ? t('card.page') : t('card.pages')}</span>}
-            <span class="arrow" aria-hidden="true">→</span>
-          </span>
-        </a>
-      ))}
+  </div>
+
+  <!-- A drawing of the real building outlines, with one-tap links to the main places. -->
+  <section class="wrap plan" aria-labelledby="plan-h">
+    <div class="plan-head">
+      <h2 id="plan-h" class="block-title">{t('home.planTitle')}</h2>
+      <a class="plan-all" href="/map/">{t('home.planOpen')} →</a>
     </div>
+    <div class="plan-body">
+      <div class="plan-map" role="img" aria-label={t('home.planDrawing')}>
+        <!-- North arrow, as on a drawing. The plan is drawn north-up. -->
+        <svg class="plan-north" viewBox="0 0 48 60" width="48" height="60" aria-hidden="true">
+          <text x="24" y="11" text-anchor="middle">{t('home.planNorth')}</text>
+          <circle cx="24" cy="37" r="14.5" />
+          <path class="needle" d="M24 17 31 47 24 42 17 47Z" />
+        </svg>
+        <span class="plan-credit">{t('home.planCredit')}</span>
+      </div>
+      {chips.length > 0 && (
+        <div class="plan-chips">
+          <p class="rail-title">{t('home.planChips')}</p>
+          <ul>
+            {chips.map((c) => (
+              <li><a href={c.href}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21s-6-5.5-6-10.5a6 6 0 0 1 12 0C18 15.5 12 21 12 21z"/><circle cx="12" cy="10.5" r="2"/></svg>{c.title}</a></li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <section class="wrap index" aria-labelledby="sec-h">
+    <h2 id="sec-h" class="block-title">{t('home.browse')}</h2>
+    <ol class="index-list">
+      {VISIBLE_SECTIONS.map((s) => (
+        <li>
+          <a href={`/${s.id}/`}>
+            <span class="index-title">{s.title}</span>
+            <span class="index-blurb">{s.blurb}</span>
+            <span class="index-count">
+              {countBySection[s.id] > 0 ? `${countBySection[s.id]} ${countBySection[s.id] === 1 ? t('card.page') : t('card.pages')}` : t('home.soon')}
+            </span>
+          </a>
+        </li>
+      ))}
+    </ol>
   </section>
 </Base>
 
 <style>
-  .hero {
-    padding: clamp(2.75rem, 9vw, 6rem) 0 clamp(2.5rem, 7vw, 4.5rem);
-    border-bottom: 1px solid var(--line);
-    position: relative; isolation: isolate;
+  /*
+   * Background: two drawing layers behind the top of the page, both fading out downwards.
+   *   ::before  building outlines of the real campus, from public/campus-footprints.svg (made by
+   *             scripts/make-campus-footprints.mjs from OpenStreetMap data).
+   *   ::after   the blueprint grid, from the shared .blueprint class in global.css.
+   * Both are just coloured shapes cut out with a mask (or plain CSS lines), so light and dark mode
+   * both work and they cost almost nothing to draw.
+   */
+  .home-top { --grid-hold: 55%; }
+  .home-top::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: var(--map-tint);
+    -webkit-mask-image: url('/campus-footprints.svg'), linear-gradient(#000 35%, transparent 92%);
+    mask-image: url('/campus-footprints.svg'), linear-gradient(#000 35%, transparent 92%);
+    -webkit-mask-size: min(72rem, 160vw) auto, 100% 100%;
+    mask-size: min(72rem, 160vw) auto, 100% 100%;
+    -webkit-mask-position: right -6rem top -2rem, 0 0;
+    mask-position: right -6rem top -2rem, 0 0;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
   }
-  /* Graph-paper dots behind the hero, fading out towards the bottom. */
-  .hero::before {
+  @media print { .home-top::before { display: none; } }
+
+  /* ---------- Masthead: kept short on purpose, so "This week" and the timeline sit high ---------- */
+  .masthead { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; }
+  .masthead-photo { --ratio: 5 / 2; }
+  @media (min-width: 40rem) { .masthead-photo { --ratio: 7 / 2; } } /* tablets: a slim banner */
+  .masthead-photo :global(.figure-img) { object-position: 50% 30%; } /* keep the clock tower's top in the crop */
+  @media (min-width: 56rem) {
+    /* A small photo beside the text, so the intro stays short. */
+    .masthead { grid-template-columns: minmax(0, 1fr) 20rem; gap: var(--space-5); align-items: end; padding: var(--space-4) 0 var(--space-3); }
+    .masthead-photo { --ratio: 5 / 4; }
+  }
+  /* The title block: two cells and a footer on phones, one long strip on wide screens. */
+  .title-block {
+    display: grid; grid-template-columns: 1fr auto; margin: 0 0 var(--space-3);
+    border: var(--rule-firm); border-radius: var(--radius-xs); background: var(--bg);
+    font: 500 0.72rem/1.3 var(--font-code); letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .title-block > span { padding: 0.45rem 0.75rem; }
+  .tb-ed { grid-area: 1 / 2; border-left: 1px solid var(--ink); color: var(--accent); }
+  .tb-college { grid-area: 2 / 1 / auto / -1; border-top: 1px solid var(--ink); color: var(--muted); }
+  @media (min-width: 56rem) {
+    .title-block { grid-template-columns: auto auto auto; width: max-content; max-width: 100%; }
+    .tb-college { grid-area: 1 / 2; border-top: 0; border-left: 1px solid var(--ink); }
+    .tb-ed { grid-area: 1 / 3; }
+  }
+  .hero-title {
+    font-size: clamp(2.2rem, 1rem + 4.6vw, 4.6rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.045em;
+    margin: 0 0 var(--space-3); max-width: 17ch;
+  }
+  .hero-title .hl { color: var(--accent); }
+  .hero-lede { color: var(--muted); max-width: 44rem; margin: 0 0 var(--space-3); line-height: 1.5; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  /* On most phones both buttons fit side by side. */
+  @media (max-width: 39.99rem) { .ctas .btn { flex: 1 0 auto; justify-content: center; padding: 0 0.5rem; font-size: 0.875rem; gap: 0.35rem; } }
+
+  /* ---------- This week, the timeline, the tools: one under the other ---------- */
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding-top: var(--space-2); padding-bottom: var(--space-6); }
+  @media (min-width: 56rem) { .home-grid { padding-top: var(--space-4); } }
+  .block-title { margin: 0 0 var(--space-1); font-size: var(--text-lg); }
+  .block-sub { margin: 0 0 var(--space-3); color: var(--muted); line-height: 1.5; }
+
+  .rail-title { font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 0 0 var(--space-2); }
+  .tools ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2) var(--space-4); }
+  @media (min-width: 48rem) { .tools ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .tool { height: 100%; align-content: start; display: grid; gap: 0.2rem; padding: var(--space-3); text-decoration: none; color: var(--ink); background: var(--surface); border: var(--rule); border-radius: var(--radius); transition: border-color 0.15s var(--ease); }
+  .tool:hover { border-color: var(--accent); }
+  .tool-title { font: 700 1.15rem/1.2 var(--font-display); letter-spacing: -0.02em; }
+  .tool-arrow { color: var(--accent); display: inline-block; transition: transform 0.2s var(--ease); }
+  .tool:hover .tool-arrow { transform: translateX(4px); }
+  .tool-blurb { color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
+
+  /* ---------- "Every place, on one plan": the drawing and the place chips ---------- */
+  .plan { padding-top: var(--space-5); border-top: var(--rule-ink); }
+  .plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+  .plan-head .block-title { margin: 0; }
+  .plan-all { flex: none; white-space: nowrap; display: inline-flex; align-items: center; min-height: var(--tap); color: var(--muted); font-size: var(--text-sm); }
+  .plan-all:hover { color: var(--ink); }
+  .plan-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding-bottom: var(--space-5); }
+  @media (min-width: 56rem) { .plan-body { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-4); align-items: stretch; } }
+  .plan-map {
+    position: relative; width: 100%; min-height: 14rem; aspect-ratio: 16 / 9; overflow: hidden; isolation: isolate;
+    background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius);
+    /* the same grid as the page, at half size */
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: calc(var(--grid-size) / 2) calc(var(--grid-size) / 2);
+  }
+  @media (min-width: 56rem) { .plan-map { aspect-ratio: auto; min-height: 18rem; } }
+  .plan-map::before {
     content: ''; position: absolute; inset: 0; z-index: -1;
-    background-image: radial-gradient(var(--grid-dot) 1.2px, transparent 1.2px);
-    background-size: 22px 22px;
-    -webkit-mask-image: linear-gradient(#000 40%, transparent);
-    mask-image: linear-gradient(#000 40%, transparent);
+    background: color-mix(in srgb, var(--ink) 55%, var(--surface));
+    -webkit-mask: url('/campus-footprints.svg') center 45% / 108% auto no-repeat;
+    mask: url('/campus-footprints.svg') center 45% / 108% auto no-repeat;
   }
-  .hero-prompt {
-    display: inline-block; margin: 0; font-size: clamp(0.75rem, 2.4vw, 0.9rem); color: var(--ink-soft);
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.4em 0.7em;
+  /* The north arrow sits on a small patch of card colour, so no building runs through it. */
+  .plan-north { position: absolute; right: 0.7rem; top: 0.7rem; padding: 0.25rem; box-sizing: content-box; background: var(--surface); border-radius: var(--radius-s); }
+  .plan-north text { font: 600 12px var(--font-code); fill: var(--ink); }
+  .plan-north circle { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+  .plan-north .needle { fill: var(--accent); }
+  .plan-credit { position: absolute; left: 0.8rem; bottom: 0.7rem; font: 500 0.7rem/1.3 var(--font-code); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--surface); padding: 0.2rem 0.45rem; border-radius: var(--radius-xs); }
+  .plan-chips ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .plan-chips a {
+    display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--tap); padding: 0 0.9rem;
+    color: var(--ink); text-decoration: none; font-size: 0.95rem;
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--pill);
   }
-  .hl { color: var(--accent); font-weight: 700; }
-  .hero-title { font-size: clamp(2.7rem, 11vw, 6.25rem); line-height: 0.95; letter-spacing: -0.045em; margin: 1rem 0 1.25rem; }
-  .hero-title .soft { color: var(--ink-soft); font-weight: 500; }
-  .hero-title .cursor { height: 0.75em; width: 0.4em; margin-left: 0.12em; }
-  .hero-lede { font-size: clamp(1.05rem, 2.6vw, 1.3rem); max-width: 34rem; margin: 0 0 1.75rem; }
-  .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0 1.25rem; border-radius: 10px;
-    font-weight: 650; text-decoration: none; border: 1.5px solid var(--ink); color: var(--ink); background: var(--bg);
-  }
-  .btn:hover { color: var(--ink); box-shadow: 3px 3px 0 var(--accent-block); transform: translate(-1px, -1px); }
-  .btn--solid { background: var(--ink); color: var(--bg); }
-  .btn--solid:hover { color: var(--bg); }
-  .stats { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 2rem 0 0; font-size: 0.8rem; color: var(--ink-soft); }
-  .stats b { color: var(--ink); font-weight: 700; }
+  .plan-chips a:hover { border-color: var(--accent); }
+  .plan-chips svg { flex: none; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
-  .home-grid { display: grid; gap: 2.5rem; margin-top: 2.75rem; }
-  @media (min-width: 60rem) { .home-grid { grid-template-columns: 1.6fr 1fr; align-items: start; } .side { position: sticky; top: 5rem; } }
-  .timeline h2, .sections h2 { margin: 0 0 1.5rem; }
-  .section-label { margin-bottom: 0.35rem; }
-
-  /* Timeline drawn like a commit graph: a line with a node per stage. */
-  .tl { list-style: none; margin: 0; padding: 0; position: relative; }
-  .tl::before {
-    content: ''; position: absolute; left: 0.45rem; top: 0.6rem; bottom: 0.6rem;
-    border-left: 2px solid var(--line);
+  /* ---------- The index (browse by topic) ---------- */
+  .index { padding-top: var(--space-5); border-top: var(--rule-ink); }
+  .index-list { list-style: none; margin: var(--space-4) 0 0; padding: 0; counter-reset: sec; display: grid; column-gap: var(--space-6); }
+  @media (min-width: 48rem) { .index-list { grid-template-columns: 1fr 1fr; } }
+  .index-list li { counter-increment: sec; border-top: var(--rule); }
+  .index-list a {
+    display: grid; grid-template-columns: 2.25rem 1fr auto; gap: 0.15rem var(--space-2); align-items: baseline;
+    padding: var(--space-3) 0 var(--space-3); color: var(--ink); text-decoration: none; min-height: var(--tap);
   }
-  .tl-stage { position: relative; display: grid; gap: 0.75rem 1.5rem; padding: 0 0 2rem 2.1rem; }
-  .tl-stage:last-child { padding-bottom: 0; }
-  @media (min-width: 40rem) { .tl-stage { grid-template-columns: 13rem 1fr; } }
-  .tl-node {
-    position: absolute; left: 0; top: 0.3rem; width: 0.95rem; height: 0.95rem; border-radius: 50%;
-    background: var(--bg); border: 2px solid var(--accent-block);
-  }
-  .tl-stage:first-child .tl-node { background: var(--accent-block); }
-  .tl-num { font-size: 0.78rem; color: var(--accent); }
-  .tl-label h3 { margin: 0.2rem 0 0.25rem; font-size: 1.4rem; }
-  .tl-label p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
-  .tl-pages {
-    list-style: none; margin: 0; padding: 0.35rem 1rem; display: grid; align-content: start;
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-  }
-  .tl-pages li { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0; border-bottom: 1px dashed var(--line); }
-  .tl-pages li:last-child { border-bottom: 0; }
-  .tl-pages a { font-weight: 600; color: var(--ink); text-decoration: none; margin-right: auto; }
-  .tl-pages a::before { content: '→ '; font-family: var(--font-mono); color: var(--accent); }
-  .tl-pages a:hover { color: var(--accent); }
-
-  .side { display: grid; gap: 1rem; }
-  .side .section-label { margin: 1rem 0 0; }
-  .features { display: grid; gap: 0.75rem; }
-  .feature { padding-right: 2.75rem; }
-  .feature h3 { font-size: 1.1rem; margin-bottom: 0.15rem; }
-  .feature-arrow { position: absolute; right: 1.1rem; top: 50%; translate: 0 -50%; }
-
-  .sections { margin-top: 4rem; }
+  .index-list a::before { content: counter(sec, decimal-leading-zero); grid-row: 1; font: 500 0.72rem/1 var(--font-code); letter-spacing: 0.08em; color: var(--accent); }
+  .index-title { grid-column: 2; font: 700 1.2rem/1.2 var(--font-display); letter-spacing: -0.02em; }
+  .index-blurb { grid-column: 2 / 4; color: var(--muted); font-size: 0.98rem; line-height: 1.5; }
+  .index-count { grid-column: 3; grid-row: 1; font-size: var(--text-sm); color: var(--muted); }
+  .index-list a:hover .index-title { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
 </style>
