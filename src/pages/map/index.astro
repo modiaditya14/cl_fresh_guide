@@ -8,6 +8,7 @@ import { getPlaces, getEvents, placeUrl, eventUrl, splitId, formatDate, isoDay }
 import ui from '../../i18n/en.json';
 import { SITE } from '../../config/site';
 import WalkPanel from '../../components/WalkPanel.astro';
+import { buildingsWithPins } from '../../lib/buildings';
 
 const places = await getPlaces();
 // Leave out events that ended more than 2 days before the build, to keep the page small.
@@ -46,20 +47,29 @@ const popupText = {
   cancelled: ui['map.cancelled'],
   openInMaps: ui['map.openInMaps'],
   myLocation: ui['walk.myLocation'],
+  intro2d: ui['map.intro'],
+  intro3d: ui['map.intro3d'],
 };
+// Buildings that get the accent colour in the 3D view: the ones with a place pin inside them.
+const pinnedBuildings = buildingsWithPins(pins);
 ---
 <Base title={ui['map.title']}>
   <div class="blueprint">
     <div class="wrap page-top">
       <h1>{ui['map.title']}</h1>
-      <p class="lede">{SITE.mapView === '3d' ? ui['map.intro3d'] : ui['map.intro']}</p>
+      <p class="lede" id="map-intro">{SITE.mapView === '3d' ? ui['map.intro3d'] : ui['map.intro']}</p>
     </div>
   </div>
   <div class="wrap">
-    <div id="campus-map" class="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} data-view={SITE.mapView} role="region" aria-label={ui['map.title']}></div>
+    <div class="map-wrap">
+      <div id="campus-map" class="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} data-buildings={JSON.stringify(pinnedBuildings)} data-view={SITE.mapView} role="region" aria-label={ui['map.title']}></div>
+      {/* Stays hidden until the script has started the map: without JavaScript it would do nothing. */}
+      <button type="button" id="view-toggle" class="view-toggle" aria-pressed={SITE.mapView === '3d' ? 'true' : 'false'} hidden>{ui['map.view3d']}</button>
+    </div>
     <p class="legend small">
       <span class="key"><span class="legend-pin legend-pin--ok" aria-hidden="true"></span>Checked on campus</span>
       <span class="key"><span class="legend-pin legend-pin--unchecked" aria-hidden="true"></span>Not checked yet</span>
+      <span class="key" id="legend-building" hidden={SITE.mapView !== '3d'}><span class="legend-building" aria-hidden="true"></span>{ui['map.legendBuilding']}</span>
     </p>
 
     <WalkPanel />
@@ -124,11 +134,15 @@ const popupText = {
       title: string; tip: string; summary: string; lat: number; lng: number; verified: boolean; url: string;
       events: Array<{ title: string; url: string; start: string; end: string; when: string; cancelled: boolean }>;
     }>;
-    const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled' | 'openInMaps' | 'myLocation', string>;
+    const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled' | 'openInMaps' | 'myLocation' | 'intro2d' | 'intro3d', string>;
+    // Ids of the buildings that have a pin inside them (worked out when the site is built).
+    const pinnedBuildings = JSON.parse(el.dataset.buildings || '[]') as number[];
     const week = weekWindow();
 
-    // Which look to use is set by `mapView` in src/config/site.ts.
-    const is3d = el.dataset.view === '3d';
+    // The look the page starts in is set by `mapView` in src/config/site.ts.
+    // The "3D view" button below switches it, so this can change while the page is open.
+    let is3d = el.dataset.view === '3d';
+    const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // 'osm': the standard OpenStreetMap street map, loaded as picture tiles.
     // '3d': no street tiles, a plain background with our building shapes on top.
@@ -148,26 +162,50 @@ const popupText = {
     // The map can't read CSS variables itself, so look up the site's colours
     // (from src/styles/global.css) and hand them over. Plain #hex tokens only.
     const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    const plainStyle: maplibregl.StyleSpecification = {
+    // A function, not a fixed object, so the colour is read again each time the view is switched.
+    const plainStyle = (): maplibregl.StyleSpecification => ({
       version: 8,
       sources: {},
       layers: [{ id: 'background', type: 'background', paint: { 'background-color': token('--bg') } }],
-    };
+    });
+    const TILT = { pitch: 60, bearing: -17 };
 
     const map = new maplibregl.Map({
       container: el,
-      style: is3d ? plainStyle : osmStyle,
+      style: is3d ? plainStyle() : osmStyle,
       center: CAMPUS_CENTRE,
       zoom: is3d ? 15.2 : 15.5,
-      pitch: is3d ? 60 : 0,
-      bearing: is3d ? -17 : 0,
+      pitch: is3d ? TILT.pitch : 0,
+      bearing: is3d ? TILT.bearing : 0,
       maxZoom: 19,
       attributionControl: { compact: true },
     });
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: is3d, showCompass: is3d }), 'top-right');
+    // The flat view needs only the zoom buttons. The tilted view adds a compass that also shows the tilt.
+    let nav: maplibregl.NavigationControl | null = null;
+    const setNav = () => {
+      if (nav) map.removeControl(nav);
+      nav = new maplibregl.NavigationControl({ visualizePitch: is3d, showCompass: is3d });
+      map.addControl(nav, 'top-right');
+    };
+    setNav();
 
-    // 3D building shapes: only in the '3d' view.
-    if (is3d) map.on('load', () => {
+    // Flat view: no turning or tilting by accident. Tilted view: both allowed.
+    const setGestures = () => {
+      const on = is3d;
+      for (const h of [map.dragRotate, map.touchPitch]) on ? h.enable() : h.disable();
+      on ? map.touchZoomRotate.enableRotation() : map.touchZoomRotate.disableRotation();
+    };
+    setGestures();
+
+    // 3D building shapes: only in the '3d' view. Buildings with a pin are coloured with the accent,
+    // so a reader can pick them out from the rest.
+    const buildingColour = (): maplibregl.ExpressionSpecification => [
+      'match', ['get', 'id'],
+      // 'match' needs at least one value; -1 matches nothing.
+      pinnedBuildings.length ? pinnedBuildings : [-1], token('--accent'),
+      token('--line-strong'),
+    ];
+    const addBuildings = () => {
       map.addSource('buildings', {
         type: 'geojson',
         data: '/map-data/campus-buildings.geojson',
@@ -178,18 +216,13 @@ const popupText = {
         type: 'fill-extrusion',
         source: 'buildings',
         paint: {
-          'fill-extrusion-color': token('--line-strong'),
+          'fill-extrusion-color': buildingColour(),
           'fill-extrusion-height': ['get', 'height'],
           'fill-extrusion-base': 0,
           'fill-extrusion-opacity': 0.9,
         },
       }, 'walk-line'); // slot the buildings in underneath the walking line
-      // Re-colour when the reader switches light/dark (the toggle in Base.astro announces it).
-      document.addEventListener('themechange', () => {
-        map.setPaintProperty('background', 'background-color', token('--bg'));
-        map.setPaintProperty('buildings-3d', 'fill-extrusion-color', token('--line-strong'));
-      });
-    });
+    };
 
     // The walk: a dotted line between the two places picked in the "From" and "To" boxes
     // (src/components/WalkPanel.astro sends us a "walkchange" message whenever they change).
@@ -205,7 +238,8 @@ const popupText = {
     meEl.setAttribute('role', 'img');
     const meMarker = new maplibregl.Marker({ element: meEl });
 
-    const drawWalk = () => {
+    // `moveCamera` is false while switching 2D/3D, so the walk line comes back without the map jumping to it.
+    const drawWalk = (moveCamera = true) => {
       const source = map.getSource<maplibregl.GeoJSONSource>('walk');
       if (!source) return; // the map is still loading; it calls this again when it's ready
       const ends: [number, number][] = walk ? [[walk.from.lng, walk.from.lat], [walk.to.lng, walk.to.lat]] : [];
@@ -220,6 +254,7 @@ const popupText = {
         meMarker.setLngLat(ends[0]).addTo(map);
         meEl.setAttribute('aria-label', text.myLocation);
       }
+      if (!moveCamera) return;
       // Move the map so both ends are in view. No animation for readers who ask for less motion.
       const bounds = new maplibregl.LngLatBounds(ends[0], ends[0]).extend(ends[1]);
       const padding = Math.min(64, el.clientWidth * 0.1); // space around the ends; less on a phone
@@ -229,10 +264,13 @@ const popupText = {
         ...camera,
         // MapLibre works this out for a flat map. Tilted, near things look bigger, so step back a little.
         zoom: (camera.zoom ?? map.getZoom()) - (is3d ? 0.4 : 0),
-        animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        animate: !reducedMotion(),
       });
     };
 
+    // True from the moment the reader presses "3D view" until the new map style has loaded.
+    let switching = false;
+    // Runs when the map first loads, and again each time the style is swapped (a swap clears every layer we added).
     map.on('style.load', () => {
       if (map.getSource('walk')) return;
       map.addSource('walk', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -244,11 +282,44 @@ const popupText = {
         // Zero-length dashes with round ends make dots.
         paint: { 'line-color': lineColour(), 'line-width': is3d ? 8 : 6, 'line-dasharray': [0, 2] },
       });
-      drawWalk();
+      if (is3d) addBuildings();
+      drawWalk(!switching);
+      switching = false;
     });
+    // Re-colour when the reader switches light/dark (the toggle in Base.astro announces it).
     document.addEventListener('themechange', () => {
       if (map.getLayer('walk-line')) map.setPaintProperty('walk-line', 'line-color', lineColour());
+      if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', token('--bg'));
+      if (map.getLayer('buildings-3d')) map.setPaintProperty('buildings-3d', 'fill-extrusion-color', buildingColour());
     });
+
+    // The "3D view" button: flat street map <-> tilted blocks. A real button, so it works with keyboard and screen readers.
+    const toggle = document.getElementById('view-toggle') as HTMLButtonElement | null;
+    const intro = document.getElementById('map-intro');
+    const legendBuilding = document.getElementById('legend-building');
+    const showView = () => {
+      el.dataset.view = is3d ? '3d' : 'osm'; // the CSS recolours the street map by this
+      toggle?.setAttribute('aria-pressed', String(is3d));
+      if (intro) intro.textContent = is3d ? text.intro3d : text.intro2d;
+      if (legendBuilding) legendBuilding.hidden = !is3d;
+    };
+    if (toggle) {
+      toggle.hidden = false;
+      toggle.addEventListener('click', () => {
+        is3d = !is3d;
+        switching = true;
+        showView();
+        setNav();
+        setGestures();
+        // Replace the whole style. "diff: false" so no street-map or block layer is left behind.
+        map.setStyle(is3d ? plainStyle() : osmStyle, { diff: false });
+        map.easeTo({
+          pitch: is3d ? TILT.pitch : 0,
+          bearing: is3d ? TILT.bearing : 0,
+          animate: !reducedMotion(),
+        });
+      });
+    }
     document.addEventListener('walkchange', (e) => {
       walk = (e as CustomEvent<typeof walk>).detail;
       drawWalk();
@@ -317,6 +388,22 @@ const popupText = {
   .key { display: inline-flex; align-items: center; gap: 0.6rem; }
   .legend-pin { width: 1rem; height: 1rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--ink); }
   .legend-pin--unchecked { background: var(--surface); box-shadow: none; border: 2px dashed var(--accent); }
+  .key[hidden] { display: none; }
+  .legend-building { width: 1rem; height: 1rem; border-radius: 3px; background: var(--accent); }
+
+  /* The 2D/3D button sits on the map's top-left corner, opposite the zoom buttons. */
+  .map-wrap { position: relative; }
+  .view-toggle {
+    position: absolute; top: calc(var(--space-3) + 0.6rem); left: 0.6rem; z-index: 2;
+    min-height: var(--tap); padding: 0 1rem; cursor: pointer;
+    font: 650 0.9rem/1 var(--font-body); color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--pill);
+  }
+  .view-toggle[hidden] { display: none; }
+  .view-toggle:hover { border-color: var(--ink); }
+  /* On: filled, so it is clear the map is tilted. The state is not shown by colour alone: the legend and the tilt show it too. */
+  .view-toggle[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .view-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   .list-title { margin-top: var(--space-5); }
   .places { list-style: none; padding: 0; }
 
