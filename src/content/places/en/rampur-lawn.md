@@ -8,7 +8,12 @@ lat: 25.261295
 lng: 82.99228
 pinVerified: false
 tip: "TODO: one-line tip for students"
+summary: "A lawn near Rampur Hall."
 ---
+
+Rampur Lawn is an open lawn near Rampur Hall.
+
+[[ What happens here (events, society meetings, evening hangouts). ]]
 
 Coordinates come from OpenStreetMap. Stand at the lawn and check the pin before publishing.
 

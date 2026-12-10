@@ -8,7 +8,12 @@ lat: 25.264017
 lng: 82.994863
 pinVerified: false
 tip: "TODO: one-line tip for students"
+summary: "The State Bank of India branch and ATM on campus."
 ---
+
+State Bank of India has a branch and ATMs on campus.
+
+[[ Which branch freshers use for fee and scholarship accounts, and whether new accounts are opened here. ]] [[ Branch hours and which documents to carry. ]]
 
 Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
 

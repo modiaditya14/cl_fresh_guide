@@ -20,6 +20,7 @@ const pins = places.map((p) => {
   return {
     title: p.data.title,
     tip: p.data.tip,
+    summary: p.data.summary ?? p.data.tip,
     lat: p.data.lat,
     lng: p.data.lng,
     verified: p.data.pinVerified,
@@ -66,7 +67,28 @@ const popupText = {
     <h2 class="list-title">{ui['map.listTitle']}</h2>
     <ul class="grid places">
       {pins.map((p) => (
-        <li><a class="card" href={p.url}><h3>{p.title}</h3><p>{p.tip}</p></a></li>
+        <li class="place-item">
+          <a class="place-link" href={p.url}><h3>{p.title}</h3><p>{p.summary}</p></a>
+          {/* Second level: events at this building stay folded away until asked for. Only places that have events get one. */}
+          {p.events.length > 0 && (
+            <details class="place-events" data-place-events>
+              <summary>
+                <span class="pe-label">{ui['map.eventsHere']}</span>
+                <span class="pe-count" data-count-text={ui['map.eventsCount']}></span>
+              </summary>
+              <ul class="pe-list">
+                {p.events.map((ev) => (
+                  <li data-start={ev.start} data-end={ev.end} class:list={{ cancelled: ev.cancelled }}>
+                    <a href={ev.url}>{ev.title}</a>
+                    <span class="small muted">{ev.when}{ev.cancelled && ` · ${ui['map.cancelled']}`}</span>
+                  </li>
+                ))}
+              </ul>
+              {/* Third level: the full place page. */}
+              <a class="pe-more small" href={p.url}>{ui['map.eventsMore']}</a>
+            </details>
+          )}
+        </li>
       ))}
     </ul>
   </div>
@@ -82,10 +104,24 @@ const popupText = {
   import { weekWindow, isThisWeek, isToday } from '../../lib/week';
   import { CAMPUS_CENTRE, mapsDirectionsUrl, type Point } from '../../lib/walk';
 
+  // Events dropdowns in the list of places: hide events that are over, count the rest.
+  // (Done in the reader's browser so the list stays right between rebuilds, like "This week".)
+  const todayIso = weekWindow().today;
+  document.querySelectorAll<HTMLDetailsElement>('[data-place-events]').forEach((box) => {
+    let upcoming = 0;
+    box.querySelectorAll<HTMLElement>('.pe-list li').forEach((li) => {
+      li.hidden = li.dataset.end! < todayIso;
+      if (!li.hidden) upcoming++;
+    });
+    if (upcoming === 0) { box.hidden = true; return; }
+    const count = box.querySelector<HTMLElement>('.pe-count')!;
+    count.textContent = count.dataset.countText!.replace('{n}', String(upcoming));
+  });
+
   const el = document.getElementById('campus-map');
   if (el) {
     const pins = JSON.parse(el.dataset.pins || '[]') as Array<{
-      title: string; tip: string; lat: number; lng: number; verified: boolean; url: string;
+      title: string; tip: string; summary: string; lat: number; lng: number; verified: boolean; url: string;
       events: Array<{ title: string; url: string; start: string; end: string; when: string; cancelled: boolean }>;
     }>;
     const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled' | 'openInMaps' | 'myLocation', string>;
@@ -283,6 +319,37 @@ const popupText = {
   .legend-pin--unchecked { background: var(--surface); box-shadow: none; border: 2px dashed var(--accent); }
   .list-title { margin-top: var(--space-5); }
   .places { list-style: none; padding: 0; }
+
+  /* A place in the list: the link on top, the events dropdown folded underneath. */
+  .place-item { margin-bottom: var(--space-3); align-self: start; background: var(--surface); border: var(--rule); border-radius: var(--radius); overflow: hidden; transition: border-color 0.15s var(--ease); }
+  .place-item:hover, .place-item:focus-within { border-color: var(--accent); }
+  .place-link { display: block; padding: var(--space-3); color: inherit; text-decoration: none; }
+  .place-link:hover { color: inherit; }
+  .place-link h3 { margin: 0.2rem 0 0.3rem; font-size: 1.25rem; }
+  .place-link p { margin: 0; color: var(--muted); line-height: 1.5; }
+
+  .place-events { border-top: var(--rule); }
+  .place-events[hidden] { display: none; }
+  .place-events > summary {
+    display: flex; align-items: center; gap: 0.6rem; min-height: var(--tap); padding: 0 var(--space-3);
+    cursor: pointer; list-style: none; font: 650 0.95rem/1.2 var(--font-body);
+  }
+  .place-events > summary::-webkit-details-marker { display: none; }
+  /* A small arrow that turns when the dropdown opens. */
+  .place-events > summary::before {
+    content: ''; width: 0.5rem; height: 0.5rem; flex: none; margin-right: 0.25rem;
+    border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 0.15s var(--ease);
+  }
+  .place-events[open] > summary::before { transform: rotate(45deg); }
+  .place-events > summary:hover { background: var(--accent-wash); }
+  .pe-count { margin-left: auto; font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .pe-list { list-style: none; margin: 0; padding: 0 var(--space-3); display: grid; gap: 0.7rem; }
+  .pe-list li { display: grid; gap: 0.1rem; }
+  .pe-list li[hidden] { display: none; }
+  .pe-list a { font-weight: 650; line-height: 1.3; color: var(--ink); }
+  .pe-list li.cancelled a { text-decoration: line-through; }
+  .pe-more { display: inline-flex; align-items: center; min-height: var(--tap); margin: 0.3rem 0 0.2rem var(--space-3); color: var(--muted); }
+  .pe-more:hover { color: var(--ink); }
 
   /*
    * Everything below styles things MapLibre creates itself (pins, popups, zoom buttons),

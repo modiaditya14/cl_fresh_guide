@@ -95,6 +95,8 @@ const places = defineCollection({
         lng: z.number().min(82.85).max(83.15),
         /** Set true once someone has stood there and checked the pin. */
         pinVerified: z.boolean().default(false),
+        /** One plain line saying what the place is. Shown on map cards and the map list. */
+        summary: z.string().min(5).max(160).optional(),
         tip: z.string().min(5).max(240),
         photo: image().optional(),
         photoAlt: z.string().optional(),

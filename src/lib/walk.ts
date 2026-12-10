@@ -50,3 +50,11 @@ export function roundDistance(metres: number): { value: number; unit: 'm' | 'km'
 /** Google Maps walking directions to a place. Sends only the place's coordinates. */
 export const mapsDirectionsUrl = ({ lat, lng }: Point) =>
   `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
+
+/**
+ * Google Maps walking route between two places, for the real path (our dotted line is only a direction).
+ * Leave `from` out for "My location": Google then starts from the reader's own position,
+ * so we never put their coordinates in a link.
+ */
+export const mapsRouteUrl = (to: Point, from?: Point) =>
+  `https://www.google.com/maps/dir/?api=1${from ? `&origin=${from.lat},${from.lng}` : ''}&destination=${to.lat},${to.lng}&travelmode=walking`;

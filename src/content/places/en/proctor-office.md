@@ -8,7 +8,12 @@ lat: 25.260203
 lng: 82.992363
 pinVerified: false
 tip: "TODO: one-line tip for students"
+summary: "The Proctor's office."
 ---
+
+The Proctor Office is where the institute's proctorial team sits.
+
+[[ What a student goes to the Proctor Office for. ]] [[ Official anti-ragging and wellbeing contacts. Add these only from the official institute source, never from memory. ]]
 
 Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
 

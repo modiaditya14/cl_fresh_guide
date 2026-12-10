@@ -17,6 +17,7 @@ const slug = splitId(place.id).slug;
 ---
 <Article
   title={d.title}
+  description={d.summary}
   crumbs={[{ label: 'Home', href: '/' }, { label: 'Map', href: '/map/' }]}
   kicker={d.category}
   meta={d}
