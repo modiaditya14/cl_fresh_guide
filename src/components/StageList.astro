@@ -1,0 +1,110 @@
+---
+/**
+ * A route: a dashed line down the left with a marker at each stage (First week, First
+ * month...), and under each marker a soft card listing that stage's pages. Used on the
+ * home page, the section pages and the subject explorer, so they all read the same way.
+ *
+ * `across` (home page): on wide screens the route runs left to right instead, with the
+ * stages hanging off one dashed line. On phones it is still a line down the left.
+ */
+import { t } from '../i18n';
+
+interface PageLink {
+  href: string;
+  title: string;
+  /** A second, quieter line under the title. */
+  meta?: string;
+  status?: string;
+  opinion?: boolean;
+}
+interface Stage { label: string; title?: string; blurb?: string; pages: PageLink[] }
+interface Props { stages: Stage[]; across?: boolean }
+const { stages, across = false } = Astro.props;
+---
+<ol class:list={['stages', { 'stages--across': across }]}>
+  {stages.map((stage) => (
+    <li class="stage">
+      <div class="stage-card">
+        <div class="stage-head">
+          <p class="stage-label">{stage.label}</p>
+          {stage.title && <h3>{stage.title}</h3>}
+          {stage.blurb && <p class="stage-blurb">{stage.blurb}</p>}
+        </div>
+        <ul class="stage-pages">
+          {stage.pages.length === 0 && <li class="muted small stage-soon">{t('home.soon')}</li>}
+          {stage.pages.map((p) => (
+            <li>
+              <a href={p.href}>
+                <span class="stage-text">
+                  <span class="stage-title">{p.title}</span>
+                  {p.meta && <span class="stage-meta">{p.meta}</span>}
+                </span>
+                <span class="stage-arrow" aria-hidden="true">→</span>
+              </a>
+              {(p.opinion || (p.status && p.status !== 'published')) && (
+                <span class="stage-tags">
+                  {p.opinion && <span class="tag tag--accent">{t('page.opinion')}</span>}
+                  {p.status && p.status !== 'published' && <span class="tag tag--draft">{t(`status.${p.status}` as 'status.draft')}</span>}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .stages { list-style: none; margin: 0; padding: 0; }
+  /* The dashed line runs down the left edge of every stage and stops after the last one. */
+  .stage {
+    position: relative; display: grid; gap: var(--space-2) var(--space-4);
+    margin-left: 0.5rem; padding: 0 0 var(--space-4) var(--space-4);
+    border-left: 2px dashed var(--line-strong);
+  }
+  .stage:last-child { border-left-color: transparent; padding-bottom: 0; }
+  /* The marker: a small surveyor's diamond. */
+  .stage::before {
+    content: ''; position: absolute; left: -0.62rem; top: 0.15rem; width: 1.05rem; height: 1.05rem;
+    background: var(--accent); border: 2px solid var(--bg); border-radius: 2px; transform: rotate(45deg);
+    box-shadow: 0 0 0 1.5px var(--line-strong);
+  }
+  @media (min-width: 40rem) { .stage { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); } }
+  .stage-card { display: contents; } /* only becomes a real box in the `across` version below */
+  .stage-label { margin: 0; font: 500 0.75rem/1.3 var(--font-code); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); }
+  .stage-head h3 { margin: var(--space-1) 0 var(--space-1); font: 700 1.25rem/1.2 var(--font-display); letter-spacing: -0.025em; }
+  .stage-blurb { margin: 0; color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
+  .stage-pages { list-style: none; margin: 0; padding: 0 var(--space-3); background: var(--surface); border: var(--rule); border-radius: var(--radius); }
+  .stage-pages > li { display: flex; align-items: center; gap: var(--space-2); border-top: var(--rule); }
+  .stage-pages > li:first-child { border-top: 0; }
+  .stage-pages a { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 3rem; padding: 0.6rem 0; color: var(--ink); text-decoration: none; line-height: 1.3; }
+  .stage-text { display: grid; gap: 0.15rem; }
+  .stage-title { font-weight: 550; }
+  .stage-meta { color: var(--muted); font-size: 0.92rem; line-height: 1.4; }
+  .stage-pages a:hover .stage-title { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+  .stage-arrow { color: var(--accent); opacity: 0; transform: translateX(-6px); transition: opacity 0.2s var(--ease), transform 0.2s var(--ease); }
+  .stage-pages a:hover .stage-arrow, .stage-pages a:focus-visible .stage-arrow { opacity: 1; transform: none; }
+  @media (hover: none) { .stage-arrow { opacity: 1; transform: none; } }
+  .stage-tags { display: flex; gap: var(--space-1); flex-wrap: wrap; justify-content: flex-end; }
+  .stage-soon { padding: 0.8rem 0; }
+
+  /* ---------- `across`: ink-ruled, and left to right on wide screens ---------- */
+  .stages--across .stage { border-left-color: var(--ink); }
+  .stages--across .stage:last-child { border-left-color: transparent; }
+  .stages--across .stage::before { border-color: var(--ink); box-shadow: none; }
+  @media (min-width: 64rem) {
+    .stages--across { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-4); padding-top: 2.5rem; }
+    /* the route: one dashed line through all the markers */
+    .stages--across::before { content: ''; position: absolute; left: 0; right: 0; top: 0.75rem; border-top: 2px dashed var(--ink); }
+    .stages--across .stage { display: flex; margin: 0; padding: 0; border: 0; }
+    /* the marker sits on the line, with a short cord down to its card */
+    .stages--across .stage::before { left: var(--space-4); top: calc(-1.75rem - 0.525rem + 1px); }
+    .stages--across .stage::after { content: ''; position: absolute; left: calc(var(--space-4) + 0.525rem - 1px); top: -1.1rem; height: 1.1rem; border-left: 2px solid var(--ink); }
+    .stages--across .stage-card {
+      flex: 1; min-width: 0; display: flex; flex-direction: column; padding: var(--space-3) var(--space-4) var(--space-2);
+      background: var(--surface); border: var(--rule); border-radius: var(--radius);
+    }
+    .stages--across .stage-pages { margin-top: var(--space-3); padding: 0; background: none; border: 0; border-top: var(--rule); border-radius: 0; }
+  }
+</style>

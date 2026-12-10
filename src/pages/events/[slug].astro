@@ -32,9 +32,11 @@ const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefine
 ) : (
   <Base title={props.entry.data.title}>
     <article class="wrap event">
-      <nav class="small"><a href="/events/">← Calendar</a></nav>
-      {props.entry.data.status !== 'published' && <span class="tag tag--draft">Draft</span>}
-      {props.entry.data.cancelled && <p class="cancel">Cancelled</p>}
+      <nav class="back"><a href="/events/">← Calendar</a></nav>
+      <p class="tags">
+        {props.entry.data.status !== 'published' && <span class="tag tag--draft">Draft</span>}
+        {props.entry.data.cancelled && <span class="tag tag--solid">Cancelled</span>}
+      </p>
       <h1>{props.entry.data.title}</h1>
       {props.entry.data.liveNote && <p class="live">{props.entry.data.liveNote}</p>}
       <dl class="facts">
@@ -55,10 +57,14 @@ const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefine
   </Base>
 )}
 <style>
-  .event { padding-top: 1.5rem; }
-  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.25rem; max-width: var(--measure); padding: 1rem 1.2rem; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); }
-  .facts dt { font-weight: 700; color: var(--ink-soft); }
-  .facts dd { margin: 0; }
-  .cancel { color: var(--warn-ink); background: var(--warn-bg); display: inline-block; padding: 0.3rem 0.7rem; border-radius: 8px; font-weight: 700; }
-  .live { font-weight: 700; color: var(--accent); }
+  .event { padding-top: var(--space-3); }
+  .back a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--muted); text-decoration: none; font-size: var(--text-sm); }
+  .back a:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  .tags { display: flex; gap: var(--space-2); margin: 0; }
+  .tags:empty { display: none; }
+  .live { display: inline-block; font-weight: 650; background: var(--accent-wash); padding: 0.3rem 0.6rem; margin: 0 0 var(--space-3); border-radius: var(--radius-xs); }
+  /* When / where / who: a ruled list, like the details box in a guidebook. */
+  .facts { display: grid; grid-template-columns: max-content 1fr; max-width: var(--measure); margin: var(--space-4) 0 var(--space-5); border-top: var(--rule-ink); }
+  .facts dt, .facts dd { padding: 0.75rem 0; border-bottom: var(--rule); margin: 0; }
+  .facts dt { padding-right: var(--space-4); font: 500 0.68rem/1.9 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 </style>

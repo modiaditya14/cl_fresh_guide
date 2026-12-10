@@ -9,6 +9,7 @@ status: draft
 reviewedBy: []
 opinion: false
 sources: []
+hidden: true              # this is a blank template. Delete this line in your copy so your page shows up.
 ---
 
 > **Writing brief (delete this box when you start).** This page should cover:

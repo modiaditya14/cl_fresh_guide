@@ -42,11 +42,11 @@ const formUrl = SITE.feedbackFormUrl ? SITE.feedbackFormUrl.replace('{url}', enc
     border-top: var(--rule-ink); display: grid; gap: var(--space-3);
   }
   .helpful { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-  .q { font: 600 1.35rem/1.2 var(--font-display); margin-right: var(--space-2); flex-basis: 100%; }
+  .q { font: 700 1.3rem/1.2 var(--font-display); letter-spacing: -0.02em; margin-right: var(--space-2); flex-basis: 100%; }
   @media (min-width: 40rem) { .q { flex-basis: auto; } }
   .helpful button {
     font: inherit; font-weight: 600; font-size: 0.95rem; min-height: var(--tap); padding: 0 1.2rem;
-    border-radius: var(--radius); border: 1px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer;
+    border-radius: var(--radius-s); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer;
     transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
   }
   .helpful button:hover:not(:disabled) { background: var(--accent-wash); }

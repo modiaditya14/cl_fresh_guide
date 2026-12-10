@@ -3,8 +3,7 @@
  * The shell every page uses: <head>, header, preview banner, footer.
  */
 import '../styles/global.css';
-// The two main font files, preloaded so text appears in the right font straight away.
-import frauncesLatin from '@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2?url';
+// The main font file, preloaded so text appears in the right font straight away.
 import sansLatin from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url';
 import { SITE, IS_PREVIEW } from '../config/site';
 import { VISIBLE_SECTIONS } from '../config/sections';
@@ -42,11 +41,11 @@ const tools = [
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#f4efe6" />
+    <!-- Browser bar colour. The page background in each theme (--bg in global.css); the two scripts below swap it. -->
+    <meta name="theme-color" content="#e8f0f8" data-light="#e8f0f8" data-dark="#112b4a" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="alternate" type="text/calendar" title="Events calendar" href="/events.ics" />
-    <link rel="preload" href={frauncesLatin} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={sansLatin} as="font" type="font/woff2" crossorigin />
     <!-- Set the theme before paint so there's no flash. Light (paper) is the default for everyone;
          dark is used only after the reader picks it with the toggle. -->
@@ -57,7 +56,7 @@ const tools = [
         const theme = saved === 'dark' ? 'dark' : 'light';
         document.documentElement.dataset.theme = theme;
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', theme === 'dark' ? '#12141a' : '#f4efe6');
+        if (meta) meta.setAttribute('content', meta.dataset[theme]);
       })();
     </script>
     {SITE.goatcounterCode && !IS_PREVIEW && (
@@ -135,7 +134,8 @@ const tools = [
         const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
         root.dataset.theme = next;
         try { localStorage.setItem('theme', next); } catch (e) {}
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#12141a' : '#f4efe6');
+        const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+        bar?.setAttribute('content', bar.dataset[next] ?? '');
         document.dispatchEvent(new CustomEvent('themechange', { detail: next }));
       });
       // Close the menu when clicking outside it, or pressing Escape.
@@ -160,27 +160,26 @@ const tools = [
   .site-header {
     position: sticky; top: 0; z-index: 50;
     background: var(--bg);
-    border-bottom: var(--rule-ink);
+    border-bottom: var(--rule-firm);
     view-transition-name: site-header; /* stays put while pages fade */
   }
   .header-row { display: flex; align-items: center; gap: var(--space-1); height: var(--header-h); }
   .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--ink); margin-right: auto; min-height: var(--tap); }
-  .brand-name { font: 650 1.4rem/1 var(--font-display); letter-spacing: -0.02em; }
-  .brand-name em { font-style: italic; font-weight: 500; }
+  .brand-name { font: 700 1.35rem/1 var(--font-display); letter-spacing: -0.035em; }
+  .brand-name em { font-style: normal; color: var(--accent); }
   .quick-nav { display: none; gap: var(--space-1); margin-right: var(--space-2); }
   .quick-nav a {
-    color: var(--ink); text-decoration: none; font-weight: 550; font-size: 0.95rem;
-    padding: 0 0.8rem; display: inline-flex; align-items: center; min-height: var(--tap);
-    background: linear-gradient(var(--accent), var(--accent)) 0.8rem calc(50% + 0.85em) / 0 2px no-repeat;
-    transition: background-size 0.2s var(--ease);
+    color: var(--muted); text-decoration: none; font-weight: 550; font-size: 0.95rem;
+    padding: 0 0.9rem; display: inline-flex; align-items: center; min-height: var(--tap);
+    border-radius: var(--pill); transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
   }
-  .quick-nav a:hover { background-size: calc(100% - 1.6rem) 2px; }
-  .quick-nav a[aria-current='page'] { background-size: calc(100% - 1.6rem) 2px; }
+  .quick-nav a:hover { color: var(--ink); background: var(--accent-wash); }
+  .quick-nav a[aria-current='page'] { color: var(--ink); background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent); }
   @media (min-width: 40rem) { .quick-nav { display: flex; } .menu-tools { display: none; } }
 
   .icon-btn {
     display: grid; place-items: center; width: var(--tap); height: var(--tap);
-    border: 0; background: transparent; color: var(--ink); border-radius: var(--radius); cursor: pointer;
+    border: 0; background: transparent; color: var(--ink); border-radius: var(--pill); cursor: pointer;
     list-style: none; padding: 0;
   }
   .icon-btn:hover { background: var(--accent-wash); }
@@ -194,8 +193,8 @@ const tools = [
 
   /* ---------- Menu: a full-width sheet under the header ---------- */
   .menu-panel {
-    position: absolute; left: 0; right: 0; top: 100%;
-    background: var(--bg); border-bottom: var(--rule-ink);
+    position: absolute; left: 0; right: 0; top: calc(100% + 2px); /* below the header's 2px rule */
+    background: var(--bg); border-bottom: var(--rule-firm);
     max-height: calc(100vh - var(--header-h)); overflow-y: auto;
   }
   .menu-grid { display: grid; gap: var(--space-3) var(--space-6); padding-block: var(--space-3) var(--space-4); }
@@ -208,8 +207,8 @@ const tools = [
     display: flex; gap: 1rem; align-items: baseline; min-height: var(--tap); padding: 0.5rem 0;
     color: var(--ink); text-decoration: none; border-bottom: var(--rule);
   }
-  .menu-sections a { font: 600 1.35rem/1.25 var(--font-display); }
-  .menu-sections a::before { content: counter(sec, decimal-leading-zero); font: 650 0.72rem/1 var(--font-body); letter-spacing: 0.1em; color: var(--muted); min-width: 1.5rem; }
+  .menu-sections a { font: 650 1.3rem/1.25 var(--font-display); letter-spacing: -0.02em; }
+  .menu-sections a::before { content: counter(sec, decimal-leading-zero); font: 500 0.72rem/1 var(--font-code); letter-spacing: 0.08em; color: var(--accent); min-width: 1.5rem; }
   .menu-tools { border-top: var(--rule-ink); }
   .menu-tools a { font-weight: 550; }
   .menu-panel a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
@@ -218,11 +217,11 @@ const tools = [
   main { min-height: 70vh; padding-bottom: var(--space-6); }
 
   /* ---------- Footer: like the colophon at the back of a book ---------- */
-  .site-footer { border-top: var(--rule-ink); padding: var(--space-5) 0 var(--space-5); }
-  .footer-motto { font: italic 500 var(--text-lg)/1.25 var(--font-display); max-width: 22ch; margin: 0 0 var(--space-5); }
+  .site-footer { border-top: var(--rule-firm); padding: var(--space-5) 0 var(--space-5); }
+  .footer-motto { font: 700 var(--text-lg)/1.2 var(--font-display); letter-spacing: -0.03em; max-width: 22ch; margin: 0 0 var(--space-5); }
   .footer-cols { display: grid; gap: var(--space-4) var(--space-5); border-top: var(--rule); padding-top: var(--space-4); }
   @media (min-width: 48rem) { .footer-cols { grid-template-columns: 1fr 1fr 1.4fr; } }
-  .footer-h { font: 650 0.72rem/1 var(--font-body); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 0 0 var(--space-2); }
+  .footer-h { font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 0 0 var(--space-2); }
   .footer-cols ul { list-style: none; margin: 0; padding: 0; }
   .footer-cols li a { display: inline-block; padding: 0.55rem 0; color: var(--ink); }
   .footer-note p { margin: 0 0 var(--space-2); font-size: 0.95rem; line-height: 1.55; }

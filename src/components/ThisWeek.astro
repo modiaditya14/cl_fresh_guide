@@ -4,12 +4,14 @@
  * script on the reader's phone hides the ones outside today–next 7 days.
  * So the block stays correct without rebuilding the site every day.
  * Without JavaScript it simply shows all upcoming events.
+ *
+ * `row` (home page): a row of cards on wide screens, up to four across.
  */
 import { getEvents, getAcademicDates, eventUrl, isoDay } from '../lib/content';
 import { t } from '../i18n';
 
-interface Props { place?: string; heading?: string; limit?: number }
-const { place, heading = t('events.thisWeek'), limit = 8 } = Astro.props;
+interface Props { place?: string; heading?: string; limit?: number; row?: boolean }
+const { place, heading = t('events.thisWeek'), limit = 8, row = false } = Astro.props;
 
 const cutoff = new Date(Date.now() - 2 * 86_400_000);
 const events = (await getEvents()).filter((e) => (e.data.endDate ?? e.data.date) >= cutoff && (!place || e.data.place?.id === place));
@@ -26,13 +28,15 @@ const items: Item[] = [
   })),
 ].sort((a, b) => a.start.localeCompare(b.start) || a.when.localeCompare(b.when));
 ---
-<section class="this-week" data-limit={limit} aria-labelledby="tw-h">
+<section class:list={['this-week', { 'this-week--row': row }]} data-limit={limit} data-next={row ? 4 : 3} aria-labelledby="tw-h">
   <div class="tw-head">
-    <h2 id="tw-h"><span class="scribble">{heading}</span></h2>
+    <h2 id="tw-h">{heading}</h2>
     <a href="/events/" class="tw-all">{t('events.all')} →</a>
   </div>
-  <p class="tw-empty muted" hidden={items.length > 0}>{t('events.nothing')}</p>
-  <p class="tw-next small muted" hidden>{t('events.next')}</p>
+  <div class="tw-notes">
+    <p class="tw-empty muted" hidden={items.length > 0}>{t('events.nothing')}</p>
+    <p class="tw-next small muted" hidden>{t('events.next')}</p>
+  </div>
   <ul class="tw-list">
     {items.map((i) => (
       <li data-start={i.start} data-end={i.end} class:list={[i.kind, { cancelled: i.cancelled }]}>
@@ -62,10 +66,16 @@ const items: Item[] = [
       if (isToday(start, end, week)) li.classList.add('today');
     });
     // Nothing this week: show the next few upcoming dates instead of an empty box.
+    const next = Number(box.dataset.next) || 3;
     let upcoming = 0;
     if (shown === 0) {
       box.querySelectorAll<HTMLElement>('li[data-start]').forEach((li) => {
-        if (li.dataset.end! >= week.today && upcoming < 3) { li.hidden = false; upcoming++; }
+        if (li.dataset.end! >= week.today && upcoming < next) {
+          li.hidden = false;
+          upcoming++;
+          // The fourth card shows only on wide screens: on phones it would push the timeline down.
+          if (upcoming > 3) li.classList.add('wide-only');
+        }
       });
     }
     box.querySelector<HTMLElement>('.tw-empty')!.hidden = shown > 0;
@@ -74,26 +84,49 @@ const items: Item[] = [
 </script>
 
 <style>
-  .this-week { border-top: var(--rule-ink); padding-top: var(--space-3); }
   .tw-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
   .tw-head h2 { margin: 0; font-size: var(--text-lg); }
-  .tw-all { font-size: var(--text-sm); display: inline-flex; align-items: center; min-height: var(--tap); margin-block: -0.6rem; }
-  .tw-list { list-style: none; margin: 0; padding: 0; }
-  .tw-list li { display: flex; gap: var(--space-3); align-items: flex-start; padding: 0.8rem 0; border-top: var(--rule); }
-  /* The date is a big serif number with the month under it, like a page in a diary. */
+  /* Inside a place page's text, the block gets one rule across the top instead of the usual numbered heading. */
+  :global(.prose) .this-week { margin-top: var(--space-5); padding-top: var(--space-3); border-top: var(--rule-ink); }
+  :global(.prose) .tw-head h2 { padding: 0; border: 0; }
+  :global(.prose) .tw-head h2::before { content: none; }
+  .tw-all { font-size: var(--text-sm); display: inline-flex; align-items: center; min-height: var(--tap); margin-block: -0.6rem; color: var(--muted); }
+  .tw-all:hover { color: var(--ink); }
+  /* Each date is a soft card: the day is a big number with the month under it. */
+  .tw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+  .tw-list li { display: flex; gap: var(--space-3); align-items: flex-start; padding: 0.9rem var(--space-3); background: var(--surface); border: var(--rule); border-radius: var(--radius); }
   .tw-date { flex: none; width: 2.9rem; display: grid; justify-items: start; line-height: 1; padding-top: 0.1rem; }
-  .tw-date time { font: 600 1.9rem/1 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-  .tw-date span { font: 650 0.65rem/1 var(--font-body); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-top: 0.3rem; }
-  /* Today gets the accent fill, with paper-coloured text on top. */
-  li.today .tw-date { background: var(--accent); color: var(--on-accent); padding: 0.3rem 0.4rem; border-radius: var(--radius); width: auto; min-width: 2.9rem; }
+  .tw-date time { font: 700 1.9rem/1 var(--font-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+  .tw-date span { font: 500 0.65rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 0.3rem; }
+  /* Today: the date turns into an accent chip, so it is the first thing you see. */
+  li.today { border-color: var(--accent); }
+  li.today .tw-date { background: var(--accent); color: var(--on-accent); padding: 0.35rem 0.5rem; border-radius: var(--radius-s); width: auto; min-width: 2.9rem; }
   li.today .tw-date span { color: inherit; }
-  /* Official dates have a dashed rule on the left; club events a solid one. */
-  .tw-body { display: grid; gap: 0.15rem; border-left: 2px solid var(--accent); padding-left: var(--space-3); }
-  li.official .tw-body { border-left-style: dashed; border-left-color: var(--muted); }
+  .tw-body { display: grid; gap: 0.15rem; min-width: 0; }
   .tw-body a, .tw-body strong { font-weight: 650; line-height: 1.3; color: var(--ink); text-decoration: none; }
   .tw-body a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
   li.cancelled .tw-body a { text-decoration: line-through; }
-  .live-note { color: var(--ink); font-weight: 600; background: var(--accent-wash); padding: 0 0.3em; }
+  .live-note { color: var(--ink); font-weight: 600; background: var(--accent-wash); padding: 0 0.3em; border-radius: var(--radius-xs); }
   .tw-empty { margin: 0 0 var(--space-2); }
-  .tw-next { margin: 0 0 var(--space-1); }
+  .tw-next { margin: 0 0 var(--space-2); }
+
+  /* ---------- `row`: big numerals, cards side by side on wide screens ---------- */
+  .this-week--row .tw-head { margin-bottom: var(--space-2); }
+  .this-week--row .tw-notes { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; }
+  .this-week--row .tw-notes p { font-size: 1rem; }
+  @media (max-width: 63.99rem) { .wide-only { display: none !important; } }
+  @media (max-width: 39.99rem) {
+    .this-week--row .tw-list li { padding-block: 0.7rem; }
+  }
+  @media (min-width: 40rem) {
+    /* tablets: as many cards side by side as fit */
+    .this-week--row .tw-list { grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: var(--space-3); }
+    .this-week--row .tw-list li { flex-direction: column; gap: 0.7rem; padding: var(--space-3); }
+    .this-week--row .tw-date { width: auto; display: flex; align-items: baseline; gap: 0.5rem; padding-top: 0; }
+    .this-week--row li.today .tw-date { padding: 0.3rem 0.6rem; }
+    .this-week--row .tw-date time { font-size: 2.3rem; font-variant-numeric: normal; }
+    .this-week--row .tw-date span { font-size: 0.75rem; margin-top: 0; }
+  }
+  /* wide screens: always four equal columns, so a quiet week doesn't stretch one card across the page */
+  @media (min-width: 64rem) { .this-week--row .tw-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>

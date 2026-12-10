@@ -39,3 +39,12 @@ export const TIMELINE_IDS = TIMELINE.map((t) => t.id) as [TimelineId, ...Timelin
 export const PLACE_CATEGORIES = [
   'academic', 'hostel', 'food', 'sports', 'health', 'admin', 'shop', 'landmark', 'transport',
 ] as const;
+
+/**
+ * Places shown as quick chips on the home page ("Every place, on one plan").
+ * Each one is the file name of a page in src/content/places/en/, without ".md".
+ * A name that doesn't match a visible place is skipped, so a typo can't break the build.
+ */
+export const FEATURED_PLACES = [
+  'main-library', 'lt-1', 'gymkhana', 'student-health-centre', 'hyderabad-gate', 'training-and-placement-office',
+];

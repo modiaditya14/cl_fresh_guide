@@ -7,6 +7,7 @@ import Base from '../../layouts/Base.astro';
 import { getPlaces, getEvents, placeUrl, eventUrl, splitId, formatDate, isoDay } from '../../lib/content';
 import ui from '../../i18n/en.json';
 import { SITE } from '../../config/site';
+import WalkPanel from '../../components/WalkPanel.astro';
 
 const places = await getPlaces();
 // Leave out events that ended more than 2 days before the build, to keep the page small.
@@ -42,19 +43,28 @@ const popupText = {
   thisWeek: ui['events.thisWeek'],
   today: ui['map.today'],
   cancelled: ui['map.cancelled'],
+  openInMaps: ui['map.openInMaps'],
+  myLocation: ui['walk.myLocation'],
 };
 ---
 <Base title={ui['map.title']}>
-  <div class="wrap" style="padding-top:1.5rem">
-    <h1>{ui['map.title']}</h1>
-    <p class="muted">{SITE.mapView === '3d' ? ui['map.intro3d'] : ui['map.intro']}</p>
+  <div class="blueprint">
+    <div class="wrap page-top">
+      <h1>{ui['map.title']}</h1>
+      <p class="lede">{SITE.mapView === '3d' ? ui['map.intro3d'] : ui['map.intro']}</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <div id="campus-map" class="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} data-view={SITE.mapView} role="region" aria-label={ui['map.title']}></div>
+    <p class="legend small">
+      <span class="key"><span class="legend-pin legend-pin--ok" aria-hidden="true"></span>Checked on campus</span>
+      <span class="key"><span class="legend-pin legend-pin--unchecked" aria-hidden="true"></span>Not checked yet</span>
+    </p>
 
-    <div id="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} data-view={SITE.mapView} role="region" aria-label={ui['map.title']}
-      style="height:65vh;min-height:320px;border-radius:12px;overflow:hidden;margin:1rem 0"></div>
-    <p class="muted" style="font-size:.9rem">{ui['map.legend']}</p>
+    <WalkPanel />
 
-    <h2>{ui['map.listTitle']}</h2>
-    <ul class="grid" style="list-style:none;padding:0">
+    <h2 class="list-title">{ui['map.listTitle']}</h2>
+    <ul class="grid places">
       {pins.map((p) => (
         <li><a class="card" href={p.url}><h3>{p.title}</h3><p>{p.tip}</p></a></li>
       ))}
@@ -70,6 +80,7 @@ const popupText = {
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
   maplibregl.setWorkerUrl(workerUrl);
   import { weekWindow, isThisWeek, isToday } from '../../lib/week';
+  import { CAMPUS_CENTRE, mapsDirectionsUrl, type Point } from '../../lib/walk';
 
   const el = document.getElementById('campus-map');
   if (el) {
@@ -77,7 +88,7 @@ const popupText = {
       title: string; tip: string; lat: number; lng: number; verified: boolean; url: string;
       events: Array<{ title: string; url: string; start: string; end: string; when: string; cancelled: boolean }>;
     }>;
-    const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled', string>;
+    const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled' | 'openInMaps' | 'myLocation', string>;
     const week = weekWindow();
 
     // Which look to use is set by `mapView` in src/config/site.ts.
@@ -98,16 +109,19 @@ const popupText = {
       },
       layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
     };
+    // The map can't read CSS variables itself, so look up the site's colours
+    // (from src/styles/global.css) and hand them over. Plain #hex tokens only.
+    const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     const plainStyle: maplibregl.StyleSpecification = {
       version: 8,
       sources: {},
-      layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#ece7dc' } }],
+      layers: [{ id: 'background', type: 'background', paint: { 'background-color': token('--bg') } }],
     };
 
     const map = new maplibregl.Map({
       container: el,
       style: is3d ? plainStyle : osmStyle,
-      center: [82.9895, 25.2625],
+      center: CAMPUS_CENTRE,
       zoom: is3d ? 15.2 : 15.5,
       pitch: is3d ? 60 : 0,
       bearing: is3d ? -17 : 0,
@@ -128,13 +142,83 @@ const popupText = {
         type: 'fill-extrusion',
         source: 'buildings',
         paint: {
-          'fill-extrusion-color': '#c9b79c',
+          'fill-extrusion-color': token('--line-strong'),
           'fill-extrusion-height': ['get', 'height'],
           'fill-extrusion-base': 0,
           'fill-extrusion-opacity': 0.9,
         },
+      }, 'walk-line'); // slot the buildings in underneath the walking line
+      // Re-colour when the reader switches light/dark (the toggle in Base.astro announces it).
+      document.addEventListener('themechange', () => {
+        map.setPaintProperty('background', 'background-color', token('--bg'));
+        map.setPaintProperty('buildings-3d', 'fill-extrusion-color', token('--line-strong'));
       });
     });
+
+    // The walk: a dotted line between the two places picked in the "From" and "To" boxes
+    // (src/components/WalkPanel.astro sends us a "walkchange" message whenever they change).
+    let walk: { from: Point; to: Point; fromMe: boolean } | null = null;
+
+    // The dark street map has its colours flipped (see the CSS below), which would flip the line too,
+    // so that one case uses a colour that looks right after flipping.
+    const lineColour = () => token(is3d ? '--accent' : '--walk-line');
+
+    // A small dot for the reader's own position, when they start from "My location".
+    const meEl = document.createElement('div');
+    meEl.className = 'me-dot';
+    meEl.setAttribute('role', 'img');
+    const meMarker = new maplibregl.Marker({ element: meEl });
+
+    const drawWalk = () => {
+      const source = map.getSource<maplibregl.GeoJSONSource>('walk');
+      if (!source) return; // the map is still loading; it calls this again when it's ready
+      const ends: [number, number][] = walk ? [[walk.from.lng, walk.from.lat], [walk.to.lng, walk.to.lat]] : [];
+      source.setData({
+        type: 'FeatureCollection',
+        features: walk ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: ends } }] : [],
+      });
+
+      meMarker.remove();
+      if (!walk) return;
+      if (walk.fromMe) {
+        meMarker.setLngLat(ends[0]).addTo(map);
+        meEl.setAttribute('aria-label', text.myLocation);
+      }
+      // Move the map so both ends are in view. No animation for readers who ask for less motion.
+      const bounds = new maplibregl.LngLatBounds(ends[0], ends[0]).extend(ends[1]);
+      const padding = Math.min(64, el.clientWidth * 0.1); // space around the ends; less on a phone
+      const camera = map.cameraForBounds(bounds, { padding, maxZoom: 17.5, bearing: map.getBearing() });
+      if (!camera) return;
+      map.easeTo({
+        ...camera,
+        // MapLibre works this out for a flat map. Tilted, near things look bigger, so step back a little.
+        zoom: (camera.zoom ?? map.getZoom()) - (is3d ? 0.4 : 0),
+        animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      });
+    };
+
+    map.on('style.load', () => {
+      if (map.getSource('walk')) return;
+      map.addSource('walk', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'walk-line',
+        type: 'line',
+        source: 'walk',
+        layout: { 'line-cap': 'round' },
+        // Zero-length dashes with round ends make dots.
+        paint: { 'line-color': lineColour(), 'line-width': is3d ? 8 : 6, 'line-dasharray': [0, 2] },
+      });
+      drawWalk();
+    });
+    document.addEventListener('themechange', () => {
+      if (map.getLayer('walk-line')) map.setPaintProperty('walk-line', 'line-color', lineColour());
+    });
+    document.addEventListener('walkchange', (e) => {
+      walk = (e as CustomEvent<typeof walk>).detail;
+      drawWalk();
+    });
+    // Something may have been picked before this script loaded: ask the box to say it again.
+    document.dispatchEvent(new Event('mapready'));
 
     for (const pin of pins) {
       const popupBody = document.createElement('div');
@@ -166,13 +250,100 @@ const popupText = {
         popupBody.append(heading, list);
       }
 
-      const marker = new maplibregl.Marker({ color: pin.verified ? '#2563eb' : '#6b7280' })
+      const mapsLink = document.createElement('a');
+      mapsLink.className = 'popup-maps';
+      mapsLink.href = mapsDirectionsUrl(pin);
+      mapsLink.target = '_blank';
+      mapsLink.rel = 'noopener noreferrer';
+      mapsLink.textContent = text.openInMaps;
+      popupBody.append(mapsLink);
+
+      // Each pin is a plain element, so its look (and both themes) comes from the CSS below.
+      const pinEl = document.createElement('div');
+      pinEl.className = `pin ${pin.verified ? 'pin--ok' : 'pin--unchecked'}`;
+      pinEl.setAttribute('role', 'button');
+      pinEl.tabIndex = 0;
+      const marker = new maplibregl.Marker({ element: pinEl })
         .setLngLat([pin.lng, pin.lat])
-        .setPopup(new maplibregl.Popup({ offset: 24 }).setDOMContent(popupBody))
-        .addTo(map);
+        .addTo(map)
+        // After addTo, not before: otherwise MapLibre drops the Enter key that opens the pop-up.
+        .setPopup(new maplibregl.Popup({ offset: 16 }).setDOMContent(popupBody));
       // MapLibre labels every pin "Map marker". Name each pin after its place,
       // so screen readers (and anyone tabbing through) can tell them apart.
       marker.getElement().setAttribute('aria-label', `${text.pinLabel}: ${pin.title}${pin.verified ? '' : ` (${text.notChecked.replace(/\.$/, '').toLowerCase()})`}`);
     }
   }
 </script>
+
+<style>
+  .campus-map { height: min(70vh, 40rem); min-height: 22rem; margin: var(--space-3) 0; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.25rem var(--space-4); color: var(--muted); margin: 0 0 var(--space-5); }
+  .key { display: inline-flex; align-items: center; gap: 0.6rem; }
+  .legend-pin { width: 1rem; height: 1rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--ink); }
+  .legend-pin--unchecked { background: var(--surface); box-shadow: none; border: 2px dashed var(--accent); }
+  .list-title { margin-top: var(--space-5); }
+  .places { list-style: none; padding: 0; }
+
+  /*
+   * Everything below styles things MapLibre creates itself (pins, popups, zoom buttons),
+   * so it has to be :global. It uses the same colour tokens as the rest of the site.
+   */
+  /* A pin is a 44px tap area with a small round marker in the middle. */
+  :global(.pin) { width: var(--tap); height: var(--tap); display: grid; place-items: center; cursor: pointer; }
+  :global(.pin)::before {
+    content: ''; width: 1.15rem; height: 1.15rem; border-radius: 50%;
+    background: var(--accent); border: 3px solid var(--bg); box-shadow: 0 0 0 1.5px var(--ink);
+    transition: transform 0.15s var(--ease);
+  }
+  :global(.pin:hover)::before { transform: scale(1.25); }
+  /* Not checked on campus yet: hollow and dashed. */
+  :global(.pin--unchecked)::before { background: var(--surface); border: 2px dashed var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+  :global(.pin:focus-visible) { outline: none; }
+  :global(.pin:focus-visible)::before { outline: 3px solid var(--accent); outline-offset: 4px; }
+
+  /* "You are here", shown only for a walk from "My location". */
+  :global(.me-dot) { width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--ink); border: 3px solid var(--surface); box-shadow: 0 0 0 2px var(--ink); }
+
+  /* Pop-up card */
+  :global(.campus-map .maplibregl-popup-content) {
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius-s); box-shadow: none;
+    padding: 0.8rem 2.5rem 0.8rem 0.9rem; font: 0.95rem/1.45 var(--font-body);
+  }
+  :global(.campus-map .maplibregl-popup-content a) { font: 700 1.1rem/1.25 var(--font-display); letter-spacing: -0.02em; color: var(--ink); text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  :global(.campus-map .maplibregl-popup-content p) { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--muted); }
+  :global(.campus-map .maplibregl-popup-content ul) { margin: 0.25rem 0 0; padding-left: 1.1rem; }
+  :global(.campus-map .maplibregl-popup-content li a) { font: 600 0.95rem/1.35 var(--font-body); }
+  :global(.campus-map .maplibregl-popup-content .popup-maps) { display: inline-flex; align-items: center; min-height: var(--tap); margin-top: 0.6rem; padding: 0 0.8rem; font: 650 0.9rem/1 var(--font-body); letter-spacing: 0; text-decoration: none; border: 1px solid var(--line-strong); border-radius: var(--radius-s); }
+  :global(.campus-map .maplibregl-popup-content .popup-maps:hover) { border-color: var(--ink); }
+  :global(.campus-map .maplibregl-popup-close-button) { width: var(--tap); height: var(--tap); font-size: 1.4rem; color: var(--ink); }
+  :global(.campus-map .maplibregl-popup-close-button:hover) { background: var(--accent-wash); }
+  :global(.campus-map .maplibregl-popup-anchor-bottom .maplibregl-popup-tip), :global(.campus-map .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip), :global(.campus-map .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip) { border-top-color: var(--surface); }
+  :global(.campus-map .maplibregl-popup-anchor-top .maplibregl-popup-tip), :global(.campus-map .maplibregl-popup-anchor-top-left .maplibregl-popup-tip), :global(.campus-map .maplibregl-popup-anchor-top-right .maplibregl-popup-tip) { border-bottom-color: var(--surface); }
+  :global(.campus-map .maplibregl-popup-anchor-left .maplibregl-popup-tip) { border-right-color: var(--surface); }
+  :global(.campus-map .maplibregl-popup-anchor-right .maplibregl-popup-tip) { border-left-color: var(--surface); }
+
+  /* Zoom buttons: square, ruled, 44px. ".campus-map" in front makes these win over MapLibre's own 29px rule. */
+  :global(.campus-map .maplibregl-ctrl-group) { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s); box-shadow: none; overflow: hidden; }
+  :global(.campus-map .maplibregl-ctrl-group button) { width: var(--tap); height: var(--tap); }
+  :global(.campus-map .maplibregl-ctrl-group button + button) { border-top: 1px solid var(--line); }
+  :global(.campus-map .maplibregl-ctrl-group button:hover) { background: var(--accent-wash); }
+  :global(:root[data-theme='dark'] .maplibregl-ctrl-icon) { filter: invert(1); }
+
+  /*
+   * The street map, recoloured to sit on the page (only in the 'osm' view; '3d' already uses our colours).
+   * Light: calmer colours, and "multiply" lays them over pale blue paper.
+   * Dark: flipped to negative, and "screen" lays the pale lines over blueprint blue.
+   */
+  .campus-map { isolation: isolate; }
+  .campus-map[data-view='osm'] { background: var(--bg); }
+  :global(.campus-map[data-view='osm'] .maplibregl-canvas) { filter: saturate(0.55); mix-blend-mode: multiply; }
+  :global(:root[data-theme='dark'] .campus-map[data-view='osm'] .maplibregl-canvas) { filter: invert(1) hue-rotate(180deg) saturate(0.45) brightness(0.95); mix-blend-mode: screen; }
+  /* The map credit. Its little "i" button is 24px; make it a proper 44px tap target, with the words beside it. */
+  :global(.campus-map .maplibregl-ctrl-attrib), :global(.campus-map .maplibregl-ctrl-attrib.maplibregl-compact) { background: var(--surface); color: var(--ink); font-size: 0.75rem; }
+  :global(.campus-map .maplibregl-ctrl-attrib a) { color: var(--ink); }
+  :global(.campus-map .maplibregl-ctrl-attrib.maplibregl-compact) { min-height: var(--tap); padding: 0 var(--tap) 0 0; border-radius: var(--pill); }
+  :global(.campus-map .maplibregl-ctrl-attrib.maplibregl-compact-show) { padding-left: 0.9rem; }
+  :global(.campus-map .maplibregl-ctrl-attrib-inner) { line-height: var(--tap); }
+  :global(.campus-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button) { width: var(--tap); height: var(--tap); background-color: transparent; background-position: center; background-repeat: no-repeat; }
+  :global(:root[data-theme='dark'] .campus-map .maplibregl-ctrl-attrib-button) { filter: invert(1); }
+</style>
