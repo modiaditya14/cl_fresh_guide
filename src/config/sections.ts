@@ -41,6 +41,12 @@ export const PLACE_CATEGORIES = [
 ] as const;
 
 /**
+ * Lecture theatres are academic places, but readers look for them on their own,
+ * so the map list gives them a group of their own. List the place file names here (without ".md").
+ */
+export const LECTURE_THEATRES = ['ablt', 'lt-1', 'lt-2', 'lt-3'];
+
+/**
  * Places shown as quick chips on the home page ("Every place, on one plan").
  * Each one is the file name of a page in src/content/places/en/, without ".md".
  * A name that doesn't match a visible place is skipped, so a typo can't break the build.

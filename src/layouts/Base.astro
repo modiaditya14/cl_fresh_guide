@@ -42,18 +42,18 @@ const tools = [
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Browser bar colour. The page background in each theme (--bg in global.css); the two scripts below swap it. -->
-    <meta name="theme-color" content="#e8f0f8" data-light="#e8f0f8" data-dark="#112b4a" />
+    <meta name="theme-color" content="#112b4a" data-light="#e8f0f8" data-dark="#112b4a" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="alternate" type="text/calendar" title="Events calendar" href="/events.ics" />
     <link rel="preload" href={sansLatin} as="font" type="font/woff2" crossorigin />
-    <!-- Set the theme before paint so there's no flash. Light (paper) is the default for everyone;
-         dark is used only after the reader picks it with the toggle. -->
+    <!-- Set the theme before paint so there's no flash. Dark is the default for everyone;
+         light is used only after the reader picks it with the toggle. -->
     <script is:inline>
       (() => {
         let saved = null;
         try { saved = localStorage.getItem('theme'); } catch (e) {}
-        const theme = saved === 'dark' ? 'dark' : 'light';
+        const theme = saved === 'light' ? 'light' : 'dark';
         document.documentElement.dataset.theme = theme;
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', meta.dataset[theme]);

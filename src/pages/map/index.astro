@@ -11,6 +11,7 @@ import { SITE } from '../../config/site';
 import WalkPanel from '../../components/WalkPanel.astro';
 import Timetable from '../../components/Timetable.astro';
 import { buildingsWithPins } from '../../lib/buildings';
+import { LECTURE_THEATRES } from '../../config/sections';
 
 const places = await getPlaces();
 // Leave out events that ended more than 2 days before the build, to keep the page small.
@@ -22,6 +23,8 @@ const pins = places.map((p) => {
   const placeId = `${splitId(p.id).lang}/${splitId(p.id).slug}`;
   return {
     title: p.data.title,
+    // Lecture theatres get a group of their own; everything else groups by its category.
+    group: LECTURE_THEATRES.includes(splitId(p.id).slug) ? 'lecture' : p.data.category,
     // Shown on the list of places; left out until someone has written it.
     summary: [p.data.summary, p.data.tip].find(isWritten) ?? '',
     lat: p.data.lat,
@@ -54,6 +57,11 @@ const popupText = {
 };
 // Buildings that get the accent colour in the 3D view: the ones with a place pin inside them.
 const pinnedBuildings = buildingsWithPins(pins);
+// The list below, in this order. Empty groups are left out.
+const GROUP_ORDER = ['lecture', 'academic', 'hostel', 'food', 'sports', 'health', 'admin', 'shop', 'landmark', 'transport'] as const;
+const listGroups = GROUP_ORDER
+  .map((id) => ({ id, label: ui[`map.group.${id}` as keyof typeof ui], pins: pins.filter((p) => p.group === id) }))
+  .filter((g) => g.pins.length > 0);
 ---
 <Base title={ui['map.title']}>
   <div class="blueprint">
@@ -78,8 +86,11 @@ const pinnedBuildings = buildingsWithPins(pins);
     <Timetable />
 
     <h2 class="list-title">{ui['map.listTitle']}</h2>
-    <ul class="grid places">
-      {pins.map((p) => (
+    {listGroups.map((g) => (
+      <section class="place-group" aria-labelledby={`group-${g.id}`}>
+        <h3 class="group-title" id={`group-${g.id}`}>{g.label}</h3>
+        <ul class="grid places">
+      {g.pins.map((p) => (
         <li class="place-item">
           <a class="place-link" href={p.url}><h3>{p.title}</h3>{p.summary && <p>{p.summary}</p>}</a>
           {/* Second level: events at this building stay folded away until asked for. Only places that have events get one. */}
@@ -103,7 +114,9 @@ const pinnedBuildings = buildingsWithPins(pins);
           )}
         </li>
       ))}
-    </ul>
+        </ul>
+      </section>
+    ))}
   </div>
 </Base>
 
@@ -462,6 +475,8 @@ const pinnedBuildings = buildingsWithPins(pins);
   .view-toggle[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .view-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   .list-title { margin-top: var(--space-5); }
+  .place-group { margin-top: var(--space-4); }
+  .group-title { margin: 0 0 var(--space-2); font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
   .places { list-style: none; padding: 0; }
 
   /* A place in the list: the link on top, the events dropdown folded underneath. */
