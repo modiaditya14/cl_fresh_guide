@@ -18,4 +18,4 @@ Prafulla Chandra Ray Hostel is one of the student hostels on campus.
 
 [[ Who is allotted here (first-years? which programmes?) and how the hostel is run. ]] [[ Mess, laundry and Wi-Fi arrangements. ]] [[ Walking time to the first-year lecture buildings. ]]
 
-Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->

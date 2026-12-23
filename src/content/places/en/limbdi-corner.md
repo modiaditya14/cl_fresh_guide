@@ -15,4 +15,4 @@ Limbdi Corner is a food and hangout spot on campus.
 
 [[ What it is known for, rough prices, and opening hours. ]] [[ Which hostels it is closest to. ]]
 
-Coordinates come from OpenStreetMap. Stand at the place and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the place and check the pin before publishing. -->

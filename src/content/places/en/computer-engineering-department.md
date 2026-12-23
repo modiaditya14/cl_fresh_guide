@@ -18,4 +18,4 @@ This is the building of your own department, Computer Engineering: its offices, 
 
 [[ Which labs freshers use, and from which semester. ]] [[ Where the department office is, and what to go there for. ]]
 
-Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->

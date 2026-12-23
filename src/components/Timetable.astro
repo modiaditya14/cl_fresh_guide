@@ -1,0 +1,166 @@
+---
+/**
+ * "Class timetable" box on the map page: one day's classes, each with a Directions button.
+ *
+ * The classes come from src/content/timetable.csv (the CR's file; see CONTRIBUTING.md).
+ * While that file has no classes, the box isn't shown at all.
+ * Directions work by filling in the From and To boxes of WalkPanel.astro.
+ * Without JavaScript it shows the whole week, with no buttons.
+ */
+import { getTimetable } from '../lib/content';
+import { t } from '../i18n';
+
+const days = await getTimetable();
+const hasClasses = days.some((d) => d.classes.length > 0);
+---
+{hasClasses && (
+  <section id="timetable" class="timetable no-print" aria-labelledby="timetable-h">
+    <div class="tt-head">
+      <h2 id="timetable-h">{t('timetable.title')}</h2>
+      <div class="tt-day" hidden>
+        <label for="timetable-day">{t('timetable.day')}</label>
+        <select id="timetable-day" autocomplete="off">
+          {days.map(({ day }) => <option value={day}>{t(`day.${day}`)}</option>)}
+        </select>
+      </div>
+    </div>
+    {days.map(({ day, classes }) => (
+      <div class="tt-group" data-day={day}>
+        <h3>{t(`day.${day}`)}</h3>
+        {classes.length === 0 && <p class="muted">{t('timetable.noClasses')}</p>}
+        <ul>
+          {classes.map((c) => (
+            <li data-start={c.start} data-end={c.end} data-place={c.place?.slug}>
+              <p class="tt-time">
+                <time>{c.start}</time>–<time>{c.end}</time>
+                <span class="tt-tag" data-now={t('timetable.now')} data-next={t('timetable.next')} hidden></span>
+              </p>
+              <div class="tt-what">
+                <p class="tt-subject">{c.subject}</p>
+                <p class="tt-where">
+                  {c.place ? <a href={c.place.url}>{c.place.title}</a> : c.placeText}
+                  {c.placeText && c.note && ' · '}
+                  {c.note}
+                </p>
+              </div>
+              {c.place && (
+                <button type="button" class="tt-go" aria-label={t('timetable.directionsTo').replace('{place}', c.place.title)} hidden>{t('timetable.directions')}</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+    <p class="tt-note" hidden>{t('timetable.note')}</p>
+  </section>
+)}
+
+<script>
+  import { indiaNow } from '../lib/week';
+
+  const box = document.getElementById('timetable');
+  const from = document.getElementById('walk-from') as HTMLSelectElement | null;
+  const to = document.getElementById('walk-to') as HTMLSelectElement | null;
+  if (box && from && to) {
+    const picker = document.getElementById('timetable-day') as HTMLSelectElement;
+    const groups = [...box.querySelectorAll<HTMLElement>('.tt-group')];
+
+    const showDay = () => groups.forEach((g) => (g.hidden = g.dataset.day !== picker.value));
+    picker.addEventListener('change', showDay);
+
+    // Label the class that's on now, or else the next one today. Groups can have different
+    // classes at the same time, so this may label more than one.
+    const markNow = () => {
+      const { day, time } = indiaNow();
+      box.querySelectorAll<HTMLElement>('.tt-tag').forEach((tag) => (tag.hidden = true));
+      const today = [...(groups.find((g) => g.dataset.day === day)?.querySelectorAll('li') ?? [])];
+      const now = today.filter((li) => li.dataset.start! <= time && time < li.dataset.end!);
+      const later = today.filter((li) => li.dataset.start! > time); // in time order, so [0] is the soonest
+      const current = now.length ? now : later.filter((li) => li.dataset.start === later[0].dataset.start);
+      for (const li of current) {
+        const tag = li.querySelector<HTMLElement>('.tt-tag')!;
+        tag.textContent = (now.length ? tag.dataset.now : tag.dataset.next)!;
+        tag.hidden = false;
+      }
+    };
+    // Again whenever the reader comes back to the page, in case hours have passed.
+    document.addEventListener('visibilitychange', markNow);
+
+    // Did we fill in From, or did the reader choose it? (Filling it in ourselves sends no "change" message.)
+    let filledFrom = false;
+    from.addEventListener('change', () => (filledFrom = false));
+
+    // Directions: fill in the walk box, starting from the class before this one.
+    box.addEventListener('click', (e) => {
+      const button = (e.target as Element).closest('.tt-go');
+      const item = button?.closest('li');
+      if (!item) return;
+      const place = item.dataset.place!;
+      // The class before: the last one to finish before this one starts. (Not simply the row above:
+      // that could be another group's class at the same time.)
+      const finished = ([...item.parentElement!.children] as HTMLElement[]).filter((li) => li.dataset.end! <= item.dataset.start!);
+      const lastEnd = finished.map((li) => li.dataset.end!).sort().at(-1);
+      const places = new Set(finished.filter((li) => li.dataset.end === lastEnd).map((li) => li.dataset.place));
+      const before = places.size === 1 ? [...places][0] : undefined;
+      if (before && before !== place) {
+        from.value = before;
+        filledFrom = true;
+      } else if (filledFrom) {
+        // We can't tell where they're coming from, so clear what we filled in for another class.
+        // If the reader chose From themselves, it stays.
+        from.value = '';
+        filledFrom = false;
+      }
+      if (from.value === place) from.value = '';
+      to.value = place;
+      to.dispatchEvent(new Event('change'));
+
+      // Show the map; or, if we don't know where they are, the From box.
+      const target = from.value ? document.querySelector('.map-wrap') : from;
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
+      if (!from.value) from.focus({ preventScroll: true });
+    });
+
+    // Start on today. Sunday isn't in the list unless it has classes, so it falls back to Monday.
+    const { day } = indiaNow();
+    picker.value = groups.some((g) => g.dataset.day === day) ? day : groups[0].dataset.day!;
+    showDay();
+    markNow();
+    box.classList.add('tt-ready');
+    box.querySelectorAll<HTMLElement>('.tt-day, .tt-go, .tt-note').forEach((el) => (el.hidden = false));
+  }
+</script>
+
+<style>
+  .timetable { margin: 0 0 var(--space-5); padding: var(--space-3); background: var(--surface); border: var(--rule); border-radius: var(--radius); }
+  .tt-head { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
+  .timetable h2 { margin: 0; font-size: var(--text-lg); }
+  .tt-day { display: flex; align-items: center; gap: var(--space-2); }
+  .tt-day[hidden], .tt-group[hidden], .tt-go[hidden], .tt-tag[hidden], .tt-note[hidden] { display: none; }
+  .tt-day label { font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .tt-day select { min-height: 3rem; padding: 0 0.75rem; font: 600 1rem/1.2 var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s); }
+  .tt-day select:hover { border-color: var(--ink); }
+
+  .tt-group h3 { margin: 0 0 var(--space-2); font-size: 1.1rem; }
+  /* The picker already says which day it is. */
+  .tt-ready .tt-group h3 { display: none; }
+  .tt-group ul { list-style: none; margin: 0; padding: 0; }
+  .tt-group p { margin: 0; }
+
+  /* Phones: time on top, then the class with its button beside it. Wider screens: all in one row. */
+  .tt-group li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem var(--space-3); align-items: center; padding: var(--space-3) 0; border-top: var(--rule); }
+  .tt-time { grid-column: 1 / -1; font: 500 0.85rem/1.3 var(--font-code); color: var(--muted); }
+  @media (min-width: 40rem) {
+    .tt-group li { grid-template-columns: 10.5rem minmax(0, 1fr) auto; }
+    .tt-time { grid-column: auto; }
+  }
+  .tt-subject { font-weight: 650; line-height: 1.35; }
+  .tt-where { font-size: 0.95rem; line-height: 1.4; color: var(--muted); }
+  .tt-where:empty { display: none; }
+  .tt-where a { color: inherit; }
+  .tt-tag { margin-left: 0.4rem; padding: 0.15rem 0.5rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--bg); background: var(--accent); border-radius: var(--pill); }
+  .tt-go { min-height: var(--tap); padding: 0 1rem; cursor: pointer; font: 650 0.9rem/1 var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--pill); }
+  .tt-go:hover { border-color: var(--ink); }
+  .tt-note { margin: var(--space-2) 0 0; font-size: 0.95rem; line-height: 1.5; color: var(--muted); }
+</style>

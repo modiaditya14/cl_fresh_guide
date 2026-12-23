@@ -13,3 +13,11 @@ Licence: © OpenStreetMap contributors, ODbL 1.0. Credit OpenStreetMap wherever 
 Any published copy of this data must stay under ODbL.
 
 Open items: no "LT4" found by name; two "Civil" entries (check which is the right building).
+
+## Streets (added 10 Dec 2026)
+
+- `campus-paths.geojson` (in `public/map-data/`): campus streets and footpaths, for the 3D view and
+  the walking routes. Saved from OpenStreetMap by `node scripts/get-campus-paths.mjs`. Run that again
+  only when the streets on OpenStreetMap change. Each line is `main` (radial and ring roads),
+  `road` or `path`. City lanes outside BHU and paths that join nothing are left out.
+  Not checked on campus.

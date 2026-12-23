@@ -2,8 +2,9 @@
 /**
  * "Walk time" box on the map page: pick From and To, see roughly how long the walk is.
  *
- * The box works out the answer itself, then tells the map to draw the dotted line by
- * sending out a "walkchange" message (the map page's script listens for it).
+ * The box works out the answer itself, following the campus streets (src/lib/route.ts), then
+ * tells the map to draw the route by sending out a "walkchange" message (the map page's script
+ * listens for it). If there's no street route we trust, it falls back to a straight dotted line.
  * It needs JavaScript, so it stays hidden until its script runs.
  */
 import { getPlaces, splitId } from '../lib/content';
@@ -21,6 +22,8 @@ const text = {
   metres: t('walk.metres'),
   km: t('walk.km'),
   estimate: t('walk.estimate'),
+  estimateStraight: t('walk.estimateStraight'),
+  finding: t('walk.finding'),
   notChecked: t('map.pinNotChecked'),
   locating: t('walk.locating'),
   denied: t('walk.denied'),
@@ -65,6 +68,7 @@ const openRoute = t('walk.openRoute');
 
 <script>
   import { CAMPUS_CENTRE, FAR_FROM_CAMPUS_METRES, distanceMetres, walkMetres, walkMinutes, roundDistance, mapsRouteUrl, type Point } from '../lib/walk';
+  import { buildStreets, findRoute, type Route, type Streets } from '../lib/route';
 
   const MY_LOCATION = 'my-location';
   const panel = document.getElementById('walk');
@@ -84,8 +88,8 @@ const openRoute = t('walk.openRoute');
       return (unit === 'm' ? text.metres : text.km).replace('{n}', String(value));
     };
 
-    // What the map should draw right now: two points, or nothing.
-    let line: { from: Point; to: Point; fromMe: boolean } | null = null;
+    // What the map should draw right now: two points and the streets between them, or nothing.
+    let line: { from: Point; to: Point; fromMe: boolean; path: Route['path'] | null } | null = null;
     const tellMap = () => document.dispatchEvent(new CustomEvent('walkchange', { detail: line }));
     // The map may finish loading after a choice was made, so tell it again when it asks.
     document.addEventListener('mapready', tellMap);
@@ -100,19 +104,38 @@ const openRoute = t('walk.openRoute');
       tellMap();
     };
 
-    const showWalk = (start: Point, fromMe: boolean, checked: boolean) => {
+    // The campus streets: downloaded the first time a walk is picked, then kept.
+    // If that fails or takes over 10 seconds (bad signal), we carry on without them and try again next time.
+    let streets: Streets | null = null;
+    const loadStreets = async () => {
+      if (streets) return;
+      showMessage(text.finding);
+      try {
+        // "?." because older phones don't have AbortSignal.timeout; they just wait.
+        const response = await fetch('/map-data/campus-paths.geojson', { signal: AbortSignal.timeout?.(10_000) });
+        if (response.ok) streets = buildStreets(await response.json());
+      } catch {
+        // No streets this time: showWalk uses the straight line instead.
+      }
+    };
+
+    const showWalk = async (start: Point, fromMe: boolean, checked: boolean) => {
+      const mine = latest;
       const end = points[to.value];
-      const metres = walkMetres(start, end);
+      await loadStreets();
+      if (mine !== latest) return; // From or To changed while the streets were downloading
+      const route = streets && findRoute(streets, start, end);
+      const metres = route ? route.metres : walkMetres(start, end);
       const minutes = walkMinutes(metres);
       answer.textContent = (minutes === 0 ? text.resultShort : text.result)
         .replace('{minutes}', String(minutes))
         .replace('{distance}', distanceText(metres));
-      note.textContent = text.estimate;
+      note.textContent = route ? text.estimate : text.estimateStraight;
       warning.textContent = checked && end.verified ? '' : text.notChecked;
       // "My location": no start in the link, so Google uses the reader's own position.
       gmaps.href = mapsRouteUrl(end, fromMe ? undefined : start);
       gmaps.hidden = false;
-      line = { from: start, to: end, fromMe };
+      line = { from: start, to: end, fromMe, path: route ? route.path : null };
       tellMap();
     };
 

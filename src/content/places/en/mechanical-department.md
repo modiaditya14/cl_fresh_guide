@@ -16,6 +16,6 @@ credits: "Photo: IIT (BHU) website"
 
 This is the Department of Mechanical Engineering building: its offices and labs.
 
-[[ Do first-year students have a workshop or drawing class here? ]]
+Engineering Drawing sessions are here too, in F11: the [ED Hall](/places/ed-hall/). [[ Do first-year students have a workshop class here? ]]
 
-Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->

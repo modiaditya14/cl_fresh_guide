@@ -23,3 +23,11 @@ search (Nominatim) for features that are not buildings. None are checked on camp
 
 Not on OpenStreetMap, so not added yet: G7. GSMC and Rampur Lawn pins are best guesses (see each
 place file).
+
+## Streets (added 10 Dec 2026)
+
+- `campus-paths.geojson` (in `public/map-data/`): campus streets and footpaths, for the 3D view and
+  the walking routes. Saved from OpenStreetMap by `node scripts/get-campus-paths.mjs`. Run that again
+  only when the streets on OpenStreetMap change. Each line is `main` (radial and ring roads),
+  `road` or `path`. City lanes outside BHU and paths that join nothing are left out.
+  Not checked on campus.

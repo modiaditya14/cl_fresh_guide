@@ -24,6 +24,7 @@ npm run build:preview  # preview build: drafts visible, plus /tracker/
 | Guide pages | `src/content/guide/en/<section>/<page>.md` |
 | Subject explorer | `src/content/subjects/en/<code>.md` |
 | Map places | `src/content/places/en/<place>.md` |
+| Class timetable (the CR's file) | `src/content/timetable.csv` |
 | Events (one file each) | `src/content/events/<yyyy-mm-dd>-<name>.md` |
 | Official academic dates | `src/content/academic-calendar.yaml` |
 | The rules each file must follow | `src/content.config.ts` |

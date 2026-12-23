@@ -129,7 +129,10 @@ const events = defineCollection({
       endTime: time.optional(),
       /** Venue as people say it, e.g. "Swatantrata Bhawan". */
       venue: z.string().min(2),
-      /** Links the event to a map pin, using the place's file name. */
+      /**
+       * Links the event to a map pin: "en/" plus the place's file name, e.g. "en/lt-1".
+       * A wrong name doesn't stop the build, but the event won't show on the map.
+       */
       place: reference('places').optional(),
       organiser: z.string().min(2),
       /** Group fest events together for recaps, e.g. "technex-2027". */

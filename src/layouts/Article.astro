@@ -4,7 +4,7 @@ import Base from './Base.astro';
 import PageMeta from '../components/PageMeta.astro';
 import Feedback from '../components/Feedback.astro';
 import type { Status } from '../lib/content';
-import { markFlags } from '../lib/flags';
+import { markFlags, hideGaps } from '../lib/flags';
 import { t } from '../i18n';
 
 interface Props {
@@ -14,12 +14,15 @@ interface Props {
   kicker?: string;
   meta: { owner: string; lastChecked: Date; status: Status; reviewedBy?: string[]; opinion?: boolean };
   sources?: { label: string; url: string }[];
+  /** Leave out [[ gaps ]] and TODO notes instead of showing them (place pages). */
+  hideUnwritten?: boolean;
   /** Previous / next page links, shown under the text (guide pages only). */
   pager?: { prev?: { title: string; href: string }; next?: { title: string; href: string } };
 }
-const { title, description, crumbs = [], kicker, meta, pager } = Astro.props;
+const { title, description, crumbs = [], kicker, meta, pager, hideUnwritten = false } = Astro.props;
 // Turn (unconfirmed), [[ gaps ]], TODO notes and **Senior's tip:** paragraphs into visible labels and callouts.
-const body = markFlags(await Astro.slots.render('default'));
+const html = await Astro.slots.render('default');
+const body = markFlags(hideUnwritten ? hideGaps(html) : html);
 
 // "On this page": a short list of jump links, built from the page's own ## headings.
 // Astro already gives every heading an id, so we only read them back out.

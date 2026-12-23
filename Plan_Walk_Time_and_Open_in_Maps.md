@@ -1,6 +1,6 @@
 # Plan: walk time between places, and "Open in Maps"
 
-Status: built 10 Dec 2026 (not committed). Written 10 Dec 2026. Read `CLAUDE.md` and the product brief (section 6, map) first.
+Status: built 10 Dec 2026. Later the same day, real routes along the campus streets replaced the straight line (see "Walking routes" below). Written 10 Dec 2026. Read `CLAUDE.md` and the product brief (section 6, map) first.
 
 ## Goal
 
@@ -76,8 +76,15 @@ Not a problem. The map already has a 3D mode (`mapView: '3d'`). Distance and min
 Build the From/To box as its own small panel so these can sit beside it:
 
 - **Events this week at a place**, like a festival schedule page: tapping a pin opens a panel (bottom sheet on phones) listing that place's events for the week grouped by day, and each place page gets a "Happening here this week" section. Optionally a Schedule view with day tabs, where tapping an event highlights its place. This uses the existing `event.place` link, so no schema change. Pin popups already list this week's events today.
-- **Turn-by-turn walking route** on the map. Needs a walking graph of campus paths, a routing library (new dependency, ask first), and verified path data.
+- **Turn-by-turn directions** ("turn left at…"). Needs street names and paths checked on campus.
 - **Offline use** (installable app, cached tiles). Out of v1 per the brief.
+
+## Walking routes (built 10 Dec 2026)
+
+- Streets come from OpenStreetMap, saved in `public/map-data/campus-paths.geojson`. Routes are worked out on the phone in `src/lib/route.ts`, with no new package or outside service.
+- Routes prefer the radial and ring roads: small roads count as twice as long. This and the other settings are at the top of `route.ts`.
+- When there's no good street route, the box shows the old straight dotted line and says so. That happens for next-door neighbours, and for a few walks to Rajputana Ground.
+- The 3D view also draws the streets, without names for now.
 
 ## Open questions
 

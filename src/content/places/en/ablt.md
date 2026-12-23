@@ -15,6 +15,6 @@ The Annie Besant Lecture Theatre (ABLT) is one of the lecture buildings on campu
 
 [[ Which first-year classes are held here, and how to find your hall inside. ]] [[ Nearest water, washrooms and canteen. ]]
 
-Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->
 
-OpenStreetMap also has a separate "ablt-4" point next to it. [[ Check whether ABLT has numbered halls freshers need to find. ]]
+<!-- OpenStreetMap also has a separate "ablt-4" point next to it. [[ Check whether ABLT has numbered halls freshers need to find. ]] -->

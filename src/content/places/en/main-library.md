@@ -18,6 +18,8 @@ The Main Library is the central library of IIT (BHU).
 
 [[ Opening hours, including during exams. ]] [[ How a fresher gets library access (ID card? separate registration?) and how many books can be issued. ]] [[ Reading rooms, digital library and Wi-Fi. ]]
 
-Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->
 
-OpenStreetMap calls it "Shrinivas Despande IIT(BHU) Main Library". [[ Check the official name and spelling. ]] Not the same as BHU's Central Library, further north.
+<!-- OpenStreetMap calls it "Shrinivas Despande IIT(BHU) Main Library". [[ Check the official name and spelling. ]] -->
+
+It's not the same as BHU's Central Library, further north.

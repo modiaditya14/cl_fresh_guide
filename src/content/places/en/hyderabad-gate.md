@@ -15,4 +15,4 @@ Hyderabad Gate is one of the gates of the campus, and a landmark people use when
 
 [[ Who can enter or leave here and at what hours. ]] [[ What is just outside (autos, shops, food) and where it leads to in the city. ]]
 
-Coordinates come from OpenStreetMap. Stand at the gate and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the gate and check the pin before publishing. -->

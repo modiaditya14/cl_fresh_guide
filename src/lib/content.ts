@@ -5,6 +5,8 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { IS_PREVIEW, SITE } from '../config/site';
 import { TIMELINE_IDS } from '../config/sections';
+import { DAYS, parseTimetable, plain } from './timetable';
+import timetableCsv from '../content/timetable.csv?raw';
 
 export type Status = 'draft' | 'in-review' | 'published';
 
@@ -57,6 +59,37 @@ export async function getAcademicDates() {
   const all = await getCollection('academicDates');
   return all.sort((a, b) => a.data.date.getTime() - b.data.date.getTime());
 }
+
+/**
+ * The class timetable, day by day, from src/content/timetable.csv. Monday to Friday always; weekends only if they have classes.
+ * Each class's place is matched to a place on the map by its file name or title ("LT1", "lt-1" and "LT 1" all work).
+ */
+export async function getTimetable() {
+  // Read here rather than as a content collection: a collection only logs a broken file and carries on,
+  // but a mistake in the timetable should stop the build.
+  const classes = parseTimetable(timetableCsv);
+  const allPlaces = await getCollection('places', (e) => splitId(e.id).lang === 'en');
+  const findPlace = (name: string, row: number) => {
+    if (!name) return undefined;
+    const found = allPlaces.find((p) => [splitId(p.id).slug, p.data.title].some((n) => plain(n) === plain(name)));
+    if (!found) {
+      const known = allPlaces.map((p) => splitId(p.id).slug).sort().join(', ');
+      throw new Error(`timetable.csv, row ${row}: "${name}" isn't a place on the map. Leave the place empty and put the room in the note, or use one of: ${known}.`);
+    }
+    return isVisible(found.data.status) ? { slug: splitId(found.id).slug, title: found.data.title, url: placeUrl(found) } : undefined;
+  };
+  return DAYS.map((day) => ({
+    day,
+    classes: classes
+      .filter((c) => c.day === day)
+      .sort((a, b) => a.start.localeCompare(b.start))
+      // placeText: what the CR typed, shown if that place's page isn't public yet.
+      .map((c) => ({ ...c, placeText: c.place, place: findPlace(c.place, c.row) })),
+  })).filter(({ day, classes }) => classes.length > 0 || !['sat', 'sun'].includes(day));
+}
+
+/** False for placeholder text ("TODO: ..." or "[[ ... ]]"), so a page can leave it out. */
+export const isWritten = (text?: string) => !!text && !/^\s*(TODO\b|\[\[)/.test(text);
 
 export const guideUrl = (e: CollectionEntry<'guide'>) => `/${e.data.section}/${splitId(e.id).slug}/`;
 export const subjectUrl = (e: CollectionEntry<'subjects'>) => `/subjects/${splitId(e.id).slug}/`;

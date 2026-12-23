@@ -15,6 +15,6 @@ The Student Health Centre is where students go for medical care on campus.
 
 [[ Official opening hours, emergency number and a source link. ]] [[ What to carry (ID card, health card?) and how referral to an outside hospital works. ]]
 
-Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->
 
 [[ Check this is the health centre IIT (BHU) students use, and add official hours and contacts with a source. ]]

@@ -20,3 +20,12 @@ export const isThisWeek = (start: string, end: string, w: Window) => start <= w.
 
 /** Is the event on today (or, for multi-day events, running today)? */
 export const isToday = (start: string, end: string, w: Window) => start <= w.today && end >= w.today;
+
+/** The day and time in India right now, e.g. { day: 'mon', time: '09:05' }. Used by the class timetable. */
+export function indiaNow(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)!.value;
+  return { day: get('weekday').toLowerCase(), time: `${get('hour')}:${get('minute')}` };
+}

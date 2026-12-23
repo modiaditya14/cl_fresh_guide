@@ -33,3 +33,15 @@ export function markFlags(html: string): string {
     .replace(/\[\[([^\]]*)\]\]/g, (_, gap: string) => `<span class="flag flag-gap">${t('flag.missing')}: ${gap.trim()}</span>`)
     .replace(/<p>TODO\b/g, '<p class="flag-todo">TODO');
 }
+
+/**
+ * For pages that should simply leave out what isn't written yet (place pages):
+ * removes [[ gaps ]] and TODO notes instead of showing them as labels.
+ * They stay in the Markdown file, so the /tracker/ page still counts them.
+ */
+export function hideGaps(html: string): string {
+  return html
+    .replace(/\s*\[\[[^\]]*\]\]/g, '')
+    .replace(/<p>TODO\b[\s\S]*?<\/p>/g, '')
+    .replace(/<p>\s*<\/p>/g, '');
+}

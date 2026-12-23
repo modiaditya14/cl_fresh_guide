@@ -15,4 +15,4 @@ The Training and Placement Office (TPO) runs campus recruitment and internship d
 
 [[ What a first-year actually needs from the TPO (usually nothing yet; say when that changes). ]]
 
-Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->

@@ -18,6 +18,6 @@ The Gymkhana is the students' centre for sports and extracurricular activity. Th
 
 [[ Which clubs and councils have rooms here. ]] [[ What a fresher can use on day one: gym, courts, equipment issue, and what each needs (ID card, fees, a form). ]] [[ Opening hours. ]]
 
-Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->
 
-Pin is on the Gymkhana building. The Gymkhana ground is just next to it.
+<!-- Pin is on the Gymkhana building. The Gymkhana ground is just next to it. -->

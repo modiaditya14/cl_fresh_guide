@@ -18,4 +18,4 @@ Swatantrata Bhavan is a building on campus.
 
 [[ What happens here (orientation, fests, ceremonies). ]] [[ Where the entrance is and where to sit or queue on big days. ]]
 
-Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->

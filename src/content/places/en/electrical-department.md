@@ -18,4 +18,4 @@ This is the Electrical Engineering department building: its offices, labs and fa
 
 [[ Do first-year CSE students have a lab or class here (for example basic electrical or electronics)? ]]
 
-Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->

@@ -15,4 +15,4 @@ Rajputana Ground is one of the open grounds on campus.
 
 [[ Which sports are played here and when, and whether first-years can just turn up. ]] [[ Who to ask for permission to use it. ]]
 
-Coordinates come from OpenStreetMap. Stand at the ground and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the ground and check the pin before publishing. -->

@@ -48,3 +48,24 @@ To add a tip that shows up as a note in the page margin, start a paragraph with 
 ```
 
 On phones it sits inside the text with a tinted background. On wide screens it moves out into the right margin.
+
+## The class timetable (for the CR)
+
+The CR uploads one file for the whole batch, and it shows up on the map page for everyone, with directions to each class.
+
+1. Make a spreadsheet (Google Sheets or Excel) with one class per row. The first row must be exactly these column names:
+
+   | day | start | end | subject | place | note |
+   |---|---|---|---|---|---|
+   | Mon | 09:00 | 10:00 | MA-101 | LT1 | |
+   | Mon | 14:00 | 16:00 | ME-104 drawing | ED Hall | F11 |
+   | Tue | 11:00 | 13:00 | CSO-101 lab | CSO Lab | Group A only |
+
+   (Those rows only show the format. They aren't real classes.)
+   - **Times:** 24-hour, like `09:00` or `14:30`.
+   - **place:** somewhere on the map, like `LT1`, `ED Hall`, `CSO Lab` or `Physics Lab`. Leave it empty if the place isn't on the map.
+   - **note:** optional. Room number, or which group the class is for.
+2. Download it as **CSV** (in Google Sheets: File → Download → Comma-separated values) and name it `timetable.csv`.
+3. On GitHub, open the `src/content` folder, choose **Add file → Upload files**, and upload it over the old `timetable.csv`. No GitHub access? Send the file to whoever runs the site.
+
+If something in the file is wrong, the site keeps showing the old timetable, and the build error gives the row to fix. Don't put names or phone numbers in the file, because anyone can see it.

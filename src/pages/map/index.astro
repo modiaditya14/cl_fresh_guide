@@ -1,13 +1,15 @@
 ---
 /**
  * Campus map: 3D building shapes (from map-data, downloaded once from
- * OpenStreetMap) and one pin per place file. MapLibre is loaded only on this page.
+ * OpenStreetMap) and one pin per place file. The 3D view also draws the campus streets.
+ * MapLibre is loaded only on this page.
  */
 import Base from '../../layouts/Base.astro';
-import { getPlaces, getEvents, placeUrl, eventUrl, splitId, formatDate, isoDay } from '../../lib/content';
+import { getPlaces, getEvents, placeUrl, eventUrl, splitId, formatDate, isoDay, isWritten } from '../../lib/content';
 import ui from '../../i18n/en.json';
 import { SITE } from '../../config/site';
 import WalkPanel from '../../components/WalkPanel.astro';
+import Timetable from '../../components/Timetable.astro';
 import { buildingsWithPins } from '../../lib/buildings';
 
 const places = await getPlaces();
@@ -20,8 +22,8 @@ const pins = places.map((p) => {
   const placeId = `${splitId(p.id).lang}/${splitId(p.id).slug}`;
   return {
     title: p.data.title,
-    tip: p.data.tip,
-    summary: p.data.summary ?? p.data.tip,
+    // Shown on the list of places; left out until someone has written it.
+    summary: [p.data.summary, p.data.tip].find(isWritten) ?? '',
     lat: p.data.lat,
     lng: p.data.lng,
     verified: p.data.pinVerified,
@@ -73,12 +75,13 @@ const pinnedBuildings = buildingsWithPins(pins);
     </p>
 
     <WalkPanel />
+    <Timetable />
 
     <h2 class="list-title">{ui['map.listTitle']}</h2>
     <ul class="grid places">
       {pins.map((p) => (
         <li class="place-item">
-          <a class="place-link" href={p.url}><h3>{p.title}</h3><p>{p.summary}</p></a>
+          <a class="place-link" href={p.url}><h3>{p.title}</h3>{p.summary && <p>{p.summary}</p>}</a>
           {/* Second level: events at this building stay folded away until asked for. Only places that have events get one. */}
           {p.events.length > 0 && (
             <details class="place-events" data-place-events>
@@ -131,7 +134,7 @@ const pinnedBuildings = buildingsWithPins(pins);
   const el = document.getElementById('campus-map');
   if (el) {
     const pins = JSON.parse(el.dataset.pins || '[]') as Array<{
-      title: string; tip: string; summary: string; lat: number; lng: number; verified: boolean; url: string;
+      title: string; summary: string; lat: number; lng: number; verified: boolean; url: string;
       events: Array<{ title: string; url: string; start: string; end: string; when: string; cancelled: boolean }>;
     }>;
     const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled' | 'openInMaps' | 'myLocation' | 'intro2d' | 'intro3d', string>;
@@ -205,6 +208,32 @@ const pinnedBuildings = buildingsWithPins(pins);
       pinnedBuildings.length ? pinnedBuildings : [-1], token('--accent'),
       token('--line-strong'),
     ];
+    // Campus streets: only in the '3d' view, because the street map already shows its own.
+    // The radial and ring roads (kind "main") are wider, with an edge; the rest are thin lines.
+    const isMain: maplibregl.ExpressionSpecification = ['==', ['get', 'kind'], 'main'];
+    // Widths in pixels, getting wider as you zoom in.
+    const streetWidth = (main: number, small: number): maplibregl.ExpressionSpecification => [
+      'interpolate', ['exponential', 1.6], ['zoom'],
+      14, ['case', isMain, main, small],
+      18, ['case', isMain, main * 5, small * 5],
+    ];
+    const streetColour = (): maplibregl.ExpressionSpecification => ['case', isMain, token('--surface'), token('--line')];
+    const addStreets = () => {
+      map.addSource('streets', {
+        type: 'geojson',
+        data: '/map-data/campus-paths.geojson',
+        attribution: '© OpenStreetMap contributors',
+      });
+      const layout: maplibregl.LineLayerSpecification['layout'] = { 'line-cap': 'round', 'line-join': 'round' };
+      map.addLayer({
+        id: 'streets-edge', type: 'line', source: 'streets', filter: isMain, layout,
+        paint: { 'line-color': token('--line-strong'), 'line-width': streetWidth(4.5, 0) },
+      }, 'walk-route');
+      map.addLayer({
+        id: 'streets', type: 'line', source: 'streets', layout,
+        paint: { 'line-color': streetColour(), 'line-width': streetWidth(3, 1) },
+      }, 'walk-route');
+    };
     const addBuildings = () => {
       map.addSource('buildings', {
         type: 'geojson',
@@ -221,12 +250,14 @@ const pinnedBuildings = buildingsWithPins(pins);
           'fill-extrusion-base': 0,
           'fill-extrusion-opacity': 0.9,
         },
-      }, 'walk-line'); // slot the buildings in underneath the walking line
+      }, 'walk-route'); // slot the buildings in underneath the walking route
     };
 
-    // The walk: a dotted line between the two places picked in the "From" and "To" boxes
+    // The walk between the two places picked in the "From" and "To" boxes
     // (src/components/WalkPanel.astro sends us a "walkchange" message whenever they change).
-    let walk: { from: Point; to: Point; fromMe: boolean } | null = null;
+    // `path` is the part along the streets: a solid line, with dots from its ends to the two places.
+    // No path means there's no street route, so the whole walk is one straight dotted line.
+    let walk: { from: Point; to: Point; fromMe: boolean; path: [number, number][] | null } | null = null;
 
     // The dark street map has its colours flipped (see the CSS below), which would flip the line too,
     // so that one case uses a colour that looks right after flipping.
@@ -243,9 +274,15 @@ const pinnedBuildings = buildingsWithPins(pins);
       const source = map.getSource<maplibregl.GeoJSONSource>('walk');
       if (!source) return; // the map is still loading; it calls this again when it's ready
       const ends: [number, number][] = walk ? [[walk.from.lng, walk.from.lat], [walk.to.lng, walk.to.lat]] : [];
+      const path = walk?.path ?? null;
+      const part = (kind: 'street' | 'dots', coordinates: [number, number][]) => ({
+        type: 'Feature' as const, properties: { kind }, geometry: { type: 'LineString' as const, coordinates },
+      });
       source.setData({
         type: 'FeatureCollection',
-        features: walk ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: ends } }] : [],
+        features: !walk ? []
+          : !path ? [part('dots', ends)]
+          : [part('dots', [ends[0], path[0]]), part('street', path), part('dots', [path[path.length - 1], ends[1]])],
       });
 
       meMarker.remove();
@@ -255,15 +292,17 @@ const pinnedBuildings = buildingsWithPins(pins);
         meEl.setAttribute('aria-label', text.myLocation);
       }
       if (!moveCamera) return;
-      // Move the map so both ends are in view. No animation for readers who ask for less motion.
+      // Move the map so the whole walk is in view. No animation for readers who ask for less motion.
       const bounds = new maplibregl.LngLatBounds(ends[0], ends[0]).extend(ends[1]);
+      for (const point of path ?? []) bounds.extend(point);
       const padding = Math.min(64, el.clientWidth * 0.1); // space around the ends; less on a phone
       const camera = map.cameraForBounds(bounds, { padding, maxZoom: 17.5, bearing: map.getBearing() });
       if (!camera) return;
       map.easeTo({
         ...camera,
         // MapLibre works this out for a flat map. Tilted, near things look bigger, so step back a little.
-        zoom: (camera.zoom ?? map.getZoom()) - (is3d ? 0.4 : 0),
+        // Not on a phone: its map is taller than it is wide, so there's room to spare.
+        zoom: (camera.zoom ?? map.getZoom()) - (is3d && el.clientWidth > el.clientHeight ? 0.4 : 0),
         animate: !reducedMotion(),
       });
     };
@@ -275,20 +314,38 @@ const pinnedBuildings = buildingsWithPins(pins);
       if (map.getSource('walk')) return;
       map.addSource('walk', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({
+        id: 'walk-route',
+        type: 'line',
+        source: 'walk',
+        filter: ['==', ['get', 'kind'], 'street'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': lineColour(), 'line-width': is3d ? 7 : 6 },
+      });
+      map.addLayer({
         id: 'walk-line',
         type: 'line',
         source: 'walk',
+        filter: ['==', ['get', 'kind'], 'dots'],
         layout: { 'line-cap': 'round' },
         // Zero-length dashes with round ends make dots.
         paint: { 'line-color': lineColour(), 'line-width': is3d ? 8 : 6, 'line-dasharray': [0, 2] },
       });
-      if (is3d) addBuildings();
+      if (is3d) {
+        addStreets();
+        addBuildings();
+      }
       drawWalk(!switching);
       switching = false;
     });
     // Re-colour when the reader switches light/dark (the toggle in Base.astro announces it).
     document.addEventListener('themechange', () => {
-      if (map.getLayer('walk-line')) map.setPaintProperty('walk-line', 'line-color', lineColour());
+      for (const id of ['walk-line', 'walk-route']) {
+        if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', lineColour());
+      }
+      if (map.getLayer('streets')) {
+        map.setPaintProperty('streets', 'line-color', streetColour());
+        map.setPaintProperty('streets-edge', 'line-color', token('--line-strong'));
+      }
       if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', token('--bg'));
       if (map.getLayer('buildings-3d')) map.setPaintProperty('buildings-3d', 'fill-extrusion-color', buildingColour());
     });

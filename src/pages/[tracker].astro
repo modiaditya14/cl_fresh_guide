@@ -7,7 +7,7 @@ import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import { IS_PREVIEW } from '../config/site';
 import { SECTIONS, VISIBLE_SECTIONS } from '../config/sections';
-import { daysSince, formatDate, guideUrl, subjectUrl, placeUrl, isStale } from '../lib/content';
+import { daysSince, formatDate, guideUrl, subjectUrl, placeUrl, isStale, isWritten } from '../lib/content';
 
 export function getStaticPaths() {
   return IS_PREVIEW ? [{ params: { tracker: 'tracker' } }] : [];
@@ -38,6 +38,7 @@ for (const p of await getCollection('places')) {
   const g = gapsIn(p.body);
   const issues = issuesFor(p.data, g);
   if (!p.data.photo) issues.push('no photo');
+  if (!isWritten(p.data.tip)) issues.push('no tip');
   if (!p.data.pinVerified) issues.push('pin unverified');
   rows.push({ kind: 'Place', title: p.data.title, href: placeUrl(p), owner: p.data.owner, status: p.data.status, reviewers: p.data.reviewedBy.length, checked: p.data.lastChecked, gaps: g, issues });
 }

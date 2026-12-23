@@ -8,7 +8,7 @@ Guesses and doubtful facts in the draft pages, gathered in one place. Tick an it
 
 Facts that come from official IIT (BHU) documents aren't listed here. Their sources are in each page's `sources`.
 
-Last updated: 2026-12-09.
+Last updated: 2026-12-11.
 
 ---
 
@@ -128,4 +128,23 @@ These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and th
 **Fests** ([the-big-fests.md](src/content/guide/en/events/the-big-fests.md))
 - [ ] Fest recap template: fill in the first recap after Kashiyatra (Jan 2027)
 
-**Subjects**: CSO-101, MA-101, ME-104 and PHY-101 are still blank templates (9 gaps each). Next round of the interview.
+**Map and walking routes** (nothing here has been checked on campus yet)
+- [ ] **Doubtful:** PC Ray Hostel to LT3 (map: about 1.6 km) and to Limbdi Corner (map: about 680 m). You said both are off. Needed: the real distance or time, and the way you walk
+- [ ] Stand at the four new pins and check them: ED Hall, CSO Lab, DG Corner, Physics Lab
+- [ ] Is the Physics Department's lab the one first-years use?
+- [ ] Get `timetable.csv` from the CR. The timetable stays hidden until then
+
+**Subjects** (first drafts, 2026-12-10). Exam facts and the "common mistakes" come from 2024-26 papers on NoteFlix, so they show what exams ask, not what students say.
+- [x] Your own common mistakes: ME-104
+- [ ] Your own common mistakes: CSO-101, MA-101 and PHY-101
+- [ ] **Doubtful:** ME-104: no dashed lines in isometric drawings
+- [ ] ME-104: which lettering style is expected for labels
+- [ ] ME-104: full title and edition of the S. K. Sinha book
+- [ ] How much the exams, quizzes and labs counted for the 2026 batch in each of the four
+- [ ] **Doubtful:** MA-101 vectors and multiple integrals: in the 2016-17 booklet, but not in the 2025-26 end-sem
+- [ ] **Guess:** MA-101's other 20 marks are quizzes
+- [ ] **Doubtful:** CSO-101 files: in past course pages, but not in the 2025-26 end-sem
+- [ ] **Doubtful:** PHY-101's 20 lab marks come from one other batch's course page
+- [ ] **Guess:** ME-104 teaches AutoCAD (not in either 2025-26 end-sem)
+- [ ] **Guess:** the library has the MA-101 textbooks
+- [ ] **Decision:** is it OK to link NoteFlix? It also holds scanned textbooks, and some papers show students' names and roll numbers

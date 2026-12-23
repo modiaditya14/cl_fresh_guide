@@ -1,6 +1,6 @@
 # Freshers Guide '27 — Product Brief
 
-*v0.6 · 9 Dec 2026 · v0.5 plus the decisions from the first build session · Written to be handed to Claude Code*
+*v0.8 · 10 Dec 2026 · v0.7 plus a WhatsApp backup for club events · Written to be handed to Claude Code*
 
 **How to read this:** this brief holds every product, content, design and process decision made so far. It deliberately contains **no technology choices** (no stack, hosting, repo tooling, file formats or data schemas). Those live in the repo's `README.md`, and must stay within the requirements in section 11. Items marked *(provisional)* are proposed defaults that are not yet confirmed.
 
@@ -72,6 +72,7 @@ Quality bar: the build or publish process should catch pages missing this basic 
 - An upcoming-events calendar, a "this week" block, and a short recap page per big fest.
 - Each event is its own unit of content.
 - Clubs submit events through a form. A technical teammate acts as weekly events editor.
+- **Backup, decided 10 Dec 2026:** only if clubs refuse to submit events on the website, volunteers forward WhatsApp announcements to a bot that drafts events for the events editor to approve. See `Plan_WhatsApp_Forward_Bot.md`.
 - Official academic dates are merged into the same calendar.
 
 ## 6. Signature features for v1
@@ -151,7 +152,10 @@ My first-semester end-sems are done. The winter break (Dec 1–30) is the best b
 - Confirm the cut order, measurement and privacy approach, PDF contents, and device targets (all marked provisional above)
 - ~~"Live event updates" on the map~~ Decided 9 Dec 2026 (section 6)
 - Team roles and how contributors submit content (parked)
-- After launch: turn-by-turn walking routes on the map (v1 has only an estimated walk time and a straight dotted line)
+- Whether the WhatsApp backup for events is needed. Suggested: ask clubs by March 2027, once the submission form is live (section 5).
+- ~~Walking routes on the map~~ Decided 10 Dec 2026: in v1. Routes mainly follow the radial and ring roads. No street names on the 3D map for now.
+- ~~Class timetable~~ Decided 10 Dec 2026: the CR uploads one timetable for the whole batch, and the map page shows each class with directions. Students upload nothing.
+- After launch: turn-by-turn directions on the map (v1 draws the route and estimates the time)
 - After launch: offline use (installable app, saved map tiles)
 
 ## 14. How I'd like to work with you

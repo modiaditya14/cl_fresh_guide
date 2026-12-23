@@ -3,7 +3,7 @@ import { render } from 'astro:content';
 import Figure from '../../components/Figure.astro';
 import Article from '../../layouts/Article.astro';
 import ThisWeek from '../../components/ThisWeek.astro';
-import { getPlaces, splitId } from '../../lib/content';
+import { getPlaces, splitId, isWritten } from '../../lib/content';
 import { mapsDirectionsUrl } from '../../lib/walk';
 import { t } from '../../i18n';
 
@@ -20,11 +20,12 @@ const slug = splitId(place.id).slug;
   description={d.summary}
   crumbs={[{ label: 'Home', href: '/' }, { label: 'Map', href: '/map/' }]}
   kicker={d.category}
-  meta={d}
+  meta={{ ...d, owner: isWritten(d.owner) ? d.owner : '' }}
+  hideUnwritten
   sources={d.sources}
 >
   <Fragment slot="before">
-    <aside class="tip"><span class="tip-label">{t('tip.label')}</span><p>{d.tip}</p></aside>
+    {isWritten(d.tip) && <aside class="tip"><span class="tip-label">{t('tip.label')}</span><p>{d.tip}</p></aside>}
     <!-- No photo yet? A clearly marked placeholder shows instead (the build requires a photo before publishing). -->
     <Figure class="place-photo" src={d.photo} alt={d.photoAlt} needed={d.title} credit={d.credits} ratio="16 / 10" />
   </Fragment>

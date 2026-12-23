@@ -15,4 +15,4 @@ The Student Activity Centre (SAC) is a building for student clubs and activities
 
 [[ Which clubs and societies are based here. ]] [[ What a fresher can walk in and join, and when recruitment happens. ]]
 
-Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing.
+<!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->

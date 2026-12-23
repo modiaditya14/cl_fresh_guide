@@ -1,8 +1,9 @@
 /**
  * Walking distance and time between two points, plus the "Open in Maps" link.
  *
- * It is only an estimate: we measure the straight line between the two points,
- * then add a bit, because real paths bend. To tune it, change the two numbers below.
+ * The distance normally comes from a route along the campus streets (see route.ts).
+ * When there is no such route, we measure the straight line between the two points
+ * and add a bit, because real paths bend. To tune it, change the two numbers below.
  */
 
 /** Real paths are about this many times longer than a straight line. */
@@ -52,7 +53,7 @@ export const mapsDirectionsUrl = ({ lat, lng }: Point) =>
   `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
 
 /**
- * Google Maps walking route between two places, for the real path (our dotted line is only a direction).
+ * Google Maps walking route between two places, for turn-by-turn directions.
  * Leave `from` out for "My location": Google then starts from the reader's own position,
  * so we never put their coordinates in a link.
  */
