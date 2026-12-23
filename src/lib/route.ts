@@ -21,6 +21,16 @@ const TOO_FAR_METRES = 150;
 const MAX_DETOUR = 2.5;
 /** Less street than this means the two places are side by side, so there's no real route to show. */
 const MIN_STREET_METRES = 10;
+/** Bits of street within this many degrees of each other count as one straight step. */
+const STRAIGHT_DEGREES = 20;
+/** A step shorter than this many metres is folded into the step before it. */
+const MIN_STEP_METRES = 10;
+/** Turns smaller than this (in degrees) are "keep straight on". */
+const SLIGHT_TURN_DEGREES = 25;
+/** Turns smaller than this are "bear left or right". Bigger ones are a proper turn. */
+const SHARP_TURN_DEGREES = 60;
+/** Turns bigger than this are "turn back". */
+const BACK_TURN_DEGREES = 150;
 
 type LngLat = [number, number];
 type Street = { properties: { kind: 'main' | 'road' | 'path' }; geometry: { coordinates: LngLat[] } };
@@ -34,7 +44,7 @@ export type Streets = { corners: Point[]; pieces: Piece[]; piecesAt: Piece[][] }
 type Join = { piece: Piece; along: number; spot: Point; walkOn: number };
 
 /** `path` is the part along the streets. `metres` is the whole walk, including getting to and from the street. */
-export type Route = { path: LngLat[]; metres: number };
+export type Route = { path: LngLat[]; metres: number; steps: Step[] };
 
 /** Turns the saved street file into corners joined by pieces. Two streets meet where they share a corner. */
 export function buildStreets(file: StreetFile): Streets {
@@ -165,5 +175,64 @@ export function findRoute(streets: Streets, from: Point, to: Point): Route | nul
   const metres = distanceMetres(from, best[0]) + onStreet + distanceMetres(best[best.length - 1], to);
   if (metres > distanceMetres(from, to) * MAX_DETOUR) return null;
 
-  return { path: best.map(({ lng, lat }): LngLat => [lng, lat]), metres };
+  const path = best.map(({ lng, lat }): LngLat => [lng, lat]);
+  return { path, metres, steps: routeSteps(path) };
+}
+
+/** Which way to turn at the start of a step. */
+export type Turn = 'start' | 'straight' | 'slightLeft' | 'slightRight' | 'left' | 'right' | 'back';
+/** One instruction: turn this way, then walk `metres`. */
+export type Step = { turn: Turn; metres: number };
+
+/** Compass direction (0 = north, clockwise) of the walk from a to b. */
+function bearing(a: LngLat, b: LngLat): number {
+  const east = (b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180);
+  const north = b[1] - a[1];
+  return (Math.atan2(east, north) * 180) / Math.PI;
+}
+
+/** How far to turn from one direction to another, in degrees. Positive means right, negative means left. */
+function turnAngle(from: number, to: number): number {
+  return ((((to - from) % 360) + 540) % 360) - 180;
+}
+
+/** Turns the route into plain steps, e.g. "turn left, then walk 120 m". Small wobbles are folded in. */
+export function routeSteps(path: LngLat[]): Step[] {
+  // 1. Join neighbouring bits of street that point the same way (within STRAIGHT_DEGREES of the first bit).
+  const groups: { heading: number; metres: number }[] = [];
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1], path[i]];
+    const metres = distanceMetres({ lat: a[1], lng: a[0] }, { lat: b[1], lng: b[0] });
+    if (metres === 0) continue;
+    const heading = bearing(a, b);
+    const current = groups[groups.length - 1];
+    if (current && Math.abs(turnAngle(current.heading, heading)) < STRAIGHT_DEGREES) current.metres += metres;
+    else groups.push({ heading, metres });
+  }
+
+  // 2. A very short group is a wobble, so add its length to the group before it.
+  const merged: { heading: number; metres: number }[] = [];
+  for (const group of groups) {
+    const previous = merged[merged.length - 1];
+    if (previous && group.metres < MIN_STEP_METRES) previous.metres += group.metres;
+    else merged.push({ ...group });
+  }
+
+  // 3. Work out the turn at the start of each step.
+  const steps: Step[] = [];
+  let heading: number | null = null;
+  for (const group of merged) {
+    steps.push({ turn: heading === null ? 'start' : turnWord(turnAngle(heading, group.heading)), metres: group.metres });
+    heading = group.heading;
+  }
+  return steps;
+}
+
+/** Words for a turn of this many degrees. */
+function turnWord(degrees: number): Turn {
+  const size = Math.abs(degrees);
+  if (size < SLIGHT_TURN_DEGREES) return 'straight';
+  if (size < SHARP_TURN_DEGREES) return degrees > 0 ? 'slightRight' : 'slightLeft';
+  if (size < BACK_TURN_DEGREES) return degrees > 0 ? 'right' : 'left';
+  return 'back';
 }

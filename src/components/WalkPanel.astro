@@ -30,8 +30,18 @@ const text = {
   failed: t('walk.failed'),
   unsupported: t('walk.unsupported'),
   far: t('walk.far'),
+  stepLine: t('walk.stepLine'),
+  arrive: t('walk.arrive'),
+  turn_start: t('walk.turn.start'),
+  turn_straight: t('walk.turn.straight'),
+  turn_slightLeft: t('walk.turn.slightLeft'),
+  turn_slightRight: t('walk.turn.slightRight'),
+  turn_left: t('walk.turn.left'),
+  turn_right: t('walk.turn.right'),
+  turn_back: t('walk.turn.back'),
 };
 const openRoute = t('walk.openRoute');
+const stepsTitle = t('walk.stepsTitle');
 ---
 <section id="walk" class="walk no-print" aria-labelledby="walk-h" data-points={JSON.stringify(points)} data-text={JSON.stringify(text)} hidden>
   <h2 id="walk-h">{t('walk.title')}</h2>
@@ -61,6 +71,11 @@ const openRoute = t('walk.openRoute');
     <p id="walk-answer" class="walk-answer"></p>
     <p id="walk-note" class="walk-note"></p>
     <p id="walk-warning" class="walk-warning"></p>
+    <!-- Step-by-step directions along the streets; the script fills them in. Hidden when there's no street route. -->
+    <div id="walk-steps" class="walk-steps" hidden>
+      <h3>{stepsTitle}</h3>
+      <ol id="walk-steps-list"></ol>
+    </div>
     <!-- Opens Google Maps in a new tab; the address is filled in by the script below. -->
     <a id="walk-gmaps" class="btn walk-gmaps" href="#" target="_blank" rel="noopener noreferrer" hidden>{openRoute}</a>
   </div>
@@ -82,6 +97,8 @@ const openRoute = t('walk.openRoute');
     const note = document.getElementById('walk-note')!;
     const warning = document.getElementById('walk-warning')!;
     const gmaps = document.getElementById('walk-gmaps') as HTMLAnchorElement;
+    const stepsBox = document.getElementById('walk-steps')!;
+    const stepsList = document.getElementById('walk-steps-list')!;
 
     const distanceText = (metres: number) => {
       const { value, unit } = roundDistance(metres);
@@ -100,8 +117,26 @@ const openRoute = t('walk.openRoute');
       note.textContent = message;
       warning.textContent = '';
       gmaps.hidden = true;
+      stepsBox.hidden = true;
       line = null;
       tellMap();
+    };
+
+    // Step-by-step directions beside the map. Shown only when there's a street route to follow.
+    const showSteps = (route: Route | null, placeName: string) => {
+      stepsList.replaceChildren();
+      stepsBox.hidden = !route;
+      if (!route) return;
+      for (const step of route.steps) {
+        const item = document.createElement('li');
+        item.textContent = text.stepLine
+          .replace('{turn}', text[`turn_${step.turn}`])
+          .replace('{distance}', distanceText(step.metres));
+        stepsList.append(item);
+      }
+      const arrived = document.createElement('li');
+      arrived.textContent = text.arrive.replace('{place}', placeName);
+      stepsList.append(arrived);
     };
 
     // The campus streets: downloaded the first time a walk is picked, then kept.
@@ -135,6 +170,7 @@ const openRoute = t('walk.openRoute');
       // "My location": no start in the link, so Google uses the reader's own position.
       gmaps.href = mapsRouteUrl(end, fromMe ? undefined : start);
       gmaps.hidden = false;
+      showSteps(route, to.options[to.selectedIndex]?.text ?? '');
       line = { from: start, to: end, fromMe, path: route ? route.path : null };
       tellMap();
     };
@@ -230,4 +266,10 @@ const openRoute = t('walk.openRoute');
   .walk-warning { font-size: 1rem; font-weight: 650; }
   .walk-result .walk-gmaps { margin-top: var(--space-3); }
   .walk-gmaps[hidden] { display: none; }
+
+  .walk-steps { margin-top: var(--space-3); }
+  .walk-steps[hidden] { display: none; }
+  .walk-steps h3 { margin: 0 0 var(--space-2); font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .walk-steps ol { margin: 0; padding-left: 1.4rem; font-size: 1rem; line-height: 1.5; }
+  .walk-steps li { margin: 0 0 var(--space-1); }
 </style>

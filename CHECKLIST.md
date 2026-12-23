@@ -57,7 +57,7 @@ File: [src/content/guide/en/money/monthly-budget.md](src/content/guide/en/money/
 - [ ] **Guess:** e-rickshaws inside BHU cost ₹10–20
 - [ ] **Guess:** the Lanka to Godowlia fare (not written in yet)
 - [ ] **Guess:** whether you need an account at the campus SBI (for scholarships, refunds)
-- [ ] **Decision:** when, or whether, to publish this page
+- [x] **Decision (2026-12-23):** stays hidden (`hidden: true`) for now
 
 ## D. How clubs recruit
 File: [src/content/guide/en/clubs/how-clubs-recruit.md](src/content/guide/en/clubs/how-clubs-recruit.md)
@@ -147,4 +147,4 @@ These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and th
 - [ ] **Doubtful:** PHY-101's 20 lab marks come from one other batch's course page
 - [ ] **Guess:** ME-104 teaches AutoCAD (not in either 2025-26 end-sem)
 - [ ] **Guess:** the library has the MA-101 textbooks
-- [ ] **Decision:** is it OK to link NoteFlix? It also holds scanned textbooks, and some papers show students' names and roll numbers
+- [x] **Decision (2026-12-23):** NoteFlix is linked from the subject pages. Note: it also holds scanned textbooks, and some papers show students' names and roll numbers
