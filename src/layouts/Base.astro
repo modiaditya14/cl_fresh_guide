@@ -10,6 +10,7 @@ import { VISIBLE_SECTIONS } from '../config/sections';
 import { t } from '../i18n';
 import { formatDate } from '../lib/content';
 import LogoMark from '../components/LogoMark.astro';
+import PwaSetup from '../components/PwaSetup.astro';
 
 interface Props {
   title: string;
@@ -41,6 +42,7 @@ const tools = [
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <!-- Browser bar colour. The page background in each theme (--bg in global.css); the two scripts below swap it. -->
     <meta name="theme-color" content="#112b4a" data-light="#e8f0f8" data-dark="#112b4a" />
     <meta property="og:title" content={fullTitle} />
@@ -122,6 +124,7 @@ const tools = [
           <div class="footer-note">
             <p><strong>{SITE.name}</strong>. {t('footer.independent')}</p>
             <p class="muted small">{t('footer.updated')}: {builtOn}<br />Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
+            <PwaSetup />
           </div>
         </div>
         <p class="made-by small muted">{t('footer.madeBy')}</p>

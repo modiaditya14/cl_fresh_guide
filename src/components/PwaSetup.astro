@@ -1,0 +1,93 @@
+---
+/**
+ * Makes FreshKit installable and offline-ready.
+ * - Registers the service worker (public/sw.js), except in `npm run dev`.
+ * - Shows "Install" on Android when the browser allows it.
+ * - Shows the iPhone steps (iPhone has no install button).
+ * - Shows "A newer version is ready. Reload" when the site has been updated.
+ * Text lives in src/i18n/en.json.
+ */
+import { t } from '../i18n';
+---
+<div class="pwa-update" hidden role="status">
+  <span>{t('pwa.updated')}</span>
+  <button type="button" class="pwa-reload">{t('pwa.reload')}</button>
+</div>
+<p class="pwa-install-row" hidden>
+  <button type="button" class="pwa-install-btn">{t('pwa.install')}</button>
+</p>
+<p class="pwa-ios muted small" hidden>{t('pwa.iosHint')}</p>
+
+<script>
+  type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> };
+
+  const updateBox = document.querySelector<HTMLElement>('.pwa-update');
+  const installRow = document.querySelector<HTMLElement>('.pwa-install-row');
+  const installBtn = document.querySelector<HTMLButtonElement>('.pwa-install-btn');
+  const iosHint = document.querySelector<HTMLElement>('.pwa-ios');
+  const reloadBtn = document.querySelector<HTMLButtonElement>('.pwa-reload');
+
+  // iPhone Safari has no install prompt, so show the steps instead.
+  // Hide everything once the app is already installed (opened from the home screen).
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isInstalled = matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (isIos && !isInstalled && iosHint) iosHint.hidden = false;
+
+  // Android and desktop Chrome: keep the install event, and show our own button.
+  let deferredPrompt: InstallEvent | null = null;
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredPrompt = event as InstallEvent;
+    if (installRow && !isInstalled) installRow.hidden = false;
+  });
+  installBtn?.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    await deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    if (installRow) installRow.hidden = true;
+  });
+
+  // Service worker: register it, and offer the reload when a new version waits.
+  if ('serviceWorker' in navigator && !import.meta.env.DEV) {
+    // If there was no worker yet, the first activation should not reload the page.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloading) {
+        reloading = true;
+        location.reload();
+      }
+    });
+
+    navigator.serviceWorker.register('/sw.js').then((registration) => {
+      const offerUpdate = () => { if (updateBox) updateBox.hidden = false; };
+      if (registration.waiting && hadController) offerUpdate();
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing;
+        worker?.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && hadController) offerUpdate();
+        });
+      });
+      reloadBtn?.addEventListener('click', () => {
+        registration.waiting?.postMessage('SKIP_WAITING');
+      });
+    }).catch(() => { /* Not fatal: the site still works online without it. */ });
+  }
+</script>
+
+<style>
+  .pwa-install-row { margin: var(--space-2) 0 0; }
+  .pwa-install-btn, .pwa-reload {
+    font: inherit; font-weight: 600; min-height: var(--tap); padding: 0 1rem;
+    border-radius: var(--pill); border: 1px solid var(--accent); background: var(--accent); color: var(--bg); cursor: pointer;
+  }
+  .pwa-ios { margin: var(--space-2) 0 0; }
+  .pwa-update {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    display: flex; gap: 1rem; align-items: center; justify-content: center; flex-wrap: wrap;
+    padding: 0.75rem var(--gutter); background: var(--accent-wash); color: var(--ink);
+    border-top: var(--rule-firm);
+  }
+  .pwa-update:not([hidden]) { display: flex; }
+</style>
