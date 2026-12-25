@@ -1,7 +1,9 @@
 ---
 import { render } from 'astro:content';
 import Article from '../../layouts/Article.astro';
-import { getSubjects, splitId } from '../../lib/content';
+import { getExperiences, getSubjects, splitId } from '../../lib/content';
+import { SHOW_CONTRIBUTE } from '../../config/site';
+import { t } from '../../i18n';
 
 export async function getStaticPaths() {
   return (await getSubjects()).map((s) => ({ params: { slug: splitId(s.id).slug }, props: { subject: s } }));
@@ -9,14 +11,44 @@ export async function getStaticPaths() {
 const { subject } = Astro.props;
 const { Content } = await render(subject);
 const d = subject.data;
+const experiences = await Promise.all(
+  (await getExperiences(subject.id)).map(async (e) => ({ ...e.data, Body: (await render(e)).Content })),
+);
 ---
 <Article
   title={`${d.code} ${d.title}`}
-  crumbs={[{ label: 'Home', href: '/' }, { label: 'Subject explorer', href: '/subjects/' }]}
-  kicker={`Semester ${d.semester} · ${d.credits} credits${d.ltp ? ` · L-T-P ${d.ltp}` : ''}`}
+  crumbs={[{ label: t('nav.home'), href: '/' }, { label: t('subjects.title'), href: '/subjects/' }]}
+  kicker={[
+    d.branch,
+    t('subjects.semester').replace('{n}', String(d.semester)),
+    d.credits && t('subjects.credits').replace('{n}', String(d.credits)),
+    d.ltp && `L-T-P ${d.ltp}`,
+  ].filter(Boolean).join(' · ')}
   meta={d}
   sources={d.sources}
 >
   <Content />
   {d.contributors.length > 0 && <p class="small muted">With experiences from {d.contributors.join(', ')}.</p>}
+  {experiences.length > 0 && (
+    <Fragment>
+      <h2 id="from-seniors">{t('experiences.title')}</h2>
+      <p class="small muted">{t('experiences.note')}</p>
+      {experiences.map((e) => (
+        <section class="experience box">
+          <p class="small">
+            <span class="tag tag--accent">{t('experiences.tag')}</span>
+            <strong>{e.name ?? t('experiences.anonymous')}</strong>
+            <span class="muted">· {e.branch} · {t('experiences.batch').replace('{n}', String(e.batch))}</span>
+          </p>
+          <e.Body />
+        </section>
+      ))}
+    </Fragment>
+  )}
+  {SHOW_CONTRIBUTE && <p class="no-print"><a class="btn" href={`/contribute/?subject=${splitId(subject.id).slug}`}>{t('experiences.add')}</a></p>}
 </Article>
+
+<style>
+  .experience { margin-bottom: var(--space-3); overflow-wrap: anywhere; }
+  .experience .tag { margin-right: var(--space-2); }
+</style>

@@ -30,12 +30,14 @@ Run `npm run build` and `npm run check` before saying a content or code change i
   - `subjects/en/<code>.md`: subject explorer pages
   - `places/en/<place>.md`: map places
   - `events/<yyyy-mm-dd>-<name>.md`: one event per file
+  - `experiences/en/<name>.md`: seniors' own experiences, shown only with `approved: true`
   - `academic-calendar.yaml`: official academic dates
 - **Schemas** live in `src/content.config.ts`. They are the rules every content file must follow. Change them only with a reason, and say so in the PR.
 - **Config**:
   - `src/config/sections.ts`: section ids, timeline ids, place categories. **Never rename a section id once pages are live**, because it is part of the URL.
   - `src/config/site.ts`: launch switches (`indexable`, `feedbackFormUrl`, `goatcounterCode`, `staleAfterDays`).
   - `src/i18n/en.json`: interface text (buttons, labels). Put UI wording here, not hard-coded in components.
+- **Senior sign-in**: `worker/index.ts` answers `/api/*` only (Google sign-in, submissions in Cloudflare D1). Pages: `/contribute/` and `/review/`. Setup: `SIGNIN_SETUP.md`. Nothing from the database is shown on the site. `contributionsOpen` in `site.ts` shows the buttons to readers. Subjects are listed only with `listed: true`; others are found by search.
 - **Layouts and components**: `src/layouts/`, `src/components/`. Styles in `src/styles/global.css`.
 - **Draft / preview / live**: `SITE.showDrafts` (in `site.ts`) is currently `true`, so the live build also shows drafts; set it to `false` once pages are reviewed, and the live build shows only `status: published` pages. Source links are no longer shown on pages (the unofficial-guide decision). `IS_PREVIEW` (`PUBLIC_PREVIEW=true` or dev mode) shows everything, adds a DRAFT banner, `noindex`, and the `/tracker/` page. Cloudflare Pages sets `CF_PAGES_BRANCH`, and any non-`main` branch becomes a preview.
 

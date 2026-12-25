@@ -1,37 +1,99 @@
 ---
-/** Subject explorer: every first-year course, by semester. */
+/**
+ * Subject explorer: listed subjects by semester, plus a search box that also finds
+ * the unlisted ones (other branches, later years).
+ */
 import Base from '../../layouts/Base.astro';
 import StageList from '../../components/StageList.astro';
 import { getSubjects, subjectUrl } from '../../lib/content';
 import { sectionById } from '../../config/sections';
+import { SHOW_CONTRIBUTE } from '../../config/site';
+import { t } from '../../i18n';
 
 const subjects = await getSubjects();
-const stages = ([1, 2] as const).map((sem) => ({
-  label: `Semester ${sem}`,
-  pages: subjects
+const listed = subjects.filter((s) => s.data.listed);
+const semesters = [...new Set([1, 2, ...listed.map((s) => s.data.semester)])].sort((a, b) => a - b);
+const metaFor = (s: (typeof subjects)[number]) =>
+  [
+    s.data.credits && t('subjects.credits').replace('{n}', String(s.data.credits)),
+    s.data.ltp && `L-T-P ${s.data.ltp}`,
+  ].filter(Boolean).join(' · ');
+const stages = semesters.map((sem) => ({
+  label: t('subjects.semester').replace('{n}', String(sem)),
+  pages: listed
     .filter((s) => s.data.semester === sem)
-    .map((s) => ({
-      href: subjectUrl(s),
-      title: `${s.data.code} ${s.data.title}`,
-      meta: `${s.data.credits} credits${s.data.ltp ? ` · L-T-P ${s.data.ltp}` : ''}`,
-      status: s.data.status,
-    })),
+    .map((s) => ({ href: subjectUrl(s), title: `${s.data.code} ${s.data.title}`, meta: metaFor(s), status: s.data.status })),
 }));
 ---
-<Base title="Subject explorer" description="Course-by-course common mistakes in first-year CSE at IIT (BHU), and how to avoid them.">
+<Base title={t('subjects.title')} description="Course-by-course common mistakes at IIT (BHU), and how to avoid them.">
   <div class="blueprint">
     <div class="wrap page-top">
       <p class="kicker"><a href="/academics/">{sectionById('academics')!.title}</a></p>
-      <h1>Subject explorer</h1>
-      <p class="lede">Every first-year course gets the same four questions: what it covers, the mistakes people make, how to avoid each one, and where to get help.</p>
+      <h1>{t('subjects.title')}</h1>
+      <p class="lede">{t('subjects.lede')}</p>
     </div>
   </div>
   <div class="wrap">
-    <p class="note">We describe course-level patterns only. No professor is named or rated here.</p>
-    <StageList stages={stages} />
+    <p class="note">{t('subjects.note')}</p>
+
+    <div class="search" hidden>
+      <label for="subject-search">{t('subjects.search')}</label>
+      <input id="subject-search" type="search" autocomplete="off" aria-describedby="subject-search-hint" />
+      <p id="subject-search-hint" class="small muted">{t('subjects.searchHint')}</p>
+      <ul class="results" hidden>
+        {subjects.map((s) => (
+          <li data-text={`${s.data.code} ${s.data.code.replace('-', '')} ${s.data.title} ${s.data.branch ?? ''}`.toLowerCase()}>
+            <a href={subjectUrl(s)}>
+              <strong>{s.data.code} {s.data.title}</strong>
+              <span class="small muted">{[s.data.branch, t('subjects.semester').replace('{n}', String(s.data.semester)), metaFor(s)].filter(Boolean).join(' · ')}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p class="no-results muted" role="status" hidden>{t('subjects.noResults')}</p>
+    </div>
+
+    <div class="browse">
+      <StageList stages={stages} />
+    </div>
+    {SHOW_CONTRIBUTE && <p class="add"><a class="btn" href="/contribute/">{t('experiences.add')}</a></p>}
   </div>
 </Base>
 
+<script>
+  // The list is already in the page, so searching works offline and costs no data.
+  const box = document.querySelector<HTMLElement>('.search')!;
+  const input = box.querySelector('input')!;
+  const results = box.querySelector<HTMLElement>('.results')!;
+  const browse = document.querySelector<HTMLElement>('.browse')!;
+  const none = box.querySelector<HTMLElement>('.no-results')!;
+  box.hidden = false;
+
+  const search = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let found = 0;
+    results.querySelectorAll<HTMLElement>('li').forEach((li) => {
+      const match = words.every((w) => li.dataset.text!.includes(w));
+      li.hidden = !match;
+      if (match) found++;
+    });
+    const searching = words.length > 0;
+    results.hidden = !searching || found === 0;
+    none.hidden = !searching || found > 0;
+    browse.hidden = searching;
+  };
+  input.addEventListener('input', search);
+  search(); // the browser may keep what was typed when you come back
+</script>
+
 <style>
-  .note { margin: var(--space-2) 0 var(--space-5); max-width: 40rem; padding-left: var(--space-3); border-left: 3px solid var(--accent); color: var(--muted); font-size: 0.95rem; }
+  .note { margin: var(--space-2) 0 var(--space-4); max-width: 40rem; padding-left: var(--space-3); border-left: 3px solid var(--accent); color: var(--muted); font-size: 0.95rem; }
+  .search { max-width: 40rem; margin-bottom: var(--space-5); }
+  .search label { display: block; font-weight: 650; margin-bottom: var(--space-1); }
+  .search p { margin: var(--space-1) 0 var(--space-2); }
+  .results { list-style: none; margin: 0; padding: 0 var(--space-3); background: var(--surface); border: var(--rule); border-radius: var(--radius); }
+  .results li:not([hidden]) ~ li:not([hidden]) { border-top: var(--rule); } /* lines only between matches */
+  .results a { display: grid; gap: 0.15rem; padding: 0.7rem 0; color: var(--ink); text-decoration: none; line-height: 1.4; }
+  .results a:hover strong { text-decoration: underline; text-decoration-color: var(--accent); }
+  .add { margin-top: var(--space-4); }
 </style>

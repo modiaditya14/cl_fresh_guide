@@ -1,0 +1,163 @@
+---
+/**
+ * For the editor: read what seniors sent, approve or reject it, and copy the finished file.
+ * Not linked for readers. The server only answers admins (ADMIN_EMAILS), whoever opens the page.
+ */
+import Base from '../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+import { splitId } from '../../lib/content';
+import { t } from '../../i18n';
+
+// code → file name, for every subject that already has a file (so an entry becomes an experience, not a new subject).
+const existing = Object.fromEntries((await getCollection('subjects')).map((s) => [s.data.code, splitId(s.id).slug]));
+const words = Object.fromEntries(
+  (['approve', 'reject', 'delete', 'confirmDelete', 'file', 'copy', 'copied', 'newSubject', 'experience', 'anonymous', 'failed', 'makeFile', 'covers'] as const)
+    .map((key) => [key, t(`review.${key}`)]),
+);
+const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistakes'), assessed: t('contribute.assessed'), help: t('contribute.help') };
+---
+<Base title={t('review.title')} noindex>
+  <div class="wrap page-top">
+    <h1>{t('review.title')}</h1>
+    <p class="lede">{t('review.intro')}</p>
+  </div>
+
+  <div class="wrap account" data-existing={JSON.stringify(existing)} data-words={JSON.stringify(words)} data-fields={JSON.stringify(fieldNames)}>
+    <p class="muted" data-state="loading">{t('account.loading')}</p>
+    <p class="box" data-state="off" hidden>{t('account.off')}</p>
+    <p class="box box--warn" data-error="domain" role="alert" hidden>{t('account.errorDomain')}</p>
+    <p class="box box--warn" data-error="signin" role="alert" hidden>{t('account.errorSignin')}</p>
+
+    <div data-state="out" hidden>
+      <p><a class="btn btn--solid" href="/api/auth/login?next=/review/">{t('account.signIn')}</a></p>
+    </div>
+
+    <div data-state="in" hidden>
+      <p class="who small">
+        <span>{t('account.signedInAs')} <strong data-email></strong></span>
+        <button type="button" class="link" data-signout>{t('account.signOut')}</button>
+      </p>
+      <p class="box" data-not-admin hidden>{t('review.notAdmin')}</p>
+      <div data-queue hidden>
+        <p class="tabs">
+          <button type="button" class="btn" data-status="pending" aria-pressed="true">{t('review.pending')}</button>
+          <button type="button" class="btn" data-status="approved" aria-pressed="false">{t('review.approved')}</button>
+          <button type="button" class="btn" data-status="rejected" aria-pressed="false">{t('review.rejected')}</button>
+        </p>
+        <p class="muted" data-empty hidden>{t('review.empty')}</p>
+        <p class="box box--warn" data-failed role="alert" hidden>{t('review.failed')}</p>
+        <ul class="entries" data-entries></ul>
+      </div>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { $, $$, loadAccount } from '../../lib/account';
+  import { submissionFile, type Submission } from '../../lib/submissionFile';
+
+  interface Entry { id: number; email: string; created_at: number; status: string; data: Submission }
+
+  const root = $('[data-existing]');
+  const existing: Record<string, string> = JSON.parse(root.dataset.existing!);
+  const words: Record<string, string> = JSON.parse(root.dataset.words!);
+  const fields: Record<string, string> = JSON.parse(root.dataset.fields!);
+  let status = 'pending';
+
+  // Everything people typed goes in as text, never as HTML.
+  const make = (tag: string, text = '', className = '') => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  };
+  const button = (label: string, onClick: (b: HTMLButtonElement) => void, className = 'btn') => {
+    const b = make('button', label, className) as HTMLButtonElement;
+    b.type = 'button';
+    b.addEventListener('click', () => onClick(b));
+    return b;
+  };
+
+  async function act(id: number, action: string) {
+    const reply = await fetch(`/api/admin/submissions/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) }).catch(() => null);
+    $('[data-failed]').hidden = !!reply?.ok;
+    return !!reply?.ok;
+  }
+
+  function showFile(card: HTMLElement, entry: Entry) {
+    card.querySelector('.file')?.remove();
+    const file = submissionFile(entry.data, entry.id, existing[entry.data.code], new Date().toISOString().slice(0, 10));
+    const box = make('div', '', 'file');
+    const path = make('p', `${words.file} `, 'small');
+    path.append(make('code', file.path));
+    const text = document.createElement('textarea');
+    text.readOnly = true;
+    text.rows = 14;
+    text.value = file.content;
+    text.setAttribute('aria-label', file.path);
+    const copy = button(words.copy, async (b) => {
+      text.select();
+      await navigator.clipboard.writeText(file.content).then(() => (b.textContent = words.copied), () => {});
+    }, 'btn btn--solid');
+    box.append(path, text, copy);
+    card.append(box);
+  }
+
+  function cardFor(entry: Entry) {
+    const s = entry.data;
+    const card = make('li', '', 'entry box');
+    const kind = existing[s.code] ? words.experience : words.newSubject;
+    card.append(
+      make('h2', `${s.code} ${s.title}`),
+      make('p', `${kind} · ${s.branch} · ${s.batch} · ${s.name || words.anonymous} · ${entry.email} · ${new Date(entry.created_at * 1000).toLocaleDateString('en-IN')}`, 'small muted'),
+    );
+    for (const [key, label] of Object.entries(fields)) {
+      const value = s[key as keyof Submission];
+      if (value) card.append(make('h3', label), make('p', String(value), 'typed'));
+    }
+
+    const actions = make('p', '', 'actions');
+    if (entry.status === 'pending') {
+      actions.append(
+        button(words.approve, async () => {
+          if (!(await act(entry.id, 'approve'))) return;
+          actions.remove();
+          showFile(card, entry);
+        }, 'btn btn--solid'),
+        button(words.reject, async () => { if (await act(entry.id, 'reject')) card.remove(); }),
+      );
+    }
+    if (entry.status === 'approved') actions.append(button(words.makeFile, () => showFile(card, entry)));
+    // Deleting can't be undone, so it takes a second tap.
+    actions.append(button(words.delete, async (b) => {
+      if (b.textContent !== words.confirmDelete) return void (b.textContent = words.confirmDelete);
+      if (await act(entry.id, 'delete')) card.remove();
+    }));
+    card.append(actions);
+    return card;
+  }
+
+  async function load() {
+    const reply = await fetch(`/api/admin/submissions?status=${status}`).catch(() => null);
+    $('[data-failed]').hidden = !!reply?.ok;
+    if (!reply?.ok) return;
+    const { submissions } = (await reply.json()) as { submissions: Entry[] };
+    $('[data-entries]').replaceChildren(...submissions.map(cardFor));
+    $('[data-empty]').hidden = submissions.length > 0;
+  }
+
+  $$('[data-status]').forEach((tab) =>
+    tab.addEventListener('click', () => {
+      status = tab.dataset.status!;
+      $$('[data-status]').forEach((other) => other.setAttribute('aria-pressed', String(other === tab)));
+      load();
+    }),
+  );
+
+  loadAccount().then((me) => {
+    if (!me.signedIn) return;
+    $('[data-not-admin]').hidden = !!me.admin;
+    $('[data-queue]').hidden = !me.admin;
+    if (me.admin) load();
+  });
+</script>

@@ -8,6 +8,7 @@
  * Folder layout:
  *   src/content/guide/en/<section>/<page>.md   guide pages
  *   src/content/subjects/en/<code>.md          subject explorer
+ *   src/content/experiences/en/<name>.md       what seniors said about a subject
  *   src/content/places/en/<place>.md           map places
  *   src/content/events/<yyyy-mm-dd>-<name>.md  events (one file each)
  *   src/content/academic-calendar.yaml         official dates
@@ -72,15 +73,43 @@ const subjects = defineCollection({
   schema: z
     .object({
       ...pageBase,
-      code: z.string().regex(/^[A-Z]{2,4}-\d{3}[A-Z]?$/, 'Course code like MA-101 or EO-202N'),
-      semester: z.union([z.literal(1), z.literal(2)]),
-      credits: z.number().positive(),
+      code: z.string().regex(/^[A-Z]{2,5}-\d{3}[A-Z]?$/, 'Course code like MA-101 or EO-202N'),
+      semester: z.number().int().min(1).max(10),
+      credits: z.number().positive().optional(),
+      /** Which branch takes it, for subjects outside the CSE first year. */
+      branch: z.string().optional(),
+      /**
+       * true: shown in the Subject explorer list. false (the default): only found by searching.
+       * Set true for CSE first-year subjects.
+       */
+      listed: z.boolean().default(false),
+      /** Shows the "Opinion" tag: for pages that are mostly one person's experience. */
+      opinion: z.boolean().default(false),
       /** Lecture-Tutorial-Practical hours, e.g. "3-1-2" */
       ltp: z.string().regex(/^\d-\d-\d$/).optional(),
       /** Seniors and friends whose experience went into this page. */
       contributors: z.array(z.string()).default([]),
     })
     .superRefine(requireReviewWhenPublished),
+});
+
+/**
+ * A senior's own experience of a subject. Submitted on /contribute/, approved by the
+ * editor, then saved here. Only `approved: true` entries appear on the site.
+ */
+const experiences = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/experiences' }),
+  schema: z.object({
+    /** "en/" plus the subject's file name, e.g. "en/ma-101". */
+    subject: reference('subjects'),
+    /** The year the senior joined. */
+    batch: z.number().int().min(2000).max(2100),
+    branch: z.string().min(2),
+    /** Only if they asked to be credited. */
+    name: z.string().optional(),
+    approved: z.boolean().default(false),
+    addedOn: z.coerce.date(),
+  }),
 });
 
 const places = defineCollection({
@@ -162,4 +191,4 @@ const academicDates = defineCollection({
   }),
 });
 
-export const collections = { guide, subjects, places, events, academicDates };
+export const collections = { guide, subjects, experiences, places, events, academicDates };

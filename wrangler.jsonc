@@ -2,8 +2,27 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cl-fresh-guide",
   "compatibility_date": "2026-12-09",
+  // The small server for senior sign-in and submissions. It only answers /api/*.
+  "main": "./worker/index.ts",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
+  "vars": {
+    // Who can sign in: the part after @ in an institute email. Comma-separated.
+    // Empty means only ADMIN_EMAILS can sign in. See SIGNIN_SETUP.md.
+    "ALLOWED_EMAIL_DOMAINS": "itbhu.ac.in,iitbhu.ac.in"
+  },
+  // The database for submissions (SIGNIN_SETUP.md, step 1).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "freshkit-submissions",
+      "database_id": "1515b93b-ac57-4f93-a8ab-e76611107774"
+    }
+  ],
   "previews": {}
 }

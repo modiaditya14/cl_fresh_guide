@@ -4,7 +4,7 @@
 export const SITE: {
   name: string; shortName: string; tagline: string; edition: string; url: string;
   indexable: boolean; feedbackFormUrl: string; goatcounterCode: string; staleAfterDays: number;
-  mapView: 'osm' | '3d'; showDrafts: boolean;
+  mapView: 'osm' | '3d'; showDrafts: boolean; contributionsOpen: boolean;
 } = {
   /** Working title. The public name is decided by Phase 2. */
   name: 'FreshKit',
@@ -40,8 +40,16 @@ export const SITE: {
    * so only reviewed pages go out.
    */
   showDrafts: true,
+
+  /**
+   * Shows the "Add your experience" buttons to readers. Flip to true once sign-in
+   * is set up (SIGNIN_SETUP.md). Preview builds and `npm run dev` always show them.
+   */
+  contributionsOpen: false,
 };
 
 /** True on preview builds and in `npm run dev`: drafts become visible. */
 export const IS_PREVIEW =
   import.meta.env.PUBLIC_PREVIEW === 'true' || import.meta.env.DEV;
+
+export const SHOW_CONTRIBUTE = SITE.contributionsOpen || IS_PREVIEW;

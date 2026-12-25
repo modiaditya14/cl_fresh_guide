@@ -10,7 +10,7 @@
 // IMPORTANT: the browser updates this worker only when THIS FILE changes byte by byte.
 // When you change the caching rules here, bump CACHE_NAME below.
 
-const CACHE_NAME = 'freshkit-v1';
+const CACHE_NAME = 'freshkit-v2';
 const PRECACHE = ['/', '/offline/', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -39,6 +39,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // leave other websites alone
+  if (url.pathname.startsWith('/api/')) return; // sign-in and submissions are never saved
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirstPage(request));

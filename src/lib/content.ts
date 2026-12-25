@@ -45,6 +45,19 @@ export async function getSubjects(lang = 'en') {
   return all.sort((a, b) => a.data.semester - b.data.semester || a.data.code.localeCompare(b.data.code));
 }
 
+/** Approved experiences for one subject, newest batch first. */
+export async function getExperiences(subjectId: string) {
+  const all = await getCollection('experiences');
+  const known = new Set((await getCollection('subjects')).map((s) => s.id));
+  for (const e of all) {
+    // Stop the build on a typo, or the entry would silently never appear.
+    if (!known.has(e.data.subject.id)) throw new Error(`experiences/${e.id}: there is no subject "${e.data.subject.id}".`);
+  }
+  return all
+    .filter((e) => e.data.approved && e.data.subject.id === subjectId)
+    .sort((a, b) => b.data.batch - a.data.batch || a.id.localeCompare(b.id));
+}
+
 export async function getPlaces(lang = 'en') {
   const all = await getCollection('places', (e) => isVisible(e.data.status) && splitId(e.id).lang === lang);
   return all.sort((a, b) => a.data.title.localeCompare(b.data.title));

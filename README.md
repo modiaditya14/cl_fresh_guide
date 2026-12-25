@@ -5,6 +5,7 @@ The website is the source of truth. The PDF is generated from the same content.
 
 - **Product decisions:** [Freshers_Guide_27_Product_Brief.md](Freshers_Guide_27_Product_Brief.md)
 - **How to write and edit content:** [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Senior sign-in and reviewing what they send:** [SIGNIN_SETUP.md](SIGNIN_SETUP.md)
 
 ## Run it on your computer
 
@@ -23,6 +24,8 @@ npm run build:preview  # preview build: drafts visible, plus /tracker/
 |---|---|
 | Guide pages | `src/content/guide/en/<section>/<page>.md` |
 | Subject explorer | `src/content/subjects/en/<code>.md` |
+| Seniors' experiences (approved) | `src/content/experiences/en/<name>.md` |
+| Sign-in and submissions server | `worker/index.ts` |
 | Map places | `src/content/places/en/<place>.md` |
 | Class timetable (the CR's file) | `src/content/timetable.csv` |
 | Events (one file each) | `src/content/events/<yyyy-mm-dd>-<name>.md` |

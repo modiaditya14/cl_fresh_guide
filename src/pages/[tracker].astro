@@ -32,7 +32,7 @@ for (const p of await getCollection('guide', (e) => !e.data.hidden)) {
 }
 for (const s of await getCollection('subjects')) {
   const g = gapsIn(s.body);
-  rows.push({ kind: `Subject · Sem ${s.data.semester}`, title: `${s.data.code} ${s.data.title}`, href: subjectUrl(s), owner: s.data.owner, status: s.data.status, reviewers: s.data.reviewedBy.length, checked: s.data.lastChecked, gaps: g, issues: issuesFor(s.data, g) });
+  rows.push({ kind: `Subject · Sem ${s.data.semester}${s.data.listed ? '' : ' · unlisted'}`, title: `${s.data.code} ${s.data.title}`, href: subjectUrl(s), owner: s.data.owner, status: s.data.status, reviewers: s.data.reviewedBy.length, checked: s.data.lastChecked, gaps: g, issues: issuesFor(s.data, g) });
 }
 for (const p of await getCollection('places')) {
   const g = gapsIn(p.body);

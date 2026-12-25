@@ -39,6 +39,12 @@ sources:
 
 Subject pages always use the same four headings: *What the course covers*, *Common mistakes, and how to avoid each*, *How it's assessed*, *Where to get help*. Copy an existing subject file to start a new one.
 
+## Seniors: sharing experiences
+
+Seniors from any branch don't need to edit files. They sign in on `/contribute/` and fill in a form, for an existing subject or a new one. The editor reads each entry on `/review/` before it goes anywhere (see [SIGNIN_SETUP.md](SIGNIN_SETUP.md)).
+
+A new subject built from one senior's entry is marked `opinion: true`. Subjects show in the Subject explorer list only with `listed: true` (the CSE first-year ones). All others are found by searching.
+
 ## Margin notes: "Senior's tip"
 
 To add a tip that shows up as a note in the page margin, start a paragraph with **Senior's tip:** (or **Tip:**):

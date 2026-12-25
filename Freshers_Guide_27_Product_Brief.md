@@ -1,6 +1,6 @@
 # Freshers Guide '27 — Product Brief
 
-*v0.8 · 10 Dec 2026 · v0.7 plus a WhatsApp backup for club events · Written to be handed to Claude Code*
+*v0.9 · 24 Dec 2026 · v0.8 plus senior sign-in and contributions from any branch · Written to be handed to Claude Code*
 
 **How to read this:** this brief holds every product, content, design and process decision made so far. It deliberately contains **no technology choices** (no stack, hosting, repo tooling, file formats or data schemas). Those live in the repo's `README.md`, and must stay within the requirements in section 11. Items marked *(provisional)* are proposed defaults that are not yet confirmed.
 
@@ -20,6 +20,7 @@ A free website and a PDF that help first-year B.Tech CSE students get through th
 ## 2. Audience and scope
 
 - **Audience:** incoming 4-year B.Tech CSE students only. Not IDD, and not other branches. Other branches are a possible stretch goal for v2.
+- **Contributors (decided 24 Dec 2026):** seniors from any branch can add experiences and subjects. Subjects outside the CSE first-year set are not listed by default, but search finds them.
 - **Moment of use:** v1 is for students once they have arrived, starting after hostel reporting, registration and induction.
 - **Out of v1:** JoSAA, branch choice, packing, documents, getting to Varanasi (all the before-admission and pre-arrival material goes to v2).
 
@@ -97,8 +98,8 @@ The offline app is not in v1. The map matters more than offline access.
 - **Devices:** *(provisional)* assume a mid-range Android phone on patchy data. Keep pages light, load the map only when opened, cover accessibility basics, and test on a low-end phone before launch.
 - **Access:** free subdomain to start. Unlisted while drafting, public at launch.
 - **Feedback:** a feedback form on every page. *(Provisional)* also a "Was this helpful?" widget on every page.
-- **Measurement and privacy:** *(provisional)* cookie-free analytics, page views only, no personal data.
-- **Submissions page:** a page where seniors can submit their experiences for the subject explorer. Plan it with me before building.
+- **Measurement and privacy:** *(provisional)* cookie-free analytics, page views only, no personal data. *(Exception, 24 Dec 2026: seniors who sign in to contribute have their institute email saved, seen only by the editor, with a cookie that keeps them signed in.)*
+- **Submissions page (decided 24 Dec 2026):** seniors sign in on the site with their institute account and add experiences or a new subject. Nothing appears until the editor approves it. A name shows only if the senior gives one.
 
 ## 9. Living guide, ownership and licence
 

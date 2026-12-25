@@ -8,7 +8,7 @@ Guesses and doubtful facts in the draft pages, gathered in one place. Tick an it
 
 Facts that come from official IIT (BHU) documents aren't listed here. Their sources are in each page's `sources`.
 
-Last updated: 2026-12-11.
+Last updated: 2026-12-24.
 
 ---
 
@@ -148,3 +148,10 @@ These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and th
 - [ ] **Guess:** ME-104 teaches AutoCAD (not in either 2025-26 end-sem)
 - [ ] **Guess:** the library has the MA-101 textbooks
 - [x] **Decision (2026-12-23):** NoteFlix is linked from the subject pages. Note: it also holds scanned textbooks, and some papers show students' names and roll numbers
+
+---
+
+## Features to build (to-do)
+
+- [ ] Map: add a search bar to find places
+- [ ] Events: a list of events, each linked to its place, shown in both the calendar and the map (reference: the Kashiyatra website)
