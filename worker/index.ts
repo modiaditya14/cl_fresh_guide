@@ -6,11 +6,13 @@
  * - "Sign in" sends the senior to Google, and Google sends them back with a one-time code.
  * - We swap the code for their email, check it's an institute address, and give their
  *   browser a signed cookie that lasts a week. We never see or store a password.
- * - What they submit waits in a database. Nothing from that database appears on the
- *   site: the editor approves an entry, copies it into a Markdown file, and commits it.
+ * - What they submit, files included, waits in a database. Nothing from that database
+ *   appears on the site: the editor approves an entry and commits it by hand.
  *
  * Settings come from Cloudflare (see SIGNIN_SETUP.md), never from this file.
  */
+
+import { CONTRIBUTIONS } from '../src/config/contributions.ts';
 
 // Just the parts of Cloudflare's database that are used here.
 interface Statement {
@@ -21,6 +23,8 @@ interface Statement {
 }
 interface Database { prepare(sql: string): Statement }
 
+const DAY = 86_400;
+
 export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   DB?: Database;
@@ -28,6 +32,8 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   /** A long random string that signs the sign-in cookie. */
   SESSION_SECRET?: string;
+  /** Optional, and never changed once set: the key for scrambled emails. SESSION_SECRET is used without it. */
+  EMAIL_SECRET?: string;
   /** Comma-separated. These people can approve submissions. */
   ADMIN_EMAILS?: string;
   /** Comma-separated, e.g. the part after @ in an institute email. Empty = only admins can sign in. */
@@ -36,9 +42,21 @@ export interface Env {
 
 const SESSION_COOKIE = 'fk_session';
 const STATE_COOKIE = 'fk_state';
-const SESSION_SECONDS = 7 * 24 * 60 * 60;
+const SESSION_SECONDS = 7 * DAY;
+// Shorter for admins: their sign-in opens every submission, and signing out can't cancel a copied cookie.
+const ADMIN_SESSION_SECONDS = 12 * 60 * 60;
+// How long things are kept. The wording in "contribute.privacy" promises these.
+const KEEP_REJECTED_DAYS = 30;
+const KEEP_APPROVED_DAYS = 90;
+const KEEP_WAITING_DAYS = 180;
+const PAGE = 100;
 const DAILY_LIMIT = 10;
 const MAX_BODY = 40_000;
+// Files arrive as base64 text, which is a third longer than the file itself.
+const MAX_FILE_TEXT = Math.ceil(CONTRIBUTIONS.maxFileBytes / 3) * 4;
+const DAILY_FILE_LIMIT = 10;
+/** All stored files together. The free database holds 500 MB. */
+const STORE_LIMIT = 300_000_000;
 
 const list = (value = '') => value.split(',').map((v) => v.trim().toLowerCase()).filter(Boolean);
 const now = () => Math.floor(Date.now() / 1000);
@@ -101,11 +119,11 @@ async function signedInEmail(request: Request, env: Env) {
 const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
   });
 
 function redirect(to: string, cookies: string[] = []) {
-  const headers = new Headers({ Location: to, 'Cache-Control': 'no-store' });
+  const headers = new Headers({ Location: to, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   for (const c of cookies) headers.append('Set-Cookie', c);
   return new Response(null, { status: 302, headers });
 }
@@ -172,14 +190,18 @@ async function callback(request: Request, url: URL, env: Env) {
 
   const email = String(claims.email).toLowerCase();
   if (!maySignIn(env, email)) return fail('domain');
+  // "hd" is only there for accounts an organisation manages. Without it, anyone who once had an
+  // institute mailbox could still be using a personal Google account under that address.
+  if (!isAdmin(env, email) && !claims.hd) return fail('domain');
 
-  const session = await sign(env.SESSION_SECRET!, 'session', { email }, SESSION_SECONDS);
-  return redirect(new URL(next, url.origin).href, [clear, cookie(SESSION_COOKIE, session, SESSION_SECONDS)]);
+  const seconds = isAdmin(env, email) ? ADMIN_SESSION_SECONDS : SESSION_SECONDS;
+  const session = await sign(env.SESSION_SECRET!, 'session', { email }, seconds);
+  return redirect(new URL(next, url.origin).href, [clear, cookie(SESSION_COOKIE, session, seconds)]);
 }
 
 /* ---------- Submissions ---------- */
 
-/** Creates the table the first time, so there's no separate database setup step. */
+/** Creates the tables the first time, so there's no separate database setup step. */
 async function database(env: Env) {
   await env.DB!.prepare(
     `CREATE TABLE IF NOT EXISTS submissions (
@@ -190,7 +212,49 @@ async function database(env: Env) {
        data TEXT NOT NULL
      )`,
   ).run();
+  // What was sent in the last day, for the daily limits. Kept apart so deleting doesn't reset them.
+  await env.DB!.prepare('CREATE TABLE IF NOT EXISTS sends (who TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL)').run();
+  await env.DB!.prepare(
+    `CREATE TABLE IF NOT EXISTS files (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       submission_id INTEGER NOT NULL,
+       created_at INTEGER NOT NULL,
+       name TEXT NOT NULL,
+       kind TEXT NOT NULL,
+       size INTEGER NOT NULL,
+       data TEXT NOT NULL
+     )`,
+  ).run();
   return env.DB!;
+}
+
+/** Stands in for an email address: the same address and key always give the same code. */
+async function scramble(env: Env, email: string, secret = env.EMAIL_SECRET || env.SESSION_SECRET!) {
+  const mac = await crypto.subtle.sign('HMAC', await hmacKey(secret), new TextEncoder().encode(`email:${email}`));
+  return `h:${toBase64Url(new Uint8Array(mac))}`;
+}
+
+/** Every form a person's entries may be stored under, so adding EMAIL_SECRET later loses nothing. */
+const ownedBy = async (env: Env, email: string) =>
+  [email, await scramble(env, email), await scramble(env, email, env.SESSION_SECRET!)];
+
+/**
+ * Books one of the day's sends, or returns null if none are left. One statement, so it can't be raced.
+ * The number it returns can be handed to `unbook` if nothing got saved after all.
+ */
+async function allow(env: Env, email: string, kind: 'entry' | 'file', limit: number) {
+  const who = await scramble(env, email);
+  const db = await database(env);
+  const booked = await db.prepare(
+    `INSERT INTO sends (who, kind, at)
+     SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM sends WHERE who = ? AND kind = ? AND at > ?) < ?
+     RETURNING rowid AS n`,
+  ).bind(who, kind, now(), who, kind, now() - DAY, limit).first<{ n: number }>();
+  return booked?.n ?? null;
+}
+
+async function unbook(env: Env, n: number) {
+  await env.DB!.prepare('DELETE FROM sends WHERE rowid = ?').bind(n).run();
 }
 
 // Removes control characters, keeping ordinary new lines.
@@ -203,7 +267,7 @@ function checkSubmission(body: any): { data: Record<string, string | number> } |
   if (!code) return { field: 'code' };
   const data: Record<string, string | number> = { code: `${code[1]}-${code[2]}`.toUpperCase() };
 
-  for (const [field, min, max] of [['title', 3, 120], ['branch', 2, 60], ['name', 0, 60]] as const) {
+  for (const [field, min, max] of [['title', 3, 120], ['branch', 0, 60], ['name', 0, 60]] as const) {
     const value = clean(body[field]).replace(/\s+/g, ' ');
     if (value.length < min || value.length > max) return { field };
     data[field] = value;
@@ -224,11 +288,19 @@ function checkSubmission(body: any): { data: Record<string, string | number> } |
     data[field] = value;
   }
   if (!data.mistakes && !data.assessed && !data.help) return { field: 'mistakes' };
+  // How many files the browser is about to send, so the editor can tell if one never arrived.
+  const files = Number(body.files ?? 0);
+  if (!Number.isInteger(files) || files < 0 || files > CONTRIBUTIONS.maxFiles) return { field: 'files' };
+  data.files = files;
   if (body.consent !== true) return { field: 'consent' };
+  data.consent = CONTRIBUTIONS.consentVersion;
   return { data };
 }
 
+const mayContribute = (env: Env, email: string) => CONTRIBUTIONS.open || isAdmin(env, email);
+
 async function submit(request: Request, env: Env, email: string) {
+  if (!mayContribute(env, email)) return json({ error: 'closed' }, 403);
   const text = await request.text();
   if (text.length > MAX_BODY) return json({ error: 'too-long' }, 413);
   let body: unknown;
@@ -240,32 +312,171 @@ async function submit(request: Request, env: Env, email: string) {
   const checked = checkSubmission(body);
   if ('field' in checked) return json({ error: 'invalid', field: checked.field }, 400);
 
+  if (!(await allow(env, email, 'entry', DAILY_LIMIT))) return json({ error: 'limit' }, 429);
   const db = await database(env);
-  const recent = await db.prepare('SELECT COUNT(*) AS n FROM submissions WHERE email = ? AND created_at > ?')
-    .bind(email, now() - 86_400).first<{ n: number }>();
-  if ((recent?.n ?? 0) >= DAILY_LIMIT) return json({ error: 'limit' }, 429);
-
-  await db.prepare('INSERT INTO submissions (email, created_at, data) VALUES (?, ?, ?)')
-    .bind(email, now(), JSON.stringify(checked.data)).run();
-  return json({ ok: true }, 201);
+  const saved = await db.prepare('INSERT INTO submissions (email, created_at, data) VALUES (?, ?, ?) RETURNING id')
+    .bind(email, now(), JSON.stringify(checked.data)).first<{ id: number }>();
+  return json({ ok: true, id: saved!.id }, 201);
 }
+
+/** Only PDFs and JPEGs, judged by how the file starts, never by its name. */
+const fileKind = (base64: string) => (base64.startsWith('JVBERi0') ? 'pdf' : base64.startsWith('/9j/') ? 'jpg' : null);
+
+/** Letters, digits and hyphens only, so it is safe as a file name and inside a link. */
+const fileName = (raw: string, kind: string) => {
+  const base = raw.replace(/\.[^.]*$/, '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').slice(0, 60).replace(/^-+|-+$/g, '');
+  return `${base || 'file'}.${kind}`;
+};
+
+/** One file per request. The browser sends it as base64 text. */
+async function upload(request: Request, url: URL, env: Env, email: string, submission: number) {
+  if (!mayContribute(env, email)) return json({ error: 'closed' }, 403);
+  if (Number(request.headers.get('Content-Length')) > MAX_FILE_TEXT) return json({ error: 'too-big' }, 413);
+  const data = await request.text();
+  if (data.length > MAX_FILE_TEXT) return json({ error: 'too-big' }, 413);
+  const kind = fileKind(data);
+  if (!kind || data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return json({ error: 'file-type' }, 400);
+  const size = (data.length / 4) * 3 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
+  if (size > CONTRIBUTIONS.maxFileBytes) return json({ error: 'too-big' }, 413);
+
+  const booked = await allow(env, email, 'file', DAILY_FILE_LIMIT);
+  if (booked === null) return json({ error: 'file-limit' }, 429);
+  const db = await database(env);
+  // Only onto your own entry, only just after sending it, and only while the limits allow.
+  const saved = await db.prepare(
+    `INSERT INTO files (submission_id, created_at, name, kind, size, data)
+     SELECT ?, ?, ?, ?, ?, ?
+     WHERE EXISTS (SELECT 1 FROM submissions WHERE id = ? AND email = ? AND status = 'pending' AND created_at > ?)
+       AND (SELECT COUNT(*) FROM files WHERE submission_id = ?) < ?
+       AND (SELECT COALESCE(SUM(size), 0) FROM files) + ? <= ?
+     RETURNING id`,
+  ).bind(
+    submission, now(), fileName(url.searchParams.get('name') ?? '', kind), kind, size, data,
+    submission, email, now() - 3600,
+    submission, CONTRIBUTIONS.maxFiles,
+    size, STORE_LIMIT,
+  ).first<{ id: number }>();
+  if (saved) return json({ ok: true }, 201);
+  await unbook(env, booked);
+  return json({ error: 'file-limit' }, 429);
+}
+
+async function removeEntry(db: Database, id: number) {
+  await db.prepare('DELETE FROM files WHERE submission_id = ?').bind(id).run();
+  await db.prepare('DELETE FROM submissions WHERE id = ?').bind(id).run();
+}
+
+/* ---------- A senior's own entries ---------- */
+
+async function mine(env: Env, email: string) {
+  const db = await database(env);
+  const { results } = await db.prepare(
+    'SELECT id, created_at, status, data FROM submissions WHERE email IN (?, ?, ?) ORDER BY id DESC LIMIT ?',
+  ).bind(...(await ownedBy(env, email)), PAGE).all<{ id: number; created_at: number; status: string; data: string }>();
+  return json({
+    entries: results.map(({ data, ...row }) => {
+      const { code, title } = JSON.parse(data);
+      return { ...row, code, title };
+    }),
+  });
+}
+
+/**
+ * Deletes your own entry. One that was approved may already be on the site, which only the editor
+ * can change, so it becomes a removal request for them instead.
+ *
+ * Each statement checks the owner and the status as it writes, so an approval arriving at the
+ * same moment can't slip between a check and a change.
+ */
+async function removeMine(env: Env, email: string, id: number) {
+  const db = await database(env);
+  const owner = await ownedBy(env, email);
+  const gone = await db.prepare("DELETE FROM submissions WHERE id = ? AND email IN (?, ?, ?) AND status IN ('pending', 'rejected') RETURNING id")
+    .bind(id, ...owner).first();
+  if (gone) {
+    await db.prepare('DELETE FROM files WHERE submission_id = ?').bind(id).run();
+    return json({ ok: true });
+  }
+  const asked = await db.prepare("UPDATE submissions SET status = 'withdraw' WHERE id = ? AND email IN (?, ?, ?) AND status IN ('approved', 'withdraw') RETURNING id")
+    .bind(id, ...owner).first();
+  return asked ? json({ ok: true }) : json({ error: 'not-found' }, 404);
+}
+
+/* ---------- The editor ---------- */
 
 async function adminList(url: URL, env: Env) {
   const status = url.searchParams.get('status') ?? 'pending';
+  const before = Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER;
   const db = await database(env);
-  const { results } = await db.prepare('SELECT id, email, created_at, status, data FROM submissions WHERE status = ? ORDER BY created_at DESC LIMIT 200')
-    .bind(status).all<{ data: string }>();
-  return json({ submissions: results.map((row) => ({ ...row, data: JSON.parse(row.data) })) });
+  const { results } = await db.prepare('SELECT id, email, created_at, status, data FROM submissions WHERE status = ? AND id < ? ORDER BY id DESC LIMIT ?')
+    .bind(status, before, PAGE).all<{ id: number; email: string; data: string }>();
+  const files = await db.prepare(
+    `SELECT id, submission_id, name, kind, size FROM files
+     WHERE submission_id IN (SELECT id FROM submissions WHERE status = ? AND id < ? ORDER BY id DESC LIMIT ?) ORDER BY id`,
+  ).bind(status, before, PAGE).all<{ submission_id: number }>();
+  return json({
+    more: results.length === PAGE,
+    submissions: results.map((row) => ({
+      ...row,
+      email: row.email.startsWith('h:') ? '' : row.email,
+      data: JSON.parse(row.data),
+      files: files.results.filter((file) => file.submission_id === row.id),
+    })),
+  });
+}
+
+async function adminFile(env: Env, id: number) {
+  const db = await database(env);
+  const file = await db.prepare('SELECT name, kind, data FROM files WHERE id = ?').bind(id).first<{ name: string; kind: string; data: string }>();
+  return file ? json(file) : json({ error: 'not-found' }, 404);
 }
 
 async function adminAction(request: Request, env: Env, id: number) {
-  const { action } = (await request.json().catch(() => ({}))) as { action?: string };
+  const { action, kind } = (await request.json().catch(() => ({}))) as { action?: string; kind?: string };
   const db = await database(env);
-  if (action === 'delete') await db.prepare('DELETE FROM submissions WHERE id = ?').bind(id).run();
+  if (action === 'delete') await removeEntry(db, id);
   else if (action === 'approve' || action === 'reject') {
-    await db.prepare('UPDATE submissions SET status = ? WHERE id = ?').bind(action === 'approve' ? 'approved' : 'rejected', id).run();
+    // Only something still waiting: if its sender deleted it a moment ago, say so.
+    // The date of the decision starts the clock for the clean-up below.
+    // "kind" remembers what the entry was published as, so a later removal points at the right file.
+    const publishedAs = kind === 'experience' || kind === 'subject' ? kind : null;
+    const changed = await db.prepare("UPDATE submissions SET status = ?, data = json_set(data, '$.decided', ?, '$.kind', ?) WHERE id = ? AND status = 'pending' RETURNING id")
+      .bind(action === 'approve' ? 'approved' : 'rejected', now(), publishedAs, id).first();
+    if (!changed) return json({ error: 'gone' }, 409);
   } else return json({ error: 'invalid' }, 400);
   return json({ ok: true });
+}
+
+/* ---------- Daily clean-up (see "triggers" in wrangler.jsonc) ---------- */
+
+/** Entries that were decided on more than `days` ago. */
+const decided = (status: 'approved' | 'rejected' | 'withdraw') =>
+  `SELECT id FROM submissions WHERE status = '${status}' AND COALESCE(json_extract(data, '$.decided'), created_at) < ?`;
+
+async function cleanUp(env: Env) {
+  const db = await database(env);
+  const rejectedBefore = now() - KEEP_REJECTED_DAYS * DAY;
+  await db.prepare(`DELETE FROM files WHERE submission_id IN (${decided('rejected')})`).bind(rejectedBefore).run();
+  await db.prepare(`DELETE FROM submissions WHERE id IN (${decided('rejected')})`).bind(rejectedBefore).run();
+
+  const waitingBefore = now() - KEEP_WAITING_DAYS * DAY;
+  const neverRead = "SELECT id FROM submissions WHERE status = 'pending' AND created_at < ?";
+  await db.prepare(`DELETE FROM files WHERE submission_id IN (${neverRead})`).bind(waitingBefore).run();
+  await db.prepare(`DELETE FROM submissions WHERE id IN (${neverRead})`).bind(waitingBefore).run();
+
+  const approvedBefore = now() - KEEP_APPROVED_DAYS * DAY;
+  await db.prepare(`DELETE FROM files WHERE submission_id IN (${decided('approved')}) OR submission_id IN (${decided('withdraw')})`)
+    .bind(approvedBefore, approvedBefore).run();
+  // A removal request keeps waiting for the editor, but its email is scrambled on the same schedule.
+  const { results } = await db.prepare(
+    `SELECT id, email FROM submissions WHERE email NOT LIKE 'h:%'
+     AND (id IN (${decided('approved')}) OR id IN (${decided('withdraw')})) LIMIT 200`,
+  ).bind(approvedBefore, approvedBefore).all<{ id: number; email: string }>();
+  for (const row of results) {
+    await db.prepare('UPDATE submissions SET email = ? WHERE id = ?').bind(await scramble(env, row.email), row.id).run();
+  }
+
+  await db.prepare('DELETE FROM sends WHERE at < ?').bind(now() - DAY).run();
 }
 
 /* ---------- Routing ---------- */
@@ -288,15 +499,26 @@ async function api(request: Request, url: URL, env: Env) {
 
   const email = await signedInEmail(request, env);
   if (method === 'GET' && path === '/api/me') {
-    return json(email ? { configured: true, signedIn: true, email, admin: isAdmin(env, email) } : { configured: true, signedIn: false });
+    return json(email
+      ? { configured: true, signedIn: true, email, admin: isAdmin(env, email), open: mayContribute(env, email) }
+      : { configured: true, signedIn: false });
   }
   if (!email) return json({ error: 'signed-out' }, 401);
 
+  // Seeing and deleting your own entries works even while contributions are closed.
+  if (method === 'GET' && path === '/api/mine') return mine(env, email);
+  const remove = /^\/api\/mine\/(\d+)\/delete$/.exec(path);
+  if (method === 'POST' && remove) return removeMine(env, email, Number(remove[1]));
+
   if (method === 'POST' && path === '/api/submissions') return submit(request, env, email);
+  const own = /^\/api\/submissions\/(\d+)\/files$/.exec(path);
+  if (method === 'POST' && own) return upload(request, url, env, email, Number(own[1]));
 
   if (path.startsWith('/api/admin/')) {
     if (!isAdmin(env, email)) return json({ error: 'forbidden' }, 403);
     if (method === 'GET' && path === '/api/admin/submissions') return adminList(url, env);
+    const file = /^\/api\/admin\/files\/(\d+)$/.exec(path);
+    if (method === 'GET' && file) return adminFile(env, Number(file[1]));
     const one = /^\/api\/admin\/submissions\/(\d+)$/.exec(path);
     if (method === 'POST' && one) return adminAction(request, env, Number(one[1]));
   }
@@ -314,5 +536,8 @@ export default {
       console.error('api error', url.pathname, error instanceof Error ? error.name : 'unknown');
       return json({ error: 'server' }, 500);
     }
+  },
+  async scheduled(_event: unknown, env: Env) {
+    if (env.DB && env.SESSION_SECRET) await cleanUp(env);
   },
 };

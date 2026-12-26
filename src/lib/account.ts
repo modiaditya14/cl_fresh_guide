@@ -5,7 +5,7 @@
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 export const $$ = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
 
-export interface Me { configured: boolean; signedIn?: boolean; email?: string; admin?: boolean }
+export interface Me { configured: boolean; signedIn?: boolean; email?: string; admin?: boolean; open?: boolean }
 
 export async function loadAccount() {
   let me: Me = { configured: false };

@@ -5,7 +5,7 @@
 import '../styles/global.css';
 // The main font file, preloaded so text appears in the right font straight away.
 import sansLatin from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url';
-import { SITE, IS_PREVIEW } from '../config/site';
+import { SITE, IS_PREVIEW, SHOW_CONTRIBUTE } from '../config/site';
 import { VISIBLE_SECTIONS } from '../config/sections';
 import { t } from '../i18n';
 import { formatDate } from '../lib/content';
@@ -119,7 +119,10 @@ const tools = [
           </nav>
           <nav aria-labelledby="ft-tools">
             <h2 class="footer-h" id="ft-tools">{t('footer.tools')}</h2>
-            <ul>{tools.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul>
+            <ul>
+              {tools.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+              {SHOW_CONTRIBUTE && <li><a href="/contribute/">{t('experiences.add')}</a></li>}
+            </ul>
           </nav>
           <div class="footer-note">
             <p><strong>{SITE.name}</strong>. {t('footer.independent')}</p>

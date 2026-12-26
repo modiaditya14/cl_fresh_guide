@@ -4,6 +4,8 @@
  * The page itself is static; /api/* (worker/index.ts) does the sign-in and saving.
  */
 import Base from '../../layouts/Base.astro';
+import { SITE } from '../../config/site';
+import { CONTRIBUTIONS } from '../../config/contributions';
 import { getSubjects, splitId } from '../../lib/content';
 import { t } from '../../i18n';
 
@@ -13,6 +15,21 @@ const areas = [
   { id: 'assessed', label: t('contribute.assessed'), hint: t('contribute.assessedHint') },
   { id: 'help', label: t('contribute.help'), hint: t('contribute.helpHint') },
 ];
+const mb = String(CONTRIBUTIONS.maxFileBytes / 1_000_000);
+const limits = (text: string) => text.replace('{count}', String(CONTRIBUTIONS.maxFiles)).replace('{mb}', mb);
+// Wording the script needs.
+const words = {
+  ...Object.fromEntries(
+    (['covers', 'mistakes', 'assessed', 'help', 'remove', 'fileTooBig', 'fileWrongType', 'fileTooMany', 'previewEmpty', 'send', 'sending', 'uploading', 'uploadFailed', 'uploadLimit'] as const)
+      .map((key) => [key, limits(t(`contribute.${key}`))]),
+  ),
+  anonymous: t('experiences.anonymous'),
+  batch: t('experiences.batch'),
+  ...Object.fromEntries(
+    (['pending', 'approved', 'rejected', 'withdraw', 'delete', 'askRemove', 'confirm'] as const).map((key) => [`mine_${key}`, t(`mine.${key}`)]),
+  ),
+};
+const privacy = t('contribute.privacy');
 ---
 <Base title={t('contribute.title')} description={t('contribute.intro')} noindex>
   <div class="blueprint">
@@ -23,7 +40,7 @@ const areas = [
     </div>
   </div>
 
-  <div class="wrap account">
+  <div class="wrap account" data-words={JSON.stringify(words)}>
     <noscript><p class="box">{t('account.needsJs')}</p></noscript>
     <p class="muted" data-state="loading">{t('account.loading')}</p>
     <p class="box" data-state="off" hidden>{t('account.off')}</p>
@@ -34,6 +51,7 @@ const areas = [
     <div data-state="out" hidden>
       <p>{t('contribute.signInWhy')}</p>
       <p><a class="btn btn--solid" data-signin href="/api/auth/login?next=/contribute/">{t('account.signIn')}</a></p>
+      <p class="small muted">{privacy} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
     </div>
 
     <div data-state="in" hidden>
@@ -43,77 +61,236 @@ const areas = [
         <a href="/review/" data-admin hidden>{t('review.title')}</a>
       </p>
 
+      <p class="box" data-closed hidden>{t('contribute.closed')}</p>
+
       <form class="form" data-form>
         <p class="box">{t('contribute.rules')}</p>
 
-        <label>{t('contribute.subject')}
-          <select name="subject" required>
-            <option value="">{t('contribute.choose')}</option>
-            {subjects.map((s) => (
-              <option value={splitId(s.id).slug} data-code={s.data.code} data-title={s.data.title} data-semester={s.data.semester}>{s.data.code} {s.data.title}</option>
-            ))}
-            <option value="new">{t('contribute.newSubject')}</option>
-          </select>
-        </label>
+        <fieldset>
+          <legend>{t('contribute.stepCourse')}</legend>
+          <label>{t('contribute.subject')}
+            <select name="subject" required>
+              <option value="">{t('contribute.choose')}</option>
+              {subjects.map((s) => (
+                <option value={splitId(s.id).slug} data-code={s.data.code} data-title={s.data.title} data-semester={s.data.semester}>{s.data.code} {s.data.title}</option>
+              ))}
+              <option value="new">{t('contribute.newSubject')}</option>
+            </select>
+          </label>
 
-        <fieldset data-new hidden disabled>
-          <legend>{t('contribute.newSubjectDetails')}</legend>
-          <label>{t('contribute.code')}<input name="code" required maxlength="12" placeholder="EE-201" autocomplete="off" /></label>
-          <label>{t('contribute.name')}<input name="title" required minlength="3" maxlength="120" /></label>
-          <label>{t('contribute.semester')}<input name="semester" type="number" required min="1" max="10" inputmode="numeric" /></label>
-          <label>{t('contribute.credits')}<input name="credits" type="number" min="0.5" max="30" step="0.5" inputmode="decimal" /></label>
-          <label>{t('contribute.covers')}<textarea name="covers" rows="4" maxlength="4000"></textarea></label>
+          <fieldset data-new hidden disabled>
+            <legend>{t('contribute.newSubjectDetails')}</legend>
+            <label>{t('contribute.code')}<input name="code" required maxlength="12" placeholder="EE-201" autocomplete="off" /></label>
+            <label>{t('contribute.name')}<input name="title" required minlength="3" maxlength="120" /></label>
+            <label>{t('contribute.semester')}<input name="semester" type="number" required min="1" max="10" inputmode="numeric" /></label>
+            <label>{t('contribute.credits')}<input name="credits" type="number" min="0.5" max="30" step="0.5" inputmode="decimal" /></label>
+            <label>{t('contribute.covers')}<textarea name="covers" rows="4" maxlength="4000"></textarea></label>
+          </fieldset>
         </fieldset>
 
-        <label>{t('contribute.branch')}<input name="branch" required minlength="2" maxlength="60" placeholder="CSE" /></label>
-        <label>{t('contribute.batch')}<input name="batch" type="number" required min="2000" max="2100" placeholder="2025" inputmode="numeric" /></label>
+        <fieldset>
+          <legend>{t('contribute.stepWords')}</legend>
+          <p class="small muted">{t('contribute.oneOfThree')}</p>
+          {areas.map((a) => (
+            <label>{a.label}
+              <span class="hint">{a.hint}</span>
+              <textarea name={a.id} rows="5" maxlength="4000"></textarea>
+            </label>
+          ))}
+        </fieldset>
 
-        <p class="small muted">{t('contribute.oneOfThree')}</p>
-        {areas.map((a) => (
-          <label>{a.label}
-            <span class="hint">{a.hint}</span>
-            <textarea name={a.id} rows="6" maxlength="4000"></textarea>
+        <fieldset>
+          <legend>{t('contribute.stepFiles')}</legend>
+          <p class="small muted">{limits(t('contribute.filesHint'))}</p>
+          <label class="btn file-pick">{t('contribute.chooseFiles')}
+            <input type="file" data-pick multiple accept="application/pdf,image/jpeg,image/png,image/webp" />
           </label>
-        ))}
+          <ul class="attached" data-attached></ul>
+          <p class="box box--warn" data-file-problem role="alert" hidden></p>
+          <p class="small muted">{t('contribute.filesRules')}</p>
+        </fieldset>
 
-        <label>{t('contribute.credit')}
-          <span class="hint">{t('contribute.creditHint')}</span>
-          <input name="name" maxlength="60" autocomplete="off" />
-        </label>
+        <fieldset>
+          <legend>{t('contribute.stepYou')}</legend>
+          <label>{t('contribute.batch')}<input name="batch" type="number" required min="2000" max="2100" placeholder="2025" inputmode="numeric" /></label>
+          <label>{t('contribute.branch')}<input name="branch" maxlength="60" placeholder="CSE" /></label>
+          <label>{t('contribute.credit')}
+            <span class="hint">{t('contribute.creditHint')}</span>
+            <input name="name" maxlength="60" autocomplete="off" />
+          </label>
+        </fieldset>
 
-        <label class="check"><input type="checkbox" name="consent" required /> <span>{t('contribute.consent')}</span></label>
-        <p class="small muted">{t('contribute.privacy')}</p>
+        <fieldset>
+          <legend>{t('contribute.stepSend')}</legend>
+          <div class="preview">
+            <p class="preview-label">{t('contribute.preview')}</p>
+            <div data-preview></div>
+            <p class="small muted" data-preview-files hidden>{t('contribute.previewFiles')}</p>
+          </div>
 
-        <p class="box box--warn" data-problem="invalid" role="alert" hidden>{t('contribute.errorInvalid')}</p>
-        <p class="box box--warn" data-problem="signed-out" role="alert" hidden>{t('contribute.errorSignedOut')} <a href="/api/auth/login?next=/contribute/" target="_blank" rel="noopener">{t('account.signIn')}</a></p>
-        <p class="box box--warn" data-problem="limit" role="alert" hidden>{t('contribute.errorLimit')}</p>
-        <p class="box box--warn" data-problem="server" role="alert" hidden>{t('contribute.errorServer')}</p>
+          <label class="check"><input type="checkbox" name="consent" required /> <span>{t('contribute.consent')}</span></label>
+          <p class="small muted">{privacy} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
 
-        <p><button type="submit" class="btn btn--solid">{t('contribute.send')}</button></p>
+          <p class="box box--warn" data-problem="invalid" role="alert" hidden>{t('contribute.errorInvalid')}</p>
+          <p class="box box--warn" data-problem="signed-out" role="alert" hidden>{t('contribute.errorSignedOut')} <a href="/api/auth/login?next=/contribute/" target="_blank" rel="noopener">{t('account.signIn')}</a></p>
+          <p class="box box--warn" data-problem="limit" role="alert" hidden>{t('contribute.errorLimit')}</p>
+          <p class="box box--warn" data-problem="closed" role="alert" hidden>{t('contribute.closed')}</p>
+          <p class="box box--warn" data-problem="server" role="alert" hidden>{t('contribute.errorServer')}</p>
+
+          <p><button type="submit" class="btn btn--solid">{t('contribute.send')}</button></p>
+        </fieldset>
       </form>
 
-      <div class="box" data-sent role="status" tabindex="-1" hidden>
+      <div class="box" data-sent tabindex="-1" hidden>
         <p>{t('contribute.sent')}</p>
-        <p><button type="button" class="btn" data-again>{t('contribute.again')}</button></p>
+        <p data-upload-status role="status" hidden></p>
+        <p class="actions">
+          <button type="button" class="btn btn--solid" data-retry hidden>{t('contribute.retry')}</button>
+          <button type="button" class="btn" data-again>{t('contribute.again')}</button>
+        </p>
       </div>
+
+      <section class="mine" data-mine hidden aria-labelledby="mine-h">
+        <h2 id="mine-h">{t('mine.title')}</h2>
+        <p class="small muted">{t('mine.note')}</p>
+        <p class="box box--warn" data-mine-failed role="alert" hidden>{t('mine.failed')}</p>
+        <ul class="attached" data-mine-list></ul>
+      </section>
     </div>
   </div>
 </Base>
 
 <script>
   import { $, $$, loadAccount } from '../../lib/account';
+  import { CONTRIBUTIONS } from '../../config/contributions';
 
+  const words: Record<string, string> = JSON.parse($('[data-words]').dataset.words!);
   const form = $<HTMLFormElement>('[data-form]');
   const select = form.elements.namedItem('subject') as HTMLSelectElement;
   const newFields = $<HTMLFieldSetElement>('[data-new]');
+  const picker = $<HTMLInputElement>('[data-pick]');
+  const sendButton = $<HTMLButtonElement>('button[type="submit"]');
+  const retryButton = $<HTMLButtonElement>('[data-retry]');
+  const againButton = $<HTMLButtonElement>('[data-again]');
+  const value = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+
+  // What people typed goes on the page as text, never as HTML.
+  const make = (tag: string, text = '', className = '') => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  };
+
+  /* ---------- Preview ---------- */
+
+  function preview() {
+    const isNew = select.value === 'new';
+    const subject = isNew ? `${value('code')} ${value('title')}`.trim() : select.value ? select.selectedOptions[0].text : '';
+    const written = (isNew ? ['covers', 'mistakes', 'assessed', 'help'] : ['mistakes', 'assessed', 'help']).filter(value);
+    const box = $('[data-preview]');
+    if (!subject && !written.length) return box.replaceChildren(make('p', words.previewEmpty, 'small muted'));
+    const who = [value('name') || words.anonymous, value('branch'), value('batch') && words.batch.replace('{n}', value('batch'))]
+      .filter(Boolean).join(' · ');
+    box.replaceChildren(
+      make('p', subject, 'preview-subject'),
+      make('p', who, 'small muted'),
+      ...written.flatMap((name) => [make('h3', words[name]), make('p', value(name), 'typed')]),
+    );
+  }
 
   // A disabled fieldset is skipped by the browser's "please fill this in" check.
   const showNewFields = () => {
     const isNew = select.value === 'new';
     newFields.hidden = !isNew;
     newFields.disabled = !isNew;
+    preview();
   };
   select.addEventListener('change', showNewFields);
+  form.addEventListener('input', preview);
+
+  /* ---------- Files ---------- */
+
+  interface Attached { name: string; data: string; bytes: number }
+  let attached: Attached[] = [];
+
+  const toBase64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+  /** Redraws a picture as a JPEG: smaller, and without the location and camera details. */
+  async function shrink(file: File) {
+    const picture = await createImageBitmap(file);
+    for (let side = 2000; side > 400; side *= 0.75) {
+      const scale = Math.min(1, side / Math.max(picture.width, picture.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(picture.width * scale));
+      canvas.height = Math.max(1, Math.round(picture.height * scale));
+      const paint = canvas.getContext('2d')!;
+      paint.fillStyle = '#fff'; // see-through parts would otherwise turn black
+      paint.fillRect(0, 0, canvas.width, canvas.height);
+      paint.drawImage(picture, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.82));
+      if (blob && blob.size <= CONTRIBUTIONS.maxFileBytes) return blob;
+    }
+    return null;
+  }
+
+  function fileProblem(message = '') {
+    const box = $('[data-file-problem]');
+    box.textContent = message;
+    box.hidden = !message;
+  }
+
+  function showAttached() {
+    $('[data-attached]').replaceChildren(...attached.map((file) => {
+      const item = make('li');
+      const remove = make('button', words.remove, 'link') as HTMLButtonElement;
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `${words.remove} ${file.name}`);
+      remove.addEventListener('click', () => {
+        attached = attached.filter((other) => other !== file);
+        fileProblem();
+        showAttached();
+      });
+      item.append(make('span', `${file.name} (${Math.max(1, Math.round(file.bytes / 1000))} KB)`), remove);
+      return item;
+    }));
+    $('[data-preview-files]').hidden = !attached.length;
+  }
+
+  picker.addEventListener('change', async () => {
+    const chosen = [...(picker.files ?? [])];
+    picker.value = ''; // so the same file can be picked again after removing it
+    fileProblem();
+    picker.disabled = sendButton.disabled = true;
+    for (const file of chosen) {
+      if (attached.length >= CONTRIBUTIONS.maxFiles) {
+        fileProblem(words.fileTooMany);
+        break;
+      }
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      try {
+        const blob = isPdf ? (file.size <= CONTRIBUTIONS.maxFileBytes ? file : null) : await shrink(file);
+        if (!blob) {
+          fileProblem(words.fileTooBig.replace('{name}', file.name));
+          continue;
+        }
+        const data = await toBase64(blob);
+        if (isPdf && !data.startsWith('JVBERi0')) throw new Error('not a PDF');
+        attached.push({ name: file.name, data, bytes: blob.size });
+      } catch {
+        fileProblem(words.fileWrongType.replace('{name}', file.name));
+      }
+      showAttached();
+    }
+    picker.disabled = sendButton.disabled = false;
+  });
+
+  /* ---------- Sending ---------- */
 
   // "Add your experience" on a subject page arrives with ?subject=ma-101.
   const wanted = new URLSearchParams(location.search).get('subject');
@@ -127,11 +304,39 @@ const areas = [
     $$('[data-problem]').forEach((el) => (el.hidden = el.dataset.problem !== name));
   };
 
+  // Files go one at a time, after the words. Whatever fails stays in the list for another try.
+  let entry = 0;
+  async function sendFiles() {
+    const status = $('[data-upload-status]');
+    const total = attached.length;
+    let full = false;
+    retryButton.hidden = true;
+    againButton.disabled = true;
+    status.hidden = !total;
+    while (attached.length) {
+      status.textContent = words.uploading.replace('{n}', String(total - attached.length + 1)).replace('{total}', String(total));
+      const file = attached[0];
+      const reply = await fetch(`/api/submissions/${entry}/files?name=${encodeURIComponent(file.name)}`, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: file.data,
+      }).catch(() => null);
+      full = reply?.status === 429; // trying again today wouldn't help
+      if (!reply?.ok) break;
+      attached.shift();
+    }
+    againButton.disabled = false;
+    loadMine();
+    retryButton.hidden = !attached.length || full;
+    status.hidden = !attached.length;
+    status.textContent = (full ? words.uploadLimit : words.uploadFailed).replace('{names}', attached.map((f) => f.name).join(', '));
+  }
+  retryButton.addEventListener('click', sendFiles);
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     showProblem();
     const data: Record<string, unknown> = Object.fromEntries(new FormData(form));
     data.consent = data.consent === 'on';
+    data.files = attached.length;
     const option = select.selectedOptions[0];
     if (select.value !== 'new') {
       data.code = option.dataset.code;
@@ -141,33 +346,76 @@ const areas = [
     delete data.subject;
     if (![data.mistakes, data.assessed, data.help].some((v) => String(v ?? '').trim())) return showProblem('invalid');
 
-    const button = $<HTMLButtonElement>('button[type="submit"]');
-    button.disabled = true;
+    sendButton.disabled = true;
+    sendButton.textContent = words.sending;
     try {
       const reply = await fetch('/api/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
       if (reply.ok) {
+        ({ id: entry } = await reply.json());
         form.hidden = true;
         const sent = $('[data-sent]');
         sent.hidden = false;
         sent.focus();
+        await sendFiles();
       } else {
-        showProblem(reply.status === 401 ? 'signed-out' : reply.status === 429 ? 'limit' : reply.status < 500 ? 'invalid' : 'server');
+        showProblem(reply.status === 401 ? 'signed-out' : reply.status === 403 ? 'closed' : reply.status === 429 ? 'limit' : reply.status < 500 ? 'invalid' : 'server');
       }
     } catch {
       showProblem('server');
     }
-    button.disabled = false;
+    sendButton.disabled = false;
+    sendButton.textContent = words.send;
   });
 
-  $('[data-again]').addEventListener('click', () => {
+  againButton.addEventListener('click', () => {
     const keep = ['branch', 'batch', 'name'].map((n) => form.elements.namedItem(n) as HTMLInputElement);
     const values = keep.map((input) => input.value);
     form.reset();
     keep.forEach((input, i) => (input.value = values[i]));
+    attached = [];
+    fileProblem();
+    showAttached();
     showNewFields();
     $('[data-sent]').hidden = true;
     form.hidden = false;
   });
 
-  loadAccount();
+  /* ---------- Your entries ---------- */
+
+  interface Mine { id: number; code: string; title: string; status: string; created_at: number }
+
+  async function loadMine() {
+    const reply = await fetch('/api/mine').catch(() => null);
+    if (!reply?.ok) return;
+    const { entries } = (await reply.json()) as { entries: Mine[] };
+    $('[data-mine]').hidden = !entries.length;
+    $('[data-mine-list]').replaceChildren(...entries.map((mine) => {
+      const item = make('li');
+      const date = new Date(mine.created_at * 1000).toLocaleDateString('en-IN');
+      item.append(make('span', `${mine.code} ${mine.title} · ${words[`mine_${mine.status}`]} · ${date}`));
+      if (mine.status !== 'withdraw') {
+        const label = mine.status === 'approved' ? words.mine_askRemove : words.mine_delete;
+        const button = make('button', label, 'link') as HTMLButtonElement;
+        button.type = 'button';
+        // Can't be undone, so it takes a second tap.
+        button.addEventListener('click', async () => {
+          if (button.textContent !== words.mine_confirm) return void (button.textContent = words.mine_confirm);
+          button.disabled = true;
+          const done = await fetch(`/api/mine/${mine.id}/delete`, { method: 'POST' }).catch(() => null);
+          $('[data-mine-failed]').hidden = !!done?.ok;
+          await loadMine();
+        });
+        item.append(button);
+      }
+      return item;
+    }));
+  }
+
+  loadAccount().then((me) => {
+    if (me.signedIn) loadMine();
+    if (me.signedIn && me.open === false) {
+      form.hidden = true;
+      $('[data-closed]').hidden = false;
+    }
+  });
 </script>

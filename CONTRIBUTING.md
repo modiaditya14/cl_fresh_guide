@@ -41,7 +41,7 @@ Subject pages always use the same four headings: *What the course covers*, *Comm
 
 ## Seniors: sharing experiences
 
-Seniors from any branch don't need to edit files. They sign in on `/contribute/` and fill in a form, for an existing subject or a new one. The editor reads each entry on `/review/` before it goes anywhere (see [SIGNIN_SETUP.md](SIGNIN_SETUP.md)).
+Seniors from any branch don't need to edit files. They sign in on `/contribute/` and fill in a form, for an existing subject or a new one. They can attach their own notes or photos, and delete their own entries. The editor reads each entry, and checks each file, on `/review/` before it goes anywhere (see [SIGNIN_SETUP.md](SIGNIN_SETUP.md)).
 
 A new subject built from one senior's entry is marked `opinion: true`. Subjects show in the Subject explorer list only with `listed: true` (the CSE first-year ones). All others are found by searching.
 

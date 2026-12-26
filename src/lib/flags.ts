@@ -26,9 +26,10 @@ export function markFlags(html: string): string {
     .replace(/(<aside class="tip">[\s\S]*?)<\/blockquote>/g, '$1</aside>')
     // a plain paragraph that starts with the tip label
     .replace(new RegExp(String.raw`<p>${TIP}([\s\S]*?)<\/p>`, 'g'), (_, body: string) => `<aside class="tip">${tipLabel()}<p>${body}</p></aside>`)
+    // Tags are matched too and left alone, so a web address containing "(unconfirmed)" isn't broken.
     .replace(
-      /\(unconfirmed\)/g,
-      `<span class="flag flag-unconfirmed" title="${t('flag.unconfirmedTitle')}">${t('flag.unconfirmed')}</span>`,
+      /(<[^>]*>)|\(unconfirmed\)/g,
+      (_, tag?: string) => tag ?? `<span class="flag flag-unconfirmed" title="${t('flag.unconfirmedTitle')}">${t('flag.unconfirmed')}</span>`,
     )
     .replace(/\[\[([^\]]*)\]\]/g, (_, gap: string) => `<span class="flag flag-gap">${t('flag.missing')}: ${gap.trim()}</span>`)
     .replace(/<p>TODO\b/g, '<p class="flag-todo">TODO');

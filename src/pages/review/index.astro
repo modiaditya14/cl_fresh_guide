@@ -11,7 +11,7 @@ import { t } from '../../i18n';
 // code → file name, for every subject that already has a file (so an entry becomes an experience, not a new subject).
 const existing = Object.fromEntries((await getCollection('subjects')).map((s) => [s.data.code, splitId(s.id).slug]));
 const words = Object.fromEntries(
-  (['approve', 'reject', 'delete', 'confirmDelete', 'file', 'copy', 'copied', 'newSubject', 'experience', 'anonymous', 'failed', 'makeFile', 'covers'] as const)
+  (['approve', 'reject', 'delete', 'confirmDelete', 'file', 'copy', 'copied', 'newSubject', 'experience', 'anonymous', 'failed', 'makeFile', 'covers', 'files', 'download', 'missingFiles', 'publishFile', 'filePdf', 'filePhoto', 'withdraw', 'removeHint', 'checkName', 'emailRemoved'] as const)
     .map((key) => [key, t(`review.${key}`)]),
 );
 const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistakes'), assessed: t('contribute.assessed'), help: t('contribute.help') };
@@ -43,10 +43,12 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
           <button type="button" class="btn" data-status="pending" aria-pressed="true">{t('review.pending')}</button>
           <button type="button" class="btn" data-status="approved" aria-pressed="false">{t('review.approved')}</button>
           <button type="button" class="btn" data-status="rejected" aria-pressed="false">{t('review.rejected')}</button>
+          <button type="button" class="btn" data-status="withdraw" aria-pressed="false">{t('review.withdraw')}<span data-withdraw-count></span></button>
         </p>
         <p class="muted" data-empty hidden>{t('review.empty')}</p>
         <p class="box box--warn" data-failed role="alert" hidden>{t('review.failed')}</p>
         <ul class="entries" data-entries></ul>
+        <p><button type="button" class="btn" data-older hidden>{t('review.older')}</button></p>
       </div>
     </div>
   </div>
@@ -54,9 +56,10 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
 
 <script>
   import { $, $$, loadAccount } from '../../lib/account';
-  import { submissionFile, type Submission } from '../../lib/submissionFile';
+  import { publicFileName, submissionFile, type Submission } from '../../lib/submissionFile';
 
-  interface Entry { id: number; email: string; created_at: number; status: string; data: Submission }
+  interface Upload { id: number; name: string; kind: 'pdf' | 'jpg'; size: number }
+  interface Entry { id: number; email: string; created_at: number; status: string; data: Submission & { files?: number; kind?: 'experience' | 'subject' | null }; files: Upload[] }
 
   const root = $('[data-existing]');
   const existing: Record<string, string> = JSON.parse(root.dataset.existing!);
@@ -78,15 +81,37 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
     return b;
   };
 
-  async function act(id: number, action: string) {
-    const reply = await fetch(`/api/admin/submissions/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) }).catch(() => null);
+  // What this entry is, or was, published as. Saved on approval, because once a new subject's
+  // page is in the repo it would otherwise look like any other subject.
+  const kindOf = (entry: Entry) => entry.data.kind ?? (existing[entry.data.code] ? 'experience' : 'subject');
+
+  async function act(id: number, action: string, kind?: string) {
+    const reply = await fetch(`/api/admin/submissions/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, kind }) }).catch(() => null);
     $('[data-failed]').hidden = !!reply?.ok;
     return !!reply?.ok;
   }
 
+  const nameFor = (entry: Entry, upload: Upload) =>
+    publicFileName(entry.data.code, entry.id, entry.files.indexOf(upload) + 1, upload.kind);
+
+  // Files are only ever downloaded, never opened inside this page.
+  async function download(entry: Entry, upload: Upload) {
+    const reply = await fetch(`/api/admin/files/${upload.id}`).catch(() => null);
+    $('[data-failed]').hidden = !!reply?.ok;
+    if (!reply?.ok) return;
+    const { data } = (await reply.json()) as { data: string };
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([bytes], { type: upload.kind === 'pdf' ? 'application/pdf' : 'image/jpeg' }));
+    link.download = nameFor(entry, upload);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  }
+
   function showFile(card: HTMLElement, entry: Entry) {
     card.querySelector('.file')?.remove();
-    const file = submissionFile(entry.data, entry.id, existing[entry.data.code], new Date().toISOString().slice(0, 10));
+    const slug = kindOf(entry) === 'experience' ? existing[entry.data.code] : undefined;
+    const file = submissionFile(entry.data, entry.id, slug, new Date().toISOString().slice(0, 10));
     const box = make('div', '', 'file');
     const path = make('p', `${words.file} `, 'small');
     path.append(make('code', file.path));
@@ -100,27 +125,63 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
       await navigator.clipboard.writeText(file.content).then(() => (b.textContent = words.copied), () => {});
     }, 'btn btn--solid');
     box.append(path, text, copy);
+    if (entry.files.length) {
+      box.append(make('p', words.publishFile, 'small'));
+      for (const upload of entry.files) {
+        const label = upload.kind === 'pdf' ? words.filePdf : words.filePhoto;
+        box.append(make('code', `[${label}](/files/${nameFor(entry, upload)})`, 'file-line'));
+      }
+    }
     card.append(box);
   }
 
   function cardFor(entry: Entry) {
     const s = entry.data;
     const card = make('li', '', 'entry box');
-    const kind = existing[s.code] ? words.experience : words.newSubject;
+    const kind = kindOf(entry) === 'experience' ? words.experience : words.newSubject;
     card.append(
       make('h2', `${s.code} ${s.title}`),
-      make('p', `${kind} · ${s.branch} · ${s.batch} · ${s.name || words.anonymous} · ${entry.email} · ${new Date(entry.created_at * 1000).toLocaleDateString('en-IN')}`, 'small muted'),
+      make('p', [kind, s.branch, s.batch, s.name || words.anonymous, entry.email || words.emailRemoved, new Date(entry.created_at * 1000).toLocaleDateString('en-IN')].filter(Boolean).join(' · '), 'small muted'),
     );
     for (const [key, label] of Object.entries(fields)) {
       const value = s[key as keyof Submission];
       if (value) card.append(make('h3', label), make('p', String(value), 'typed'));
     }
 
+    const expected = s.files ?? 0;
+    if (entry.files.length || expected) card.append(make('h3', words.files));
+    if (entry.files.length < expected && entry.status === 'pending') {
+      card.append(make('p', words.missingFiles.replace('{expected}', String(expected)).replace('{got}', String(entry.files.length)), 'box box--warn'));
+    }
+    if (entry.files.length) {
+      const list = make('ul', '', 'attached');
+      for (const upload of entry.files) {
+        const item = make('li');
+        item.append(make('span', `${upload.name} (${Math.max(1, Math.round(upload.size / 1000))} KB)`), button(words.download, () => download(entry, upload), 'link'));
+        list.append(item);
+      }
+      card.append(list);
+    }
+
+    if (s.name && entry.status === 'pending') card.append(make('p', words.checkName, 'small muted'));
+    if (entry.status === 'withdraw') {
+      const slug = existing[s.code] ?? s.code.toLowerCase();
+      const experience = `src/content/experiences/en/${slug}-${s.batch}-${entry.id}.md`;
+      const subject = `src/content/subjects/en/${slug}.md`;
+      // Entries approved before "kind" was saved could be either, so both are listed.
+      const paths = s.kind === 'experience' ? [experience] : s.kind === 'subject' ? [subject] : [experience, subject];
+      // Worked out from what was sent, because the clean-up may already have emptied the database's copy.
+      if (s.files) paths.push(`public/files/${publicFileName(s.code, entry.id, 1, '*').replace('-1.*', '-*')}`);
+      card.append(make('p', words.removeHint, 'box box--warn'), ...paths.map((path) => make('code', path, 'file-line')));
+    }
+
     const actions = make('p', '', 'actions');
     if (entry.status === 'pending') {
       actions.append(
         button(words.approve, async () => {
-          if (!(await act(entry.id, 'approve'))) return;
+          const kind = kindOf(entry);
+          if (!(await act(entry.id, 'approve', kind))) return;
+          entry.data.kind = kind;
           actions.remove();
           showFile(card, entry);
         }, 'btn btn--solid'),
@@ -137,13 +198,28 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
     return card;
   }
 
-  async function load() {
-    const reply = await fetch(`/api/admin/submissions?status=${status}`).catch(() => null);
+  let oldest = 0;
+  async function load(older = false) {
+    const wanted = status;
+    const reply = await fetch(`/api/admin/submissions?status=${wanted}${older ? `&before=${oldest}` : ''}`).catch(() => null);
     $('[data-failed]').hidden = !!reply?.ok;
+    if (!reply?.ok || wanted !== status) return;
+    const { submissions, more } = (await reply.json()) as { submissions: Entry[]; more: boolean };
+    const list = $('[data-entries]');
+    if (older) list.append(...submissions.map(cardFor));
+    else list.replaceChildren(...submissions.map(cardFor));
+    oldest = submissions.at(-1)?.id ?? oldest;
+    $('[data-older]').hidden = !more;
+    $('[data-empty]').hidden = list.childElementCount > 0;
+  }
+  $('[data-older]').addEventListener('click', () => load(true));
+
+  // Removal requests shouldn't wait for someone to think of opening that tab.
+  async function countRequests() {
+    const reply = await fetch('/api/admin/submissions?status=withdraw').catch(() => null);
     if (!reply?.ok) return;
     const { submissions } = (await reply.json()) as { submissions: Entry[] };
-    $('[data-entries]').replaceChildren(...submissions.map(cardFor));
-    $('[data-empty]').hidden = submissions.length > 0;
+    $('[data-withdraw-count]').textContent = submissions.length ? ` (${submissions.length})` : '';
   }
 
   $$('[data-status]').forEach((tab) =>
@@ -158,6 +234,9 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
     if (!me.signedIn) return;
     $('[data-not-admin]').hidden = !!me.admin;
     $('[data-queue]').hidden = !me.admin;
-    if (me.admin) load();
+    if (me.admin) {
+      load();
+      countRequests();
+    }
   });
 </script>

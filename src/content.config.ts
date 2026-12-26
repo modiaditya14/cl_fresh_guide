@@ -104,7 +104,7 @@ const experiences = defineCollection({
     subject: reference('subjects'),
     /** The year the senior joined. */
     batch: z.number().int().min(2000).max(2100),
-    branch: z.string().min(2),
+    branch: z.string().optional(),
     /** Only if they asked to be credited. */
     name: z.string().optional(),
     approved: z.boolean().default(false),

@@ -6,7 +6,7 @@ import Figure from '../components/Figure.astro';
 // By Rosehubwiki, CC BY 4.0, cropped. The licence says the credit must stay visible next to the photo.
 import campusPhoto from '../assets/campus-front.jpg';
 const photoSource = 'https://commons.wikimedia.org/wiki/File:IIT_BHU_Varanasi.jpg';
-import { SITE } from '../config/site';
+import { SITE, SHOW_CONTRIBUTE } from '../config/site';
 import { VISIBLE_SECTIONS, TIMELINE, FEATURED_PLACES } from '../config/sections';
 import { getGuidePages, guideUrl, getPlaces, placeUrl, splitId } from '../lib/content';
 import { t } from '../i18n';
@@ -78,6 +78,14 @@ const tools = [
         ))}
       </ul>
     </section>
+
+    {SHOW_CONTRIBUTE && (
+      <section aria-labelledby="seniors-h">
+        <h2 id="seniors-h" class="block-title">{t('home.seniorsTitle')}</h2>
+        <p class="block-sub">{t('home.seniorsBlurb')}</p>
+        <a class="btn" href="/contribute/">{t('experiences.add')}</a>
+      </section>
+    )}
   </div>
 
   </div>

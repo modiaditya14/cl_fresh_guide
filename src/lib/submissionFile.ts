@@ -7,6 +7,7 @@
 export interface Submission {
   code: string;
   title: string;
+  /** Empty if the senior left it out. */
   branch: string;
   semester: number;
   batch: number;
@@ -17,6 +18,13 @@ export interface Submission {
   assessed?: string;
   help?: string;
 }
+
+/**
+ * What an attached file is called once published, e.g. ma-101-7-1.pdf. Nothing comes from the
+ * sender's own file name, which could give away who they are.
+ */
+export const publicFileName = (code: string, id: number, position: number, kind: string) =>
+  `${code.toLowerCase()}-${id}-${position}.${kind}`;
 
 const LINK = /(https?:\/\/[^\s<>\[\]`"'\\]+)/;
 
@@ -69,7 +77,7 @@ export function submissionFile(s: Submission, id: number, existing: string | und
         '---',
         `subject: ${yaml(`en/${existing}`)}`,
         `batch: ${s.batch}`,
-        `branch: ${yaml(s.branch)}`,
+        ...(s.branch ? [`branch: ${yaml(s.branch)}`] : []),
         ...(s.name ? [`name: ${yaml(s.name)}`] : []),
         'approved: true',
         `addedOn: ${today}`,
@@ -90,7 +98,7 @@ export function submissionFile(s: Submission, id: number, existing: string | und
       '---',
       `code: ${s.code}`,
       `title: ${yaml(s.title)}`,
-      `branch: ${yaml(s.branch)}`,
+      ...(s.branch ? [`branch: ${yaml(s.branch)}`] : []),
       `semester: ${s.semester}`,
       ...(s.credits ? [`credits: ${s.credits}`] : []),
       '# Only found by searching. Set to true to show it in the Subject explorer list.',
@@ -101,7 +109,7 @@ export function submissionFile(s: Submission, id: number, existing: string | und
       'reviewedBy: []',
       '# One senior wrote this from experience, so it carries the opinion tag.',
       'opinion: true',
-      `contributors: [${yaml(`${s.name || `A ${s.branch} senior`} (${s.batch} batch)`)}]`,
+      `contributors: [${yaml(`${s.name || (s.branch ? `A ${s.branch} senior` : 'A senior')} (${s.batch} batch)`)}]`,
       '---',
       '',
       section('What the course covers', s.covers, 'what the course covers'),

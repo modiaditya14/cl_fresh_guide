@@ -38,7 +38,7 @@ const experiences = await Promise.all(
           <p class="small">
             <span class="tag tag--accent">{t('experiences.tag')}</span>
             <strong>{e.name ?? t('experiences.anonymous')}</strong>
-            <span class="muted">· {e.branch} · {t('experiences.batch').replace('{n}', String(e.batch))}</span>
+            <span class="muted">{e.branch && `· ${e.branch} `}· {t('experiences.batch').replace('{n}', String(e.batch))}</span>
           </p>
           <e.Body />
         </section>

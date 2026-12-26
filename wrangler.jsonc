@@ -24,5 +24,11 @@
       "database_id": "1515b93b-ac57-4f93-a8ab-e76611107774"
     }
   ],
+  // Once a day (21:30 UTC, 3 am in India): deletes old submissions. See worker/index.ts.
+  "triggers": {
+    "crons": ["30 21 * * *"]
+  },
+  // Without this, every old version keeps its own public address, using the real database.
+  "preview_urls": false,
   "previews": {}
 }

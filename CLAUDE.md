@@ -16,6 +16,7 @@ npm run dev            # dev server at http://localhost:4321 (drafts visible)
 npm run build          # live-site build: published pages only
 npm run build:preview  # preview build: drafts visible, banner, /tracker/ page
 npm run check          # type and content checks (astro check)
+npm test               # sign-in server tests; run after changing worker/index.ts
 ```
 
 Node 22.23.4 or newer is required (`package.json` engines). `.node-version` says 24, so use 24 when in doubt.
@@ -37,7 +38,7 @@ Run `npm run build` and `npm run check` before saying a content or code change i
   - `src/config/sections.ts`: section ids, timeline ids, place categories. **Never rename a section id once pages are live**, because it is part of the URL.
   - `src/config/site.ts`: launch switches (`indexable`, `feedbackFormUrl`, `goatcounterCode`, `staleAfterDays`).
   - `src/i18n/en.json`: interface text (buttons, labels). Put UI wording here, not hard-coded in components.
-- **Senior sign-in**: `worker/index.ts` answers `/api/*` only (Google sign-in, submissions in Cloudflare D1). Pages: `/contribute/` and `/review/`. Setup: `SIGNIN_SETUP.md`. Nothing from the database is shown on the site. `contributionsOpen` in `site.ts` shows the buttons to readers. Subjects are listed only with `listed: true`; others are found by search.
+- **Senior sign-in**: `worker/index.ts` answers `/api/*` only (Google sign-in, submissions and their files in Cloudflare D1). Pages: `/contribute/` and `/review/`. Setup: `SIGNIN_SETUP.md`. Nothing from the database is shown on the site. `open` in `src/config/contributions.ts` is the one switch: it shows the buttons and lets the server accept entries. Files are never published automatically. Subjects are listed only with `listed: true`; others are found by search.
 - **Layouts and components**: `src/layouts/`, `src/components/`. Styles in `src/styles/global.css`.
 - **Draft / preview / live**: `SITE.showDrafts` (in `site.ts`) is currently `true`, so the live build also shows drafts; set it to `false` once pages are reviewed, and the live build shows only `status: published` pages. Source links are no longer shown on pages (the unofficial-guide decision). `IS_PREVIEW` (`PUBLIC_PREVIEW=true` or dev mode) shows everything, adds a DRAFT banner, `noindex`, and the `/tracker/` page. Cloudflare Pages sets `CF_PAGES_BRANCH`, and any non-`main` branch becomes a preview.
 
