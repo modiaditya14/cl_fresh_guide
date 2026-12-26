@@ -39,6 +39,27 @@ sources:
 
 Subject pages always use the same four headings: *What the course covers*, *Common mistakes, and how to avoid each*, *How it's assessed*, *Where to get help*. Copy an existing subject file to start a new one.
 
+## Adding an event
+
+Make one file per event in `src/content/events/` (create the folder if it isn't there yet). Name it with the date first, such as `2027-08-14-coding-club-intro.md`. Copy this and change every line:
+
+```markdown
+---
+title: "Name of the event"
+date: 2027-08-14
+endDate: 2027-08-16        # only for events that run over several days
+startTime: "17:30"         # 24-hour time, in quotes
+venue: "Room or building, as people say it"
+place: en/lt-1             # links it to the map: en/ plus a file name from src/content/places/en/
+organiser: "Club or council"
+status: draft
+---
+
+One or two lines about the event.
+```
+
+It then appears in the calendar, on the map page and in the "This week" block. Delete the `endDate` and `place` lines if they don't apply. If an event is called off, add `cancelled: true` instead of deleting the file. The phone calendar feed (`/events.ics`) only includes events with `status: published`.
+
 ## Seniors: sharing experiences
 
 Seniors from any branch don't need to edit files. They sign in on `/contribute/` and fill in a form, for an existing subject or a new one. They can attach their own notes or photos, and delete their own entries. The editor reads each entry, and checks each file, on `/review/` before it goes anywhere (see [SIGNIN_SETUP.md](SIGNIN_SETUP.md)).

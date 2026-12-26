@@ -10,6 +10,8 @@ import ui from '../../i18n/en.json';
 import { SITE } from '../../config/site';
 import WalkPanel from '../../components/WalkPanel.astro';
 import Timetable from '../../components/Timetable.astro';
+import MapSearch from '../../components/MapSearch.astro';
+import MapEvents from '../../components/MapEvents.astro';
 import { buildingsWithPins } from '../../lib/buildings';
 import { LECTURE_THEATRES } from '../../config/sections';
 
@@ -22,6 +24,7 @@ const events = (await getEvents()).filter((e) => (e.data.endDate ?? e.data.date)
 const pins = places.map((p) => {
   const placeId = `${splitId(p.id).lang}/${splitId(p.id).slug}`;
   return {
+    slug: splitId(p.id).slug,
     title: p.data.title,
     // Lecture theatres get a group of their own; everything else groups by its category.
     group: LECTURE_THEATRES.includes(splitId(p.id).slug) ? 'lecture' : p.data.category,
@@ -35,6 +38,7 @@ const pins = places.map((p) => {
       .filter((e) => e.data.place?.id === placeId)
       .map((e) => ({
         title: e.data.title,
+        organiser: e.data.organiser,
         url: eventUrl(e),
         start: isoDay(e.data.date),
         end: isoDay(e.data.endDate ?? e.data.date),
@@ -52,6 +56,7 @@ const popupText = {
   cancelled: ui['map.cancelled'],
   openInMaps: ui['map.openInMaps'],
   myLocation: ui['walk.myLocation'],
+  hasEvents: ui['map.legendEvents'],
   intro2d: ui['map.intro'],
   intro3d: ui['map.intro3d'],
 };
@@ -62,6 +67,7 @@ const GROUP_ORDER = ['lecture', 'academic', 'hostel', 'food', 'sports', 'health'
 const listGroups = GROUP_ORDER
   .map((id) => ({ id, label: ui[`map.group.${id}` as keyof typeof ui], pins: pins.filter((p) => p.group === id) }))
   .filter((g) => g.pins.length > 0);
+const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug, title: p.title, url: p.url, group: g.label, summary: p.summary, events: p.events })));
 ---
 <Base title={ui['map.title']}>
   <div class="blueprint">
@@ -71,6 +77,7 @@ const listGroups = GROUP_ORDER
     </div>
   </div>
   <div class="wrap">
+    <MapSearch places={searchPlaces} />
     <div class="map-wrap">
       <div id="campus-map" class="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} data-buildings={JSON.stringify(pinnedBuildings)} data-view={SITE.mapView} role="region" aria-label={ui['map.title']}></div>
       {/* Stays hidden until the script has started the map: without JavaScript it would do nothing. */}
@@ -79,8 +86,11 @@ const listGroups = GROUP_ORDER
     <p class="legend small">
       <span class="key"><span class="legend-pin legend-pin--ok" aria-hidden="true"></span>Checked on campus</span>
       <span class="key"><span class="legend-pin legend-pin--unchecked" aria-hidden="true"></span>Not checked yet</span>
+      <span class="key" id="legend-events" hidden><span class="legend-events" aria-hidden="true"></span>{ui['map.legendEvents']}</span>
       <span class="key" id="legend-building" hidden={SITE.mapView !== '3d'}><span class="legend-building" aria-hidden="true"></span>{ui['map.legendBuilding']}</span>
     </p>
+
+    <MapEvents />
 
     <WalkPanel />
     <Timetable />
@@ -147,10 +157,10 @@ const listGroups = GROUP_ORDER
   const el = document.getElementById('campus-map');
   if (el) {
     const pins = JSON.parse(el.dataset.pins || '[]') as Array<{
-      title: string; summary: string; lat: number; lng: number; verified: boolean; url: string;
+      slug: string; title: string; summary: string; lat: number; lng: number; verified: boolean; url: string;
       events: Array<{ title: string; url: string; start: string; end: string; when: string; cancelled: boolean }>;
     }>;
-    const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled' | 'openInMaps' | 'myLocation' | 'intro2d' | 'intro3d', string>;
+    const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled' | 'openInMaps' | 'myLocation' | 'hasEvents' | 'intro2d' | 'intro3d', string>;
     // Ids of the buildings that have a pin inside them (worked out when the site is built).
     const pinnedBuildings = JSON.parse(el.dataset.buildings || '[]') as number[];
     const week = weekWindow();
@@ -397,6 +407,9 @@ const listGroups = GROUP_ORDER
     // Something may have been picked before this script loaded: ask the box to say it again.
     document.dispatchEvent(new Event('mapready'));
 
+    // Each place's marker by its file name, so search, the events list and /map/#name can open it.
+    const markers = new Map<string, maplibregl.Marker>();
+
     for (const pin of pins) {
       const popupBody = document.createElement('div');
       const link = document.createElement('a');
@@ -445,10 +458,48 @@ const listGroups = GROUP_ORDER
         .addTo(map)
         // After addTo, not before: otherwise MapLibre drops the Enter key that opens the pop-up.
         .setPopup(new maplibregl.Popup({ offset: 16 }).setDOMContent(popupBody));
+      markers.set(pin.slug, marker);
+      // A dot on the pin when something is on here this week. Cancelled events don't count.
+      const somethingOn = thisWeek.some((ev) => !ev.cancelled);
+      if (somethingOn) {
+        pinEl.classList.add('pin--events');
+        document.getElementById('legend-events')!.hidden = false;
+      }
       // MapLibre labels every pin "Map marker". Name each pin after its place,
       // so screen readers (and anyone tabbing through) can tell them apart.
-      marker.getElement().setAttribute('aria-label', `${text.pinLabel}: ${pin.title}${pin.verified ? '' : ` (${text.notChecked.replace(/\.$/, '').toLowerCase()})`}`);
+      marker.getElement().setAttribute('aria-label', `${text.pinLabel}: ${pin.title}${pin.verified ? '' : ` (${text.notChecked.replace(/\.$/, '').toLowerCase()})`}${somethingOn ? `, ${text.hasEvents.toLowerCase()}` : ''}`);
     }
+
+    /** Move the map to one place and open its pop-up. */
+    const showPlace = (slug: string) => {
+      const marker = markers.get(slug);
+      if (!marker) return false;
+      // Opening a pop-up from code doesn't close the others, so do that first.
+      for (const other of markers.values()) {
+        if (other !== marker && other.getPopup().isOpen()) other.togglePopup();
+      }
+      el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      // No animation: the pop-up takes the keyboard focus, which must not happen while the map is moving.
+      // The pin sits below the middle, to leave room for the pop-up above it.
+      map.easeTo({ center: marker.getLngLat(), zoom: Math.max(map.getZoom(), 17), offset: [0, el.clientHeight * 0.25], duration: 0 });
+      if (!marker.getPopup().isOpen()) marker.togglePopup();
+      return true;
+    };
+
+    // Search results and "Show on map" links (marked data-showplace) are ordinary links to the
+    // place page. Here they move the map instead, unless the reader asks for a new tab.
+    document.addEventListener('click', (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = (e.target as Element).closest<HTMLElement>('[data-showplace]');
+      if (!link || !showPlace(link.dataset.showplace!)) return;
+      // Stop the link, and stop the click reaching the map, which would close the pop-up again.
+      e.preventDefault();
+    });
+
+    // /map/#lt-1 opens that place (used by place pages and the calendar).
+    const fromAddress = () => showPlace(location.hash.slice(1));
+    window.addEventListener('hashchange', fromAddress);
+    fromAddress();
   }
 </script>
 
@@ -459,6 +510,7 @@ const listGroups = GROUP_ORDER
   .legend-pin { width: 1rem; height: 1rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--ink); }
   .legend-pin--unchecked { background: var(--surface); box-shadow: none; border: 2px dashed var(--accent); }
   .key[hidden] { display: none; }
+  .legend-events { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
   .legend-building { width: 1rem; height: 1rem; border-radius: 3px; background: var(--accent); }
 
   /* The 2D/3D button sits on the map's top-left corner, opposite the zoom buttons. */
@@ -524,6 +576,8 @@ const listGroups = GROUP_ORDER
   :global(.pin:hover)::before { transform: scale(1.25); }
   /* Not checked on campus yet: hollow and dashed. */
   :global(.pin--unchecked)::before { background: var(--surface); border: 2px dashed var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+  /* Something is on here this week: a small dot on the pin's shoulder. */
+  :global(.pin--events)::after { content: ''; position: absolute; top: 0.55rem; right: 0.55rem; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
   :global(.pin:focus-visible) { outline: none; }
   :global(.pin:focus-visible)::before { outline: 3px solid var(--accent); outline-offset: 4px; }
 

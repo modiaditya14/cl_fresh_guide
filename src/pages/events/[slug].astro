@@ -4,8 +4,8 @@ import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Article from '../../layouts/Article.astro';
 import Feedback from '../../components/Feedback.astro';
-import { getEvents, getGuidePages, getPrevNext, splitId, formatDate, placeUrl } from '../../lib/content';
-import { getEntry } from 'astro:content';
+import { getEvents, getPlaces, getGuidePages, getPrevNext, splitId, formatDate, placeUrl } from '../../lib/content';
+import { t } from '../../i18n';
 import { sectionById } from '../../config/sections';
 
 export async function getStaticPaths() {
@@ -17,7 +17,9 @@ export async function getStaticPaths() {
 }
 const props = Astro.props;
 const { Content } = await render(props.entry);
-const place = props.kind === 'event' && props.entry.data.place ? await getEntry(props.entry.data.place) : undefined;
+// Only places with a page: a draft place has none on the live site.
+const placeId = props.kind === 'event' ? props.entry.data.place?.id : undefined;
+const place = placeId ? (await getPlaces()).find((p) => p.id === placeId) : undefined;
 const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefined;
 ---
 {props.kind === 'guide' ? (
@@ -47,7 +49,10 @@ const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefine
           , {props.entry.data.startTime}{props.entry.data.endTime && `–${props.entry.data.endTime}`}
         </dd>
         <dt>Where</dt>
-        <dd>{place ? <a href={placeUrl(place)}>{props.entry.data.venue}</a> : props.entry.data.venue}</dd>
+        <dd>
+          {place ? <a href={placeUrl(place)}>{props.entry.data.venue}</a> : props.entry.data.venue}
+          {place && <> · <a href={`/map/#${splitId(place.id).slug}`}>{t('map.eventsShowOnMap')}</a></>}
+        </dd>
         <dt>Organised by</dt>
         <dd>{props.entry.data.organiser}</dd>
         {props.entry.data.link && <><dt>More</dt><dd><a href={props.entry.data.link} rel="noopener">Official page / registration</a></dd></>}

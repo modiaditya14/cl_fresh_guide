@@ -1,0 +1,130 @@
+---
+/**
+ * Search box above the map. Type a place or an event and pick a result: the map jumps to it.
+ *
+ * Each result is a normal link to the place page, marked with data-showplace. When the map is
+ * running, the map page's script catches the click and moves the map instead. If the map
+ * couldn't start (an old phone), the link simply opens the place page.
+ * It needs JavaScript, so it stays hidden until its script runs.
+ */
+import { t } from '../i18n';
+
+export interface SearchPlace {
+  slug: string;
+  title: string;
+  url: string;
+  group: string;
+  summary: string;
+  events: Array<{ title: string; organiser: string; end: string }>;
+}
+interface Props { places: SearchPlace[] }
+const { places } = Astro.props;
+const text = { none: t('map.searchNone'), count: t('map.searchCount'), event: t('map.searchEvent') };
+---
+<div id="map-search" class="map-search no-print" role="search" data-places={JSON.stringify(places)} data-text={JSON.stringify(text)} hidden>
+  <label for="map-search-input">{t('map.searchLabel')}</label>
+  <input id="map-search-input" type="search" autocomplete="off" enterkeyhint="search" placeholder={t('map.searchPlaceholder')} />
+  <p id="map-search-status" class="search-status small muted" aria-live="polite"></p>
+  <ul id="map-search-results" class="search-results" hidden></ul>
+</div>
+
+<script>
+  import type { SearchPlace } from './MapSearch.astro';
+  import { weekWindow } from '../lib/week';
+
+  const box = document.getElementById('map-search');
+  if (box) {
+    const places = JSON.parse(box.dataset.places || '[]') as SearchPlace[];
+    const text = JSON.parse(box.dataset.text || '{}') as Record<'none' | 'count' | 'event', string>;
+    const input = document.getElementById('map-search-input') as HTMLInputElement;
+    const status = document.getElementById('map-search-status')!;
+    const list = document.getElementById('map-search-results')!;
+    const today = weekWindow().today;
+
+    // Ignore capitals, spaces and hyphens, so "LT1", "lt 1" and "lt-1" are all the same.
+    const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    // "Student Activity Centre" can be found as "SAC", "Training and Placement Office" as "TPO".
+    const initials = (title: string) => title.split(/\s+/).filter((w) => !['and', 'of', 'the'].includes(w.toLowerCase())).map((w) => w[0]).join('');
+
+    /** How well a place matches: lower is better, null means not at all. */
+    const match = (place: SearchPlace, query: string, words: string[]) => {
+      const names = [place.title, place.slug].map(plain);
+      if (names.some((n) => n.startsWith(query))) return { rank: 0 };
+      const short = plain(initials(place.title));
+      if (names.some((n) => n.includes(query)) || (short.length > 1 && short === query)) return { rank: 1 };
+      const event = place.events.find((e) => e.end >= today && plain(`${e.title} ${e.organiser}`).includes(query));
+      if (event) return { rank: 2, event: event.title };
+      const rest = plain(`${place.title} ${place.group} ${place.summary}`);
+      if (rest.includes(query) || (words.length > 1 && words.every((w) => rest.includes(w)))) return { rank: 3 };
+      return null;
+    };
+
+    const search = () => {
+      const query = plain(input.value);
+      const words = input.value.split(/\s+/).map(plain).filter((w) => w.length > 1);
+      list.replaceChildren();
+      const found = !query ? [] : places
+        .flatMap((place) => {
+          const result = match(place, query, words);
+          return result ? [{ place, ...result }] : [];
+        })
+        .sort((a, b) => a.rank - b.rank || a.place.title.localeCompare(b.place.title))
+        .slice(0, 8);
+
+      for (const { place, event } of found) {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = place.url;
+        link.dataset.showplace = place.slug;
+        const name = document.createElement('span');
+        name.textContent = place.title;
+        const about = document.createElement('small');
+        about.textContent = event ? text.event.replace('{title}', event) : place.group;
+        link.append(name, about);
+        item.append(link);
+        list.append(item);
+      }
+      list.hidden = found.length === 0;
+      status.textContent = !query ? '' : found.length === 0 ? text.none : text.count.replace('{n}', String(found.length));
+    };
+
+    input.addEventListener('input', search);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        list.querySelector('a')?.click();
+      }
+      if (e.key === 'Escape') {
+        input.value = '';
+        search();
+      }
+    });
+    // Picking a result closes the list, so the map is not pushed down the screen.
+    // The words stay in the box: focusing it again brings the results back.
+    list.addEventListener('click', () => { list.hidden = true; status.textContent = ''; });
+    input.addEventListener('focus', search);
+
+    box.hidden = false;
+  }
+</script>
+
+<style>
+  .map-search { margin-top: var(--space-3); }
+  .map-search[hidden] { display: none; }
+  .map-search label { display: block; margin-bottom: var(--space-2); font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .map-search input {
+    width: 100%; max-width: 32rem; min-height: 3rem; padding: 0 0.75rem; font: 600 1rem/1.2 var(--font-body);
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  }
+  .map-search input:hover { border-color: var(--ink); }
+  .search-status { margin: var(--space-1) 0 0; }
+  .search-status:empty { display: none; }
+  .search-results { list-style: none; max-width: 32rem; margin: var(--space-2) 0 0; padding: 0; background: var(--surface); border: var(--rule); border-radius: var(--radius-s); overflow: hidden; }
+  .search-results[hidden] { display: none; }
+  /* The rows are made by the script, so these rules have to be :global. */
+  .search-results :global(li) { margin: 0; }
+  .search-results :global(li + li) { border-top: var(--rule); }
+  .search-results :global(a) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem var(--space-3); min-height: var(--tap); padding: 0.4rem 0.75rem; color: var(--ink); text-decoration: none; font-weight: 650; }
+  .search-results :global(a:hover), .search-results :global(a:focus-visible) { background: var(--accent-wash); }
+  .search-results :global(small) { font-weight: 400; color: var(--muted); }
+</style>

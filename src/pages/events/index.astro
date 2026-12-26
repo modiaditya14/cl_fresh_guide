@@ -1,18 +1,22 @@
 ---
 /** First-year calendar: club events + official academic dates, by month. */
 import Base from '../../layouts/Base.astro';
-import { getEvents, getAcademicDates, getGuidePages, eventUrl, guideUrl, isoDay } from '../../lib/content';
+import { getEvents, getPlaces, getAcademicDates, getGuidePages, eventUrl, guideUrl, isoDay, splitId } from '../../lib/content';
+import { t } from '../../i18n';
 
 const events = await getEvents();
 const official = await getAcademicDates();
 const guidePages = (await getGuidePages()).filter((p) => p.data.section === 'events');
+// Places with a page, so an event can link to its spot on the map.
+const placeSlugs = new Map((await getPlaces()).map((p) => [p.id, splitId(p.id).slug]));
 
-type Row = { start: string; end: string; title: string; href?: string; time?: string; where?: string; org?: string; kind: 'event' | 'official'; officialKind?: string; source?: string; cancelled?: boolean; draft?: boolean };
+type Row = { start: string; end: string; title: string; href?: string; time?: string; where?: string; org?: string; kind: 'event' | 'official'; officialKind?: string; source?: string; cancelled?: boolean; draft?: boolean; mapSlug?: string };
 const unsorted: Row[] = [
   ...events.map((e): Row => ({
     start: isoDay(e.data.date), end: isoDay(e.data.endDate ?? e.data.date), title: e.data.title, href: eventUrl(e),
     time: e.data.endTime ? `${e.data.startTime}–${e.data.endTime}` : e.data.startTime, where: e.data.venue, org: e.data.organiser,
     kind: 'event' as const, cancelled: e.data.cancelled, draft: e.data.status !== 'published',
+    mapSlug: placeSlugs.get(e.data.place?.id ?? ''),
   })),
   ...official.map((d): Row => ({
     start: isoDay(d.data.date), end: isoDay(d.data.endDate ?? d.data.date), title: d.data.title,
@@ -74,6 +78,7 @@ const weekdays = (start: string, end: string) =>
                 <span class="small muted">
                   {r.kind === 'event' ? [r.time, r.where, r.org].filter(Boolean).join(' · ') : <>Official · <a href={r.source} rel="noopener">source</a></>}
                   {r.cancelled && ' · Cancelled'}
+                  {r.mapSlug && <> · <a href={`/map/#${r.mapSlug}`}>{t('map.eventsShowOnMap')}<span class="visually-hidden">: {r.title}</span></a></>}
                 </span>
               </span>
             </li>

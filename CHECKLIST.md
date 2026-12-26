@@ -8,7 +8,7 @@ Guesses and doubtful facts in the draft pages, gathered in one place. Tick an it
 
 Facts that come from official IIT (BHU) documents aren't listed here. Their sources are in each page's `sources`.
 
-Last updated: 2026-12-24.
+Last updated: 2026-12-26.
 
 ---
 
@@ -153,5 +153,5 @@ These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and th
 
 ## Features to build (to-do)
 
-- [ ] Map: add a search bar to find places
-- [ ] Events: a list of events, each linked to its place, shown in both the calendar and the map (reference: the Kashiyatra website)
+- [x] Map: add a search bar to find places
+- [ ] Events: a list of events, each linked to its place, shown in both the calendar and the map (reference: the Kashiyatra website). Built 26 Dec; still to compare with the Kashiyatra site, and add real events
