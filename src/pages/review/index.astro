@@ -11,7 +11,7 @@ import { t } from '../../i18n';
 // code → file name, for every subject that already has a file (so an entry becomes an experience, not a new subject).
 const existing = Object.fromEntries((await getCollection('subjects')).map((s) => [s.data.code, splitId(s.id).slug]));
 const words = Object.fromEntries(
-  (['approve', 'reject', 'delete', 'confirmDelete', 'file', 'copy', 'copied', 'newSubject', 'experience', 'anonymous', 'failed', 'makeFile', 'covers', 'files', 'download', 'missingFiles', 'publishFile', 'filePdf', 'filePhoto', 'withdraw', 'removeHint', 'checkName', 'emailRemoved'] as const)
+  (['approve', 'reject', 'delete', 'confirmDelete', 'file', 'copy', 'copied', 'newSubject', 'experience', 'anonymous', 'failed', 'makeFile', 'covers', 'files', 'download', 'missingFiles', 'publishFile', 'filePdf', 'filePhoto', 'withdraw', 'removeHint', 'checkName', 'emailRemoved', 'changed'] as const)
     .map((key) => [key, t(`review.${key}`)]),
 );
 const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistakes'), assessed: t('contribute.assessed'), help: t('contribute.help') };
@@ -188,7 +188,18 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
         button(words.reject, async () => { if (await act(entry.id, 'reject')) card.remove(); }),
       );
     }
-    if (entry.status === 'approved') actions.append(button(words.makeFile, () => showFile(card, entry)));
+    // This page may have been open a while: check the sender hasn't asked for removal since.
+    if (entry.status === 'approved') {
+      actions.append(button(words.makeFile, async () => {
+        const reply = await fetch(`/api/admin/submissions?status=approved&before=${entry.id + 1}`).catch(() => null);
+        $('[data-failed]').hidden = !!reply?.ok;
+        if (!reply?.ok) return;
+        const { submissions } = (await reply.json()) as { submissions: Entry[] };
+        if (submissions[0]?.id === entry.id) return showFile(card, entry);
+        card.replaceChildren(make('p', words.changed, 'box box--warn'));
+        countRequests();
+      }));
+    }
     // Deleting can't be undone, so it takes a second tap.
     actions.append(button(words.delete, async (b) => {
       if (b.textContent !== words.confirmDelete) return void (b.textContent = words.confirmDelete);

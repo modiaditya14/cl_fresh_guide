@@ -319,6 +319,20 @@ await check('never-reviewed entries go after 180 days; a new EMAIL_SECRET loses 
   assert.deepEqual(seen, [kept, waiting]);
 });
 
+await check('one clean-up run stays under the free plan\'s 50 queries, and later runs finish the job', async () => {
+  const add = sqlite.prepare("INSERT INTO submissions (email, created_at, status, data) VALUES ('old@college.test', 1, 'approved', '{\"decided\":0}')");
+  for (let i = 0; i < 70; i++) add.run();
+  const left = () => sqlite.prepare("SELECT COUNT(*) AS n FROM submissions WHERE email = 'old@college.test'").get().n;
+  let queries = 0;
+  const counted = { ...env, DB: { prepare: (sql) => { queries++; return env.DB.prepare(sql); } } };
+  await worker.scheduled({}, counted);
+  assert.ok(queries <= 50, `${queries} queries`);
+  assert.equal(left(), 40);
+  await worker.scheduled({}, env);
+  await worker.scheduled({}, env);
+  assert.equal(left(), 0);
+});
+
 await check('deleting does not reset the daily limit', async () => {
   const looper = sessionOf(await signIn('looper@college.test'));
   for (let i = 0; i < 10; i++) await remove((await (await send(looper, { files: 0 })).json()).id, looper);

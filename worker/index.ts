@@ -50,6 +50,8 @@ const KEEP_REJECTED_DAYS = 30;
 const KEEP_APPROVED_DAYS = 90;
 const KEEP_WAITING_DAYS = 180;
 const PAGE = 100;
+// The free plan allows 50 database queries a run, so the clean-up does a few emails each time.
+const EMAILS_PER_RUN = 30;
 const DAILY_LIMIT = 10;
 const MAX_BODY = 40_000;
 // Files arrive as base64 text, which is a third longer than the file itself.
@@ -447,7 +449,7 @@ async function adminAction(request: Request, env: Env, id: number) {
   return json({ ok: true });
 }
 
-/* ---------- Daily clean-up (see "triggers" in wrangler.jsonc) ---------- */
+/* ---------- Hourly clean-up (see "triggers" in wrangler.jsonc) ---------- */
 
 /** Entries that were decided on more than `days` ago. */
 const decided = (status: 'approved' | 'rejected' | 'withdraw') =>
@@ -470,8 +472,8 @@ async function cleanUp(env: Env) {
   // A removal request keeps waiting for the editor, but its email is scrambled on the same schedule.
   const { results } = await db.prepare(
     `SELECT id, email FROM submissions WHERE email NOT LIKE 'h:%'
-     AND (id IN (${decided('approved')}) OR id IN (${decided('withdraw')})) LIMIT 200`,
-  ).bind(approvedBefore, approvedBefore).all<{ id: number; email: string }>();
+     AND (id IN (${decided('approved')}) OR id IN (${decided('withdraw')})) LIMIT ?`,
+  ).bind(approvedBefore, approvedBefore, EMAILS_PER_RUN).all<{ id: number; email: string }>();
   for (const row of results) {
     await db.prepare('UPDATE submissions SET email = ? WHERE id = ?').bind(await scramble(env, row.email), row.id).run();
   }

@@ -266,6 +266,7 @@
   "review.removeHint": "The sender asked for this to be removed. Delete what you published from it, then tap Delete here. Look for:",
   "review.checkName": "Check that this name matches the email before approving.",
   "review.emailRemoved": "email removed",
+  "review.changed": "This entry has changed since the page loaded, so don't publish it. Reload the page.",
   "review.older": "Show older",
   "review.files": "Files",
   "review.download": "Download",
