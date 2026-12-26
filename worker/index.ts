@@ -43,8 +43,14 @@ const MAX_BODY = 40_000;
 const list = (value = '') => value.split(',').map((v) => v.trim().toLowerCase()).filter(Boolean);
 const now = () => Math.floor(Date.now() / 1000);
 
-const isConfigured = (env: Env) =>
-  !!(env.DB && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && (env.SESSION_SECRET?.length ?? 0) >= 32);
+/** The settings sign-in still needs, shown by /api/me to help with setup. Names only: never add a value. */
+const missingSettings = (env: Env) =>
+  [
+    !env.DB && 'DB',
+    !env.GOOGLE_CLIENT_ID && 'GOOGLE_CLIENT_ID',
+    !env.GOOGLE_CLIENT_SECRET && 'GOOGLE_CLIENT_SECRET',
+    (env.SESSION_SECRET?.length ?? 0) < 32 && 'SESSION_SECRET (missing or under 32 characters)',
+  ].filter(Boolean);
 const isAdmin = (env: Env, email: string) => list(env.ADMIN_EMAILS).includes(email);
 const maySignIn = (env: Env, email: string) =>
   isAdmin(env, email) || list(env.ALLOWED_EMAIL_DOMAINS).includes(email.split('@')[1] ?? '');
@@ -268,7 +274,10 @@ async function api(request: Request, url: URL, env: Env) {
   const path = url.pathname;
   const method = request.method;
 
-  if (!isConfigured(env)) return path === '/api/me' ? json({ configured: false }) : json({ error: 'not-set-up' }, 503);
+  const missing = missingSettings(env);
+  if (missing.length) {
+    return path === '/api/me' ? json({ configured: false, missing }) : json({ error: 'not-set-up' }, 503);
+  }
 
   // Anything that changes something must come from our own pages.
   if (method === 'POST' && request.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403);
