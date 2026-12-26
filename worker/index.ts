@@ -87,7 +87,7 @@ const hmacKey = (secret: string) =>
 
 /** `kind` stops one sort of cookie being passed off as another. */
 async function sign(secret: string, kind: string, data: Record<string, unknown>, seconds: number) {
-  const body = toBase64Url(new TextEncoder().encode(JSON.stringify({ ...data, kind, exp: now() + seconds })));
+  const body = toBase64Url(new TextEncoder().encode(JSON.stringify({ ...data, kind, iat: now(), exp: now() + seconds })));
   const mac = await crypto.subtle.sign('HMAC', await hmacKey(secret), new TextEncoder().encode(body));
   return `${body}.${toBase64Url(new Uint8Array(mac))}`;
 }
@@ -113,7 +113,10 @@ const cookie = (name: string, value: string, seconds: number) =>
 async function signedInEmail(request: Request, env: Env) {
   const session = await verify(env.SESSION_SECRET!, 'session', readCookie(request, SESSION_COOKIE));
   // Checked on every request, so removing a domain also signs those people out.
-  return session && maySignIn(env, session.email) ? (session.email as string) : null;
+  if (!session || !maySignIn(env, session.email)) return null;
+  // An editor's sign-in is also judged by its age, so one issued with a longer life doesn't count.
+  if (isAdmin(env, session.email) && !(session.iat > now() - ADMIN_SESSION_SECONDS)) return null;
+  return session.email as string;
 }
 
 /* ---------- Replies ---------- */
@@ -194,7 +197,7 @@ async function callback(request: Request, url: URL, env: Env) {
   if (!maySignIn(env, email)) return fail('domain');
   // "hd" is only there for accounts an organisation manages. Without it, anyone who once had an
   // institute mailbox could still be using a personal Google account under that address.
-  if (!isAdmin(env, email) && !claims.hd) return fail('domain');
+  if (!isAdmin(env, email) && !claims.hd) return fail('unmanaged');
 
   const seconds = isAdmin(env, email) ? ADMIN_SESSION_SECONDS : SESSION_SECONDS;
   const session = await sign(env.SESSION_SECRET!, 'session', { email }, seconds);
@@ -259,9 +262,13 @@ async function unbook(env: Env, n: number) {
   await env.DB!.prepare('DELETE FROM sends WHERE rowid = ?').bind(n).run();
 }
 
-// Removes control characters, keeping ordinary new lines.
+// Removes control characters, keeping ordinary new lines. Also removes the hidden characters that
+// reverse the direction of text, which can disguise a name or a link.
 const clean = (value: unknown) =>
-  typeof value === 'string' ? value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, ' ').trim() : '';
+  typeof value === 'string'
+    ? value.replace(/\r\n?/g, '\n').replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
+      .replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, ' ').trim()
+    : '';
 
 /** Returns the tidied entry, or the name of the field that's wrong. */
 function checkSubmission(body: any): { data: Record<string, string | number> } | { field: string } {
@@ -364,8 +371,9 @@ async function upload(request: Request, url: URL, env: Env, email: string, submi
 }
 
 async function removeEntry(db: Database, id: number) {
-  await db.prepare('DELETE FROM files WHERE submission_id = ?').bind(id).run();
+  // The entry goes first: once it's gone, a file arriving at the same moment is refused.
   await db.prepare('DELETE FROM submissions WHERE id = ?').bind(id).run();
+  await db.prepare('DELETE FROM files WHERE submission_id = ?').bind(id).run();
 }
 
 /* ---------- A senior's own entries ---------- */
@@ -457,6 +465,11 @@ const decided = (status: 'approved' | 'rejected' | 'withdraw') =>
 
 async function cleanUp(env: Env) {
   const db = await database(env);
+  // First, so it still happens if a later step fails.
+  await db.prepare('DELETE FROM sends WHERE at < ?').bind(now() - DAY).run();
+  // Files left behind if a delete stopped halfway.
+  await db.prepare('DELETE FROM files WHERE submission_id NOT IN (SELECT id FROM submissions)').run();
+
   const rejectedBefore = now() - KEEP_REJECTED_DAYS * DAY;
   await db.prepare(`DELETE FROM files WHERE submission_id IN (${decided('rejected')})`).bind(rejectedBefore).run();
   await db.prepare(`DELETE FROM submissions WHERE id IN (${decided('rejected')})`).bind(rejectedBefore).run();
@@ -477,8 +490,6 @@ async function cleanUp(env: Env) {
   for (const row of results) {
     await db.prepare('UPDATE submissions SET email = ? WHERE id = ?').bind(await scramble(env, row.email), row.id).run();
   }
-
-  await db.prepare('DELETE FROM sends WHERE at < ?').bind(now() - DAY).run();
 }
 
 /* ---------- Routing ---------- */

@@ -9,7 +9,7 @@ const worker = (await import(new URL('worker/index.ts', root))).default;
 const { submissionFile } = await import(new URL('src/lib/submissionFile.ts', root));
 const { CONTRIBUTIONS } = await import(new URL('src/config/contributions.ts', root));
 const sign = async (secret, kind, data, seconds) => {
-  const body = Buffer.from(JSON.stringify({ ...data, kind, exp: Math.floor(Date.now() / 1000) + seconds })).toString('base64url');
+  const body = Buffer.from(JSON.stringify({ iat: Math.floor(Date.now() / 1000), ...data, kind, exp: Math.floor(Date.now() / 1000) + seconds })).toString('base64url');
   return `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`;
 };
 
@@ -236,7 +236,9 @@ await check('other addresses are the static site; unknown api is 404', async () 
 });
 await check('institute accounts must be organisation-managed; admin sign-in is short', async () => {
   claimsOverride = { hd: undefined };
-  assert.equal(sessionOf(await signIn('old@college.test')), undefined);
+  const refused = await signIn('old@college.test');
+  assert.equal(sessionOf(refused), undefined);
+  assert.match(refused.headers.get('location'), /error=unmanaged/);
   assert.ok(sessionOf(await signIn('editor@example.test', '/review/')));
   claimsOverride = {};
   const age = async (email) => (await signIn(email)).headers.getSetCookie().find((c) => c.startsWith('fk_session=')).match(/Max-Age=(\d+)/)[1];
@@ -331,6 +333,30 @@ await check('one clean-up run stays under the free plan\'s 50 queries, and later
   await worker.scheduled({}, env);
   await worker.scheduled({}, env);
   assert.equal(left(), 0);
+});
+
+await check('an old or undated editor cookie no longer works; a senior one still does', async () => {
+  const made = async (email, iat) => `fk_session=${await sign(env.SESSION_SECRET, 'session', { email, iat }, 7 * 86400)}`;
+  const ago = (hours) => Math.floor(Date.now() / 1000) - hours * 3600;
+  for (const iat of [undefined, ago(13)]) {
+    assert.equal((await call('/api/admin/submissions', { cookie: await made('editor@example.test', iat) })).status, 401);
+  }
+  assert.equal((await call('/api/admin/submissions', { cookie: await made('editor@example.test', ago(11)) })).status, 200);
+  assert.equal((await call('/api/mine', { cookie: await made('plain@college.test', undefined) })).status, 200);
+});
+
+await check('text-reversing characters are removed, Hindi joiners stay', async () => {
+  const writer = sessionOf(await signIn('writer@college.test'));
+  const reply = await call('/api/submissions', { method: 'POST', cookie: writer, body: { ...entry, name: 'A\u202egnp\u2066.exe', help: 'क\u200d and x\u200cy' } });
+  const data = JSON.parse(sqlite.prepare('SELECT data FROM submissions WHERE id = ?').get((await reply.json()).id).data);
+  assert.equal(data.name, 'Agnp.exe');
+  assert.equal(data.help, 'क\u200d and x\u200cy');
+});
+
+await check('the clean-up removes files left without an entry', async () => {
+  sqlite.prepare("INSERT INTO files (submission_id, created_at, name, kind, size, data) VALUES (999999, 1, 'a.pdf', 'pdf', 1, 'x')").run();
+  await worker.scheduled({}, env);
+  assert.equal(count('files', 'submission_id', 999999), 0);
 });
 
 await check('deleting does not reset the daily limit', async () => {

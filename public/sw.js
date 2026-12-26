@@ -10,7 +10,7 @@
 // IMPORTANT: the browser updates this worker only when THIS FILE changes byte by byte.
 // When you change the caching rules here, bump CACHE_NAME below.
 
-const CACHE_NAME = 'freshkit-v3';
+const CACHE_NAME = 'freshkit-v4';
 const PRECACHE = ['/', '/offline/', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -56,7 +56,7 @@ async function networkFirstPage(request) {
     const response = await fetch(request);
     if (response.ok) cache.put(request, response.clone());
     // A page that has been taken down shouldn't stay readable offline.
-    else if (response.status === 404 || response.status === 410) await cache.delete(request);
+    else if (response.status === 404 || response.status === 410) await cache.delete(request, { ignoreSearch: true });
     return response;
   } catch (error) {
     const saved = (await cache.match(request)) || (await cache.match(request.url.replace(/\?.*$/, '')));

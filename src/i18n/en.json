@@ -241,6 +241,7 @@
   "account.off": "Sign-in isn't available right now. Please try again later.",
   "account.needsJs": "This page needs JavaScript switched on.",
   "account.errorDomain": "That account isn't an institute account. Sign in with your institute email.",
+  "account.errorUnmanaged": "Google says your institute doesn't manage this account, so it can't be used. If it's your institute email, please tell the editor.",
   "account.errorSignin": "Sign-in didn't finish. Please try again.",
   "review.title": "Review submissions",
   "review.intro": "Approving doesn't publish anything by itself. It gives you a file to add to the repo.",
