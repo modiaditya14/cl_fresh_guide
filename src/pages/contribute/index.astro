@@ -163,6 +163,7 @@ const privacy = t('contribute.privacy');
 
 <script>
   import { $, $$, loadAccount } from '../../lib/account';
+  import { shrink, toBase64 } from '../../lib/image';
   import { CONTRIBUTIONS } from '../../config/contributions';
 
   const words: Record<string, string> = JSON.parse($('[data-words]').dataset.words!);
@@ -215,31 +216,6 @@ const privacy = t('contribute.privacy');
   interface Attached { name: string; data: string; bytes: number }
   let attached: Attached[] = [];
 
-  const toBase64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-
-  /** Redraws a picture as a JPEG: smaller, and without the location and camera details. */
-  async function shrink(file: File) {
-    const picture = await createImageBitmap(file);
-    for (let side = 2000; side > 400; side *= 0.75) {
-      const scale = Math.min(1, side / Math.max(picture.width, picture.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(picture.width * scale));
-      canvas.height = Math.max(1, Math.round(picture.height * scale));
-      const paint = canvas.getContext('2d')!;
-      paint.fillStyle = '#fff'; // see-through parts would otherwise turn black
-      paint.fillRect(0, 0, canvas.width, canvas.height);
-      paint.drawImage(picture, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.82));
-      if (blob && blob.size <= CONTRIBUTIONS.maxFileBytes) return blob;
-    }
-    return null;
-  }
-
   function fileProblem(message = '') {
     const box = $('[data-file-problem]');
     box.textContent = message;
@@ -275,7 +251,7 @@ const privacy = t('contribute.privacy');
       }
       const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
       try {
-        const blob = isPdf ? (file.size <= CONTRIBUTIONS.maxFileBytes ? file : null) : await shrink(file);
+        const blob = isPdf ? (file.size <= CONTRIBUTIONS.maxFileBytes ? file : null) : await shrink(file, CONTRIBUTIONS.maxFileBytes);
         if (!blob) {
           fileProblem(words.fileTooBig.replace('{name}', file.name));
           continue;

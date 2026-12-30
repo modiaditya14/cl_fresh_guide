@@ -2,6 +2,11 @@
 /**
  * "I'm a fresher / I'm a senior". Two ordinary links, so it works without JavaScript and
  * each side has its own address. It only changes the view: it doesn't check who anyone is.
+ *
+ * Once a side is picked, the choice is saved on the reader's device (localStorage
+ * "audience") and the switch shrinks to "Fresher view · Change". The small script in
+ * layouts/Base.astro reads it before the page is drawn, and sends a saved senior who
+ * opens the home page to /seniors/.
  */
 import { t } from '../i18n';
 
@@ -14,21 +19,73 @@ const views = [
   { id: 'senior', href: '/seniors/', label: t('audience.senior') },
 ];
 ---
-<nav class="audience no-print" aria-label={t('audience.label')}>
-  {views.map((v) => <a href={v.href} aria-current={v.id === current ? 'page' : undefined}>{v.label}</a>)}
-</nav>
+<div class="audience no-print">
+  <nav class="audience-full" aria-label={t('audience.label')}>
+    {views.map((v) => <a href={v.href} data-view={v.id} aria-current={v.id === current ? 'page' : undefined}>{v.label}</a>)}
+  </nav>
+  <button type="button" class="audience-mini">
+    <span>{current === 'senior' ? t('audience.seniorView') : t('audience.fresherView')}</span>
+    <span class="audience-change">{t('audience.change')}</span>
+  </button>
+</div>
+
+<script>
+  const root = document.documentElement;
+  const saved = () => { try { return localStorage.getItem('audience'); } catch { return null; } };
+
+  document.querySelectorAll<HTMLElement>('.audience').forEach((box) => {
+    const mini = box.querySelector<HTMLButtonElement>('.audience-mini')!;
+    mini.addEventListener('click', () => {
+      box.classList.add('is-open');
+      box.querySelector<HTMLAnchorElement>('a[aria-current]')!.focus();
+    });
+    box.querySelectorAll<HTMLAnchorElement>('a[data-view]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // opening in a new tab isn't a choice
+        try { localStorage.setItem('audience', link.dataset.view!); } catch { return; } // can't save: just follow the link
+        // Picking the side you're already on: shrink in place, no reload.
+        if (link.hasAttribute('aria-current')) {
+          e.preventDefault();
+          root.dataset.audience = link.dataset.view!;
+          box.classList.remove('is-open');
+          mini.focus();
+        }
+      });
+    });
+    // Coming back with the Back button can show an old copy of the page: bring it up to date.
+    window.addEventListener('pageshow', () => {
+      box.classList.remove('is-open');
+      const view = saved();
+      if (view) root.dataset.audience = view;
+    });
+  });
+</script>
 
 <style>
-  .audience {
+  .audience { margin-bottom: var(--space-4); }
+  .audience-full {
     display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: max-content; max-width: 100%;
-    margin-bottom: var(--space-3); padding: 3px;
-    background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--pill);
+    padding: 3px;
+    border: var(--rule); border-radius: var(--pill);
   }
-  .audience a {
+  .audience-full a {
     display: flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 1.1rem;
-    color: var(--ink); text-decoration: none; font-weight: 600; font-size: 0.95rem; white-space: nowrap;
+    color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.95rem; white-space: nowrap;
     border-radius: var(--pill);
   }
-  .audience a:hover { background: var(--accent-wash); }
-  .audience a[aria-current='page'] { background: var(--accent); color: var(--on-accent); }
+  .audience-full a:hover { color: var(--ink); }
+  /* Quiet on purpose: the main button below is the only solid accent shape up here. */
+  .audience-full a[aria-current='page'] { background: var(--select-fill); color: var(--ink); }
+
+  /* The small version, shown once a side has been picked. */
+  .audience-mini {
+    display: none; align-items: center; gap: 0.6rem; min-height: var(--tap); padding: 0 1rem;
+    font: 600 var(--text-sm)/1 var(--font-body); color: var(--muted); cursor: pointer;
+    background: none; border: var(--rule); border-radius: var(--pill);
+  }
+  .audience-change { color: var(--accent); text-decoration: underline; text-underline-offset: 0.2em; }
+  :global(:root[data-audience]) .audience-full { display: none; }
+  :global(:root[data-audience]) .audience-mini { display: inline-flex; }
+  :global(:root[data-audience]) .audience.is-open .audience-full { display: grid; }
+  :global(:root[data-audience]) .audience.is-open .audience-mini { display: none; }
 </style>

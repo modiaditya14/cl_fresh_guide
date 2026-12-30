@@ -1,9 +1,11 @@
 ---
 /**
- * For the editor: read what seniors sent, approve or reject it, and copy the finished file.
- * Not linked for readers. The server only answers admins (ADMIN_EMAILS), whoever opens the page.
+ * For editors. Events (components/EventReview.astro): approving publishes them; admins and
+ * EVENT_EDITOR_EMAILS. Seniors' entries: approving gives a file to copy; admins (ADMIN_EMAILS) only.
+ * Not linked for readers. The server checks who is asking, whoever opens the page.
  */
 import Base from '../../layouts/Base.astro';
+import EventReview from '../../components/EventReview.astro';
 import { getCollection } from 'astro:content';
 import { splitId } from '../../lib/content';
 import { t } from '../../i18n';
@@ -39,7 +41,9 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
         <button type="button" class="link" data-signout>{t('account.signOut')}</button>
       </p>
       <p class="box" data-not-admin hidden>{t('review.notAdmin')}</p>
+      <EventReview />
       <div data-queue hidden>
+        <h2>{t('review.entriesHeading')}</h2>
         <p class="tabs">
           <button type="button" class="btn" data-status="pending" aria-pressed="true">{t('review.pending')}</button>
           <button type="button" class="btn" data-status="approved" aria-pressed="false">{t('review.approved')}</button>
@@ -244,7 +248,8 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
 
   loadAccount().then((me) => {
     if (!me.signedIn) return;
-    $('[data-not-admin]').hidden = !!me.admin;
+    $('[data-not-admin]').hidden = !!(me.admin || me.eventEditor);
+    if (me.eventEditor) $('[data-event-review]').dispatchEvent(new CustomEvent('events:show'));
     $('[data-queue]').hidden = !me.admin;
     if (me.admin) {
       load();

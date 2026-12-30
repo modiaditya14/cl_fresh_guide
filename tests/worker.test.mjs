@@ -8,6 +8,8 @@ const root = new URL('..', import.meta.url);
 const worker = (await import(new URL('worker/index.ts', root))).default;
 const { submissionFile } = await import(new URL('src/lib/submissionFile.ts', root));
 const { CONTRIBUTIONS } = await import(new URL('src/config/contributions.ts', root));
+const { EVENT_SUBMISSIONS } = await import(new URL('src/config/events.ts', root));
+const { checkEvent, eventMarkdown } = await import(new URL('src/lib/eventFile.ts', root));
 const sign = async (secret, kind, data, seconds) => {
   const body = Buffer.from(JSON.stringify({ iat: Math.floor(Date.now() / 1000), ...data, kind, exp: Math.floor(Date.now() / 1000) + seconds })).toString('base64url');
   return `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`;
@@ -27,10 +29,32 @@ const env = {
   ASSETS: { fetch: async () => new Response('static page') },
 };
 
+// Pretend GitHub: files in memory. `fail` refuses writes; `loseReply` saves, then drops the answer.
+const repo = new Map();
+const github = { puts: [], fail: false, loseReply: false };
+async function fakeGitHub(url, init = {}) {
+  const path = new URL(url).pathname.replace('/repos/me/guide/contents/', '');
+  assert.equal(init.headers.Authorization, 'Bearer test-token');
+  assert.ok(init.headers['User-Agent']);
+  if (init.method !== 'PUT') {
+    const file = repo.get(path);
+    // GitHub wraps the text in new lines.
+    return file ? Response.json({ sha: file.sha, content: file.content.replace(/.{60}/g, '$&\n') }) : new Response('{}', { status: 404 });
+  }
+  if (github.fail) return new Response('{}', { status: 500 });
+  const body = JSON.parse(init.body);
+  if (repo.has(path) && repo.get(path).sha !== body.sha) return new Response('{}', { status: 409 });
+  repo.set(path, { content: body.content, sha: `sha${github.puts.length}` });
+  github.puts.push({ path, ...body });
+  if (github.loseReply) throw new TypeError('network');
+  return Response.json({}, { status: 201 });
+}
+
 // Pretend Google: the "code" is the email that signs in.
 let claimsOverride = {};
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
+  if (String(url).startsWith('https://api.github.com/')) return fakeGitHub(url, init);
   if (String(url) !== 'https://oauth2.googleapis.com/token') return realFetch(url, init);
   const email = new URLSearchParams(init.body).get('code');
   const claims = { iss: 'https://accounts.google.com', aud: 'test-client', exp: Date.now() / 1000 + 600, email, email_verified: true, hd: email.split('@')[1], ...claimsOverride };
@@ -400,6 +424,179 @@ await check('the editor can page back past the newest 100', async () => {
   const second = await page(`&before=${first.submissions.at(-1).id}`);
   assert.ok(second.submissions.length >= 30 && !second.more);
   assert.ok(second.submissions[0].id < first.submissions.at(-1).id);
+});
+
+/* ---------- Events from clubs ---------- */
+
+EVENT_SUBMISSIONS.open = true;
+const staff = { ...env, EVENT_EDITOR_EMAILS: 'Clubs-Editor@college.test', GITHUB_TOKEN: 'test-token', GITHUB_REPO: 'me/guide' };
+const as = (cookie, path, method = 'GET', body, e = staff) => call(path, { method, cookie, body }, e);
+const signInTo = async (email) => {
+  const start = await call('/api/auth/login?next=/events/add/', {}, staff);
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  return call(`/api/auth/callback?code=${email}&state=${state}`, { cookie: start.headers.getSetCookie()[0].split(';')[0] }, staff);
+};
+const club = sessionOf(await signInTo('club@college.test'));
+const eventsEditorReply = await signInTo('clubs-editor@college.test');
+const eventsEditor = sessionOf(eventsEditorReply);
+const note = { message: 'Robo meet this Saturday, LT1. Call Ravi 98765 43210', consent: true };
+const fields = { title: 'Robotics "Meet": <script> रोबोट', date: '2027-01-16', startTime: '17:30', endTime: '19:00', venue: 'LT1', place: 'en/lt-1', organiser: 'Robotics Club', endDate: '' };
+const sendEvent = async (patch = {}, cookie = club) => as(cookie, '/api/events', 'POST', { ...note, ...patch });
+const newEvent = async (patch, cookie) => (await (await sendEvent(patch, cookie)).json()).id;
+const judge = (id, body, cookie = eventsEditor, e = staff) => as(cookie, `/api/events/review/${id}`, 'POST', body, e);
+const listed = async (status = 'pending', cookie = eventsEditor) => (await (await as(cookie, `/api/events/review?status=${status}`)).json()).events;
+const rowOf = (id) => sqlite.prepare('SELECT * FROM events WHERE id = ?').get(id);
+
+await check('events: sign-in returns to the club page; an event editor gets the short sign-in', async () => {
+  assert.equal(eventsEditorReply.headers.get('location'), `${O}/events/add/`);
+  assert.match(eventsEditorReply.headers.getSetCookie().join(), /fk_session=[^;]+;[^,]*Max-Age=43200/);
+  const me = await (await as(eventsEditor, '/api/me')).json();
+  assert.deepEqual([me.eventEditor, me.admin, me.eventsOpen], [true, false, true]);
+  assert.equal((await (await as(club, '/api/me')).json()).eventEditor, false);
+});
+await check('events: an event editor never sees seniors\' entries; others cannot review events', async () => {
+  for (const [path, method] of [['/api/admin/submissions', 'GET'], ['/api/admin/files/1', 'GET'], ['/api/admin/submissions/1', 'POST']]) {
+    assert.equal((await as(eventsEditor, path, method, method === 'POST' ? { action: 'delete' } : undefined)).status, 403);
+  }
+  for (const [path, method] of [['/api/events/review', 'GET'], ['/api/events/review/1/poster', 'GET'], ['/api/events/review/1', 'POST']]) {
+    assert.equal((await as(club, path, method, method === 'POST' ? { action: 'delete' } : undefined)).status, 403);
+    assert.equal((await as('', path, method, method === 'POST' ? {} : undefined)).status, 401);
+  }
+  assert.equal((await as(editor, '/api/events/review')).status, 200);
+  assert.equal((await call('/api/events', { method: 'POST', cookie: club, origin: 'https://evil.test', body: note }, staff)).status, 403);
+});
+await check('events: needs a message or a JPEG, consent and sensible hints', async () => {
+  for (const [patch, field] of [[{ message: '' }, 'message'], [{ message: 'a'.repeat(4001) }, 'message'], [{ consent: false }, 'consent'], [{ image: pdf }, 'image'], [{ image: '/9j/!' }, 'image'], [{ date: '2027-02-30' }, 'date'], [{ time: '6pm' }, 'time'], [{ venue: 'v'.repeat(81) }, 'venue']]) {
+    const reply = await sendEvent(patch);
+    assert.equal(reply.status, 400, field);
+    assert.equal((await reply.json()).field, field);
+  }
+  assert.equal((await sendEvent({ image: '/9j/' + 'A'.repeat(1_000_000) })).status, 413);
+});
+let first, poster;
+await check('events: saved, listed without the poster, poster fetched on its own', async () => {
+  first = await newEvent({ date: '2027-01-16', time: '17:30' });
+  poster = await newEvent({ message: '', image: jpg });
+  const rows = await listed();
+  assert.deepEqual(rows.map((r) => [r.id, r.poster]), [[first, false], [poster, true]]);
+  assert.ok(!('image' in rows[1]));
+  assert.equal((await (await as(eventsEditor, `/api/events/review/${poster}/poster`)).json()).image, jpg);
+});
+await check('events: bad details or missing GitHub key leave it waiting', async () => {
+  for (const [patch, field] of [[{ title: 'ab' }, 'title'], [{ date: '2027-13-01' }, 'date'], [{ endDate: '2027-01-15' }, 'endDate'], [{ startTime: '25:00' }, 'startTime'], [{ endTime: '17:00' }, 'endTime'], [{ organiser: '' }, 'organiser'], [{ place: '../x' }, 'place'], [{ venue: '' }, 'venue']]) {
+    const reply = await judge(first, { action: 'approve', event: { ...fields, ...patch } });
+    assert.equal(reply.status, 400, field);
+    assert.equal((await reply.json()).field, field);
+  }
+  const reply = await judge(first, { action: 'approve', event: fields }, eventsEditor, { ...staff, GITHUB_TOKEN: '' });
+  assert.deepEqual([reply.status, (await reply.json()).error], [503, 'no-github']);
+  assert.equal(rowOf(first).status, 'pending');
+  assert.equal(github.puts.length, 0);
+});
+await check('events: if GitHub refuses, it goes back to waiting', async () => {
+  github.fail = true;
+  const quiet = console.error;
+  console.error = () => {};
+  assert.equal((await judge(first, { action: 'approve', event: fields })).status, 502);
+  console.error = quiet;
+  github.fail = false;
+  assert.equal(rowOf(first).status, 'pending');
+});
+let path;
+const textOf = (p) => Buffer.from(repo.get(p).content, 'base64').toString();
+await check('events: approving saves one file, with nothing from the message or the sender', async () => {
+  assert.equal((await judge(first, { action: 'approve', event: { ...fields, extra: 'x' } })).status, 200);
+  assert.equal(github.puts.length, 1);
+  const [put] = github.puts;
+  path = put.path;
+  assert.equal(path, `src/content/events/2027-01-16-robotics-meet-script-${first}.md`);
+  assert.equal(put.branch, 'main');
+  assert.equal(textOf(path), eventMarkdown(checkEvent(fields).event));
+  assert.ok(textOf(path).includes('title: "Robotics \\"Meet\\": <script> रोबोट"'));
+  assert.ok(textOf(path).includes('status: published'));
+  const sentOut = JSON.stringify(put) + textOf(path);
+  for (const secret of ['club@', '98765', 'Ravi']) assert.ok(!sentOut.includes(secret), secret);
+  assert.equal(rowOf(first).status, 'approved');
+  assert.equal((await judge(first, { action: 'approve', event: fields })).status, 409);
+  assert.equal(github.puts.length, 1);
+});
+await check('events: a lost reply from GitHub does not make a second file', async () => {
+  github.loseReply = true;
+  const quiet = console.error;
+  console.error = () => {};
+  const other = { ...fields, title: 'Quiz night', venue: 'G11' };
+  assert.equal((await judge(poster, { action: 'approve', event: other })).status, 502);
+  console.error = quiet;
+  github.loseReply = false;
+  const writes = github.puts.length;
+  assert.equal((await judge(poster, { action: 'approve', event: other })).status, 200);
+  assert.equal(github.puts.length, writes);
+});
+await check('events: two taps at once publish once', async () => {
+  const id = await newEvent();
+  const writes = github.puts.length;
+  const replies = await Promise.all([1, 2].map(() => judge(id, { action: 'approve', event: { ...fields, title: 'Chess' } })));
+  assert.deepEqual(replies.map((r) => r.status).sort(), [200, 409]);
+  assert.equal(github.puts.length, writes + 1);
+});
+await check('events: a change or cancellation rewrites the same file', async () => {
+  const change = await newEvent({ message: 'Cancelled, sorry' });
+  const oldSha = repo.get(path).sha;
+  assert.equal((await judge(change, { action: 'approve', updates: first, event: { ...fields, date: '2027-01-23', cancelled: true } })).status, 200);
+  const put = github.puts.at(-1);
+  assert.deepEqual([put.path, put.sha], [path, oldSha]);
+  assert.ok(put.message.startsWith('Cancel event:'));
+  assert.ok(textOf(path).includes('cancelled: true') && textOf(path).includes('"2027-01-23"'));
+  assert.equal(rowOf(first).status, 'replaced');
+  assert.deepEqual([rowOf(first).message, rowOf(first).image], ['', '']);
+  assert.deepEqual((await listed('approved')).filter((r) => r.data.path === path).map((r) => r.id), [change]);
+  const late = await newEvent();
+  assert.equal((await judge(late, { action: 'approve', updates: first, event: fields })).status, 409);
+  assert.equal(rowOf(late).status, 'pending');
+});
+await check('events: a stuck publish can be tried again after two minutes', async () => {
+  const id = await newEvent();
+  sqlite.prepare("UPDATE events SET status = 'publishing', data = json_set(data, '$.claimed', ?) WHERE id = ?").run(Math.floor(Date.now() / 1000), id);
+  assert.equal((await judge(id, { action: 'approve', event: fields })).status, 409);
+  assert.equal((await judge(id, { action: 'delete' })).status, 409);
+  sqlite.prepare("UPDATE events SET data = json_set(data, '$.claimed', 0) WHERE id = ?").run(id);
+  assert.ok((await listed()).some((r) => r.id === id));
+  assert.equal((await judge(id, { action: 'approve', event: { ...fields, title: 'Retried' } })).status, 200);
+});
+await check('events: your own list shows status; only waiting or rejected ones can be deleted', async () => {
+  const sender = sessionOf(await signInTo('band@college.test'));
+  const [a, b] = [await newEvent({ message: 'Jam on Friday' }, sender), await newEvent({ message: 'Open mic' }, sender)];
+  await judge(b, { action: 'approve', event: { ...fields, title: 'Open mic night' } });
+  const own = (await (await as(sender, '/api/events/mine')).json()).events;
+  assert.deepEqual(own.map((e) => [e.id, e.status, e.title]), [[b, 'approved', 'Open mic night'], [a, 'pending', 'Jam on Friday']]);
+  assert.ok(!JSON.stringify(own).includes('band@'));
+  assert.equal((await as(club, `/api/events/mine/${a}/delete`, 'POST')).status, 404);
+  assert.equal((await as(sender, `/api/events/mine/${b}/delete`, 'POST')).status, 404);
+  assert.equal((await as(sender, `/api/events/mine/${a}/delete`, 'POST')).status, 200);
+  assert.equal(rowOf(a), undefined);
+});
+await check('events: switched off, only event editors can send; ten a day each', async () => {
+  EVENT_SUBMISSIONS.open = false;
+  assert.equal((await sendEvent()).status, 403);
+  assert.equal((await (await as(club, '/api/me')).json()).eventsOpen, false);
+  assert.equal((await sendEvent({}, eventsEditor)).status, 201);
+  EVENT_SUBMISSIONS.open = true;
+  const busy = sessionOf(await signInTo('busy@college.test'));
+  for (let i = 0; i < 10; i++) assert.equal((await sendEvent({}, busy)).status, 201);
+  assert.equal((await sendEvent({}, busy)).status, 429);
+});
+await check('events: clean-up drops messages after 30 days, old rows later', async () => {
+  const [kept, used, rejected, unread, over] = [await newEvent(), await newEvent({ image: jpg }, eventsEditor), await newEvent({}, eventsEditor), await newEvent({}, eventsEditor), await newEvent({}, eventsEditor)];
+  await judge(used, { action: 'approve', event: { ...fields, title: 'Next year', date: '2099-01-01' } });
+  await judge(over, { action: 'approve', event: { ...fields, title: 'Long gone', date: '2020-01-01' } });
+  await judge(rejected, { action: 'reject' });
+  const long = Math.floor(Date.now() / 1000) - 31 * 86400;
+  for (const id of [used, rejected]) sqlite.prepare("UPDATE events SET data = json_set(data, '$.decided', ?) WHERE id = ?").run(long, id);
+  sqlite.prepare('UPDATE events SET created_at = ? WHERE id = ?').run(Math.floor(Date.now() / 1000) - 91 * 86400, unread);
+  await worker.scheduled({}, staff);
+  assert.equal(rowOf(kept).status, 'pending');
+  assert.deepEqual([rowOf(used).message, rowOf(used).image], ['', '']);
+  for (const id of [rejected, unread, over]) assert.equal(rowOf(id), undefined, String(id));
 });
 
 console.log(`\n${passed} checks passed`);

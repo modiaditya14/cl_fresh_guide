@@ -14,7 +14,10 @@
   "vars": {
     // Who can sign in: the part after @ in an institute email. Comma-separated.
     // Empty means only ADMIN_EMAILS can sign in. See SIGNIN_SETUP.md.
-    "ALLOWED_EMAIL_DOMAINS": "itbhu.ac.in,iitbhu.ac.in"
+    "ALLOWED_EMAIL_DOMAINS": "itbhu.ac.in,iitbhu.ac.in",
+    // Where approved events are saved. The key that allows it is the secret GITHUB_TOKEN.
+    "GITHUB_REPO": "modiaditya14/cl_fresh_guide",
+    "GITHUB_BRANCH": "main"
   },
   // The database for submissions (SIGNIN_SETUP.md, step 1).
   "d1_databases": [

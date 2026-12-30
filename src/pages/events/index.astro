@@ -3,6 +3,7 @@
 import Base from '../../layouts/Base.astro';
 import { getEvents, getPlaces, getAcademicDates, getGuidePages, eventUrl, guideUrl, isoDay, splitId } from '../../lib/content';
 import { t } from '../../i18n';
+import { SHOW_EVENT_ADD } from '../../config/site';
 
 const events = await getEvents();
 const official = await getAcademicDates();
@@ -95,7 +96,11 @@ const weekdays = (start: string, end: string) =>
         </div>
       </section>
     )}
-    <p class="small muted">Club running an event for first-years? Ask the events editor for the submission form.</p>
+    {SHOW_EVENT_ADD ? (
+      <p class="add-event"><span>{t('addEvent.ask')}</span> <a class="btn" href="/events/add/">{t('addEvent.cta')}</a></p>
+    ) : (
+      <p class="small muted">Club running an event for first-years? Ask the events editor for the submission form.</p>
+    )}
   </div>
 </Base>
 
@@ -155,4 +160,5 @@ const weekdays = (start: string, end: string) =>
   .row.is-today, .row.is-week { background: var(--accent-wash); margin-inline: calc(-1 * var(--space-2)); padding-inline: var(--space-2); border-radius: var(--radius-s); }
 
   .about { margin-top: var(--space-6); }
+  .add-event { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-5); }
 </style>

@@ -39,8 +39,12 @@
   --walk-line: var(--accent); /* dotted walking line on the street map (map page) */
   /* A pale tint of the accent, for marked-up text. Derived, not a new colour. */
   --accent-wash: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  /* The drawing layers: building outlines (home page) and the blueprint grid (see .blueprint). */
-  --map-tint: color-mix(in srgb, var(--ink) 13%, var(--bg));
+  /* The chosen side of a two-way switch. */
+  --select-fill: color-mix(in srgb, var(--ink) 13%, var(--bg));
+  /* The two colours of the wash behind the top of the home pages (components/HomeTop.astro). */
+  --wash-warm: color-mix(in srgb, var(--accent) 12%, transparent);
+  --wash-cool: color-mix(in srgb, var(--line-strong) 26%, transparent);
+  /* The blueprint grid (see .blueprint). */
   --grid: color-mix(in srgb, var(--line) 80%, transparent);
   --grid-size: 3rem;
   color-scheme: light;
@@ -100,7 +104,7 @@
   --on-accent: #0f2540;     /* the accent is light here, so text on it is dark */
   --walk-line: #8c1a00;     /* looks wrong on purpose: the dark street map flips its colours, and this comes out pale coral */
   --accent-wash: color-mix(in srgb, var(--accent) 14%, var(--bg));
-  --map-tint: color-mix(in srgb, var(--ink) 13%, var(--bg));
+  --select-fill: color-mix(in srgb, var(--ink) 13%, var(--bg));
   --grid: color-mix(in srgb, var(--line) 62%, transparent);
   color-scheme: dark;
 }

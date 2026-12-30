@@ -2,16 +2,24 @@
 /**
  * The seniors' view of the home page: how to help freshers, plus the subject explorer,
  * map and calendar. The page is always there. Only the parts that send people to
- * /contribute/ depend on the switch in config/contributions.ts.
+ * /contribute/ or /events/add/ depend on the switches in config/contributions.ts and events.ts.
  */
 import Base from '../../layouts/Base.astro';
 import HomeTop from '../../components/HomeTop.astro';
 import ToolCards from '../../components/ToolCards.astro';
-import { SHOW_CONTRIBUTE } from '../../config/site';
+import { SHOW_CONTRIBUTE, SHOW_EVENT_ADD } from '../../config/site';
 import { getSubjects, getExperiences, splitId } from '../../lib/content';
 import { t } from '../../i18n';
 
-const lede = SHOW_CONTRIBUTE ? t('seniors.ledeOpen') : t('seniors.ledeClosed');
+// Only mention what has a button: the two switches can be on separately.
+const lede = !SHOW_CONTRIBUTE ? t('seniors.ledeClosed') : SHOW_EVENT_ADD ? t('seniors.ledeBoth') : t('seniors.ledeOpen');
+// Contributing comes first; the first button in the list is the solid one.
+const ctas = [
+  ...(SHOW_CONTRIBUTE ? [{ href: '/contribute/', label: t('seniors.signIn') }] : []),
+  ...(SHOW_EVENT_ADD ? [{ href: '/events/add/', label: t('addEvent.cta') }] : []),
+  { href: '/subjects/', label: t('seniors.ctaSubjects') },
+  ...(SHOW_CONTRIBUTE || SHOW_EVENT_ADD ? [] : [{ href: '/map/', label: t('home.ctaMap') }]),
+];
 const tools = [
   { href: '/subjects/', title: t('home.featureSubjects'), blurb: t('seniors.featureSubjectsBlurb') },
   { href: '/map/', title: t('home.featureMap'), blurb: t('seniors.featureMapBlurb') },
@@ -33,26 +41,14 @@ const courses = await Promise.all(
 <Base title={t('nav.seniors')} description={lede}>
   <HomeTop
     audience="senior"
-    blockName={t('nav.seniors')}
-    title={t('seniors.title0')}
-    highlight={t('seniors.title1')}
+    title={t('seniors.title')}
     lede={lede}
   >
     <Fragment slot="ctas">
-      {SHOW_CONTRIBUTE ? (
-        <Fragment>
-          <a class="btn btn--solid" href="/contribute/">{t('experiences.add')} <span aria-hidden="true">→</span></a>
-          <a class="btn" href="/subjects/">{t('seniors.ctaSubjects')}</a>
-        </Fragment>
-      ) : (
-        <Fragment>
-          <a class="btn btn--solid" href="/subjects/">{t('seniors.ctaSubjects')} <span aria-hidden="true">→</span></a>
-          <a class="btn" href="/map/">{t('home.ctaMap')}</a>
-        </Fragment>
-      )}
+      {ctas.map((c, i) => (
+        <a class:list={['btn', { 'btn--solid': i === 0 }]} href={c.href}>{c.label}{i === 0 && <span aria-hidden="true">→</span>}</a>
+      ))}
     </Fragment>
-
-    <ToolCards tools={tools} />
 
     {SHOW_CONTRIBUTE && (
       <section aria-labelledby="courses-h">
@@ -74,6 +70,8 @@ const courses = await Promise.all(
         <a class="btn" href="/contribute/?subject=new">{t('seniors.addNew')}</a>
       </section>
     )}
+
+    <ToolCards tools={tools} />
   </HomeTop>
 </Base>
 

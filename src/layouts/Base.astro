@@ -5,7 +5,7 @@
 import '../styles/global.css';
 // The main font file, preloaded so text appears in the right font straight away.
 import sansLatin from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url';
-import { SITE, IS_PREVIEW, SHOW_CONTRIBUTE } from '../config/site';
+import { SITE, IS_PREVIEW, SHOW_CONTRIBUTE, SHOW_EVENT_ADD } from '../config/site';
 import { VISIBLE_SECTIONS } from '../config/sections';
 import { t } from '../i18n';
 import { formatDate } from '../lib/content';
@@ -59,6 +59,14 @@ const tools = [
         document.documentElement.dataset.theme = theme;
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', meta.dataset[theme]);
+
+        // Fresher or senior, if the reader has picked (see components/AudienceSwitch.astro).
+        let audience = null;
+        try { audience = localStorage.getItem('audience'); } catch (e) {}
+        if (audience !== 'fresher' && audience !== 'senior') return;
+        document.documentElement.dataset.audience = audience;
+        // A senior opening the home page goes to theirs. A link to a part of the page (#...) is left alone.
+        if (audience === 'senior' && location.pathname === '/' && !location.hash) location.replace('/seniors/');
       })();
     </script>
     {SITE.goatcounterCode && !IS_PREVIEW && (
@@ -125,6 +133,7 @@ const tools = [
             <ul>
               {tools.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
               {SHOW_CONTRIBUTE && <li><a href="/contribute/">{t('experiences.add')}</a></li>}
+              {SHOW_EVENT_ADD && <li><a href="/events/add/">{t('addEvent.cta')}</a></li>}
             </ul>
           </nav>
           <div class="footer-note">

@@ -84,6 +84,36 @@ The on/off switch is `open` in `src/config/contributions.ts`. When it's `false`,
 - The limits: 3 files an entry, 1.4 MB each, 10 files a day per person, and 300 MB in total.
 - To remove something already published, delete its file. To remove it from the database too, use **Delete** on `/review/`.
 
+## Events from clubs
+
+1. Someone signs in on `/events/add/` with an institute account and pastes the WhatsApp message, adds the poster, or both.
+2. On `/review/`, an event editor reads it, types the title, date, time, venue and organiser, and taps **Approve and publish**.
+3. The server saves one file in `src/content/events/` on `main`, and the site rebuilds with it in a few minutes.
+
+The message, the poster and the sender's email are never published. Only what the editor typed is.
+
+### One-time setup
+
+Do steps 1 to 5 above first. Then:
+
+1. Make the GitHub key: GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Under **Repository access** choose **Only select repositories** and pick this one. Under **Permissions → Repository permissions**, set **Contents** to **Read and write**. Nothing else. Note the expiry date somewhere: publishing stops that day until you make a new one.
+2. In Cloudflare (**Settings → Variables and Secrets**), add it as a **Secret** called `GITHUB_TOKEN`. Never put it in a file. If it leaks, delete it on GitHub straight away: it can change the whole site.
+3. Optional: add `EVENT_EDITOR_EMAILS` as a secret, a comma-separated list of people who may approve events. They never see seniors' entries. `ADMIN_EMAILS` can already approve events.
+4. `GITHUB_REPO` and `GITHUB_BRANCH` are already set in `wrangler.jsonc`.
+5. If you ever protect the `main` branch on GitHub, the key will no longer be able to save to it.
+
+### Try it, then open it
+
+While the switch is off, only editors can send, so you can test the whole path. **An approval really publishes**, so delete the test file on GitHub afterwards. Also check that an institute account that isn't an admin can sign in. Then set `open` to `true` in `src/config/events.ts`.
+
+### Day to day
+
+- **Before you push your own work, run `git pull`:** approvals add commits to `main`.
+- **A change or cancellation:** the club sends the new message. Choose the published event in the first box; the form fills itself in, and approving rewrites the same file.
+- **Same date and venue** as another event shows a warning, as several people may forward one message.
+- **Delete** on `/review/` only removes the database record. To take an event off the site, delete its file on GitHub.
+- **Automatic clean-up:** message and poster go 30 days after you decide; events you don't use, after 30 days; ones you never decide on, after 90; the record of a published one, 30 days after the event ends (after that, change it by editing its file). The numbers are at the top of `worker/events.ts`; keep `addEvent.privacy` matching them.
+
 ## Testing on your computer (optional)
 
 `npm test` checks the sign-in server against a pretend database and Google. Run it after changing `worker/index.ts`.

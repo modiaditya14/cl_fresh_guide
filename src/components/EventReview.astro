@@ -1,0 +1,298 @@
+---
+/**
+ * The event editor's part of /review/: what the club sent beside a short form.
+ * Approving saves the event to GitHub (worker/events.ts), which publishes it.
+ */
+import { getEvents, getPlaces, isoDay } from '../lib/content';
+import { t } from '../i18n';
+
+const places = (await getPlaces()).map((p) => ({ id: p.id, title: p.data.title }));
+// Events already on the site, to warn about the same thing being sent twice.
+const onSite = (await getEvents()).map((e) => ({ title: e.data.title, date: isoDay(e.data.date), venue: e.data.venue }));
+const words = Object.fromEntries(
+  (['approve', 'reject', 'delete', 'confirmDelete', 'sent', 'noMessage', 'posterAlt', 'title', 'date', 'endDate', 'startTime', 'endTime', 'venue', 'place', 'noPlace', 'organiser', 'cancelled', 'updates', 'newEvent', 'sameDay', 'published', 'failed', 'errorGithub', 'errorNoGithub', 'errorGone', 'errorInvalid', 'emailRemoved'] as const)
+    .map((key) => [key, t(`eventReview.${key}`)]),
+);
+---
+<section class="event-review" data-event-review hidden data-words={JSON.stringify(words)} data-places={JSON.stringify(places)} data-onsite={JSON.stringify(onSite)} aria-labelledby="er-h">
+  <h2 id="er-h">{t('eventReview.heading')}</h2>
+  <p class="tabs">
+    <button type="button" class="btn" data-event-status="pending" aria-pressed="true">{t('review.pending')}</button>
+    <button type="button" class="btn" data-event-status="approved" aria-pressed="false">{t('eventReview.approvedTab')}</button>
+    <button type="button" class="btn" data-event-status="rejected" aria-pressed="false">{t('review.rejected')}</button>
+  </p>
+  <p class="muted" data-event-empty hidden>{t('review.empty')}</p>
+  <p class="box box--warn" data-event-failed role="alert" hidden>{t('review.failed')}</p>
+  <ul class="entries" data-event-entries></ul>
+</section>
+
+<script>
+  import { $, $$ } from '../lib/account';
+  import type { EventFields } from '../lib/eventFile';
+
+  interface Sent {
+    id: number; email: string; created_at: number; status: string; message: string; poster: boolean;
+    data: { date?: string; time?: string; venue?: string; club?: string; event?: EventFields; path?: string };
+  }
+
+  const root = $('[data-event-review]');
+  const words: Record<string, string> = JSON.parse(root.dataset.words!);
+  const places: { id: string; title: string }[] = JSON.parse(root.dataset.places!);
+  const onSite: { title: string; date: string; venue: string }[] = JSON.parse(root.dataset.onsite!);
+  let status = 'pending';
+  /** Published events, for "this changes…" and the same-day warning. */
+  let published: Sent[] = [];
+  /** One for each form on screen: brings it up to date after something is published. */
+  const refreshers = new Map<HTMLFormElement, () => void>();
+
+  // Everything people typed goes in as text, never as HTML.
+  const make = (tag: string, text = '', className = '') => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  };
+  const button = (label: string, onClick: (b: HTMLButtonElement) => void, className = 'btn') => {
+    const b = make('button', label, className) as HTMLButtonElement;
+    b.type = 'button';
+    b.addEventListener('click', () => onClick(b));
+    return b;
+  };
+
+  async function fetchList(wanted: string) {
+    const reply = await fetch(`/api/events/review?status=${wanted}`).catch(() => null);
+    $('[data-event-failed]').hidden = !!reply?.ok;
+    return reply?.ok ? ((await reply.json()) as { events: Sent[] }).events : null;
+  }
+
+  async function act(id: number, body: Record<string, unknown>) {
+    return fetch(`/api/events/review/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  }
+
+  /** e.g. "Wed, 30 Dec, 6:40 pm", in India time: it's what "this Saturday" counts from. */
+  const when = (seconds: number) =>
+    new Date(seconds * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+  const fieldLabel = (label: string, control: HTMLElement) => {
+    const element = make('label', label);
+    element.append(control);
+    return element;
+  };
+  const input = (name: keyof EventFields, type = 'text') => {
+    const element = document.createElement('input');
+    element.name = name;
+    element.type = type;
+    return element;
+  };
+  const select = (name: string, options: [string, string][]) => {
+    const element = document.createElement('select');
+    element.name = name;
+    element.append(...options.map(([value, label]) => new Option(label, value)));
+    return element;
+  };
+
+  function eventForm(sent: Sent, card: HTMLElement) {
+    const form = document.createElement('form');
+    form.className = 'form';
+    const updates = select('updates', []);
+    // The list of published events. If the chosen one has just been replaced, its newer
+    // version (the same file) stays chosen, rather than quietly becoming "A new event".
+    let chosenPath: string | undefined;
+    function listPublished() {
+      const chosen = updates.value;
+      const choices = published.filter((p) => p.data.event);
+      updates.replaceChildren(
+        new Option(words.newEvent, ''),
+        ...choices.map((p) => new Option(`${p.data.event!.date} ${p.data.event!.title}`, String(p.id))),
+      );
+      const keep = choices.find((p) => String(p.id) === chosen) ?? (chosen ? choices.find((p) => p.data.path === chosenPath) : undefined);
+      updates.value = keep ? String(keep.id) : '';
+    }
+    listPublished();
+    const title = input('title');
+    title.required = true;
+    title.maxLength = 100;
+    const date = input('date', 'date');
+    date.required = true;
+    const endDate = input('endDate', 'date');
+    const startTime = input('startTime', 'time');
+    startTime.required = true;
+    const endTime = input('endTime', 'time');
+    const venue = input('venue');
+    venue.required = true;
+    venue.maxLength = 80;
+    const place = select('place', [['', words.noPlace], ...places.map((p): [string, string] => [p.id, p.title])]);
+    const organiser = input('organiser');
+    organiser.required = true;
+    organiser.maxLength = 80;
+    const cancelled = input('cancelled', 'checkbox');
+    const cancelledLabel = make('label', '', 'check');
+    cancelledLabel.append(cancelled, make('span', words.cancelled));
+    const warning = make('p', '', 'box box--warn');
+    warning.setAttribute('role', 'status');
+    const problem = make('p', '', 'box box--warn');
+    problem.setAttribute('role', 'alert');
+    problem.hidden = true;
+
+    // Starts from the event being changed, if any, with whatever the sender typed on top.
+    function fill() {
+      const old = published.find((p) => String(p.id) === updates.value)?.data.event;
+      title.value = old?.title ?? '';
+      date.value = sent.data.date || old?.date || '';
+      endDate.value = old?.endDate ?? '';
+      startTime.value = sent.data.time || old?.startTime || '';
+      endTime.value = old?.endTime ?? '';
+      venue.value = sent.data.venue || old?.venue || '';
+      place.value = old?.place ?? '';
+      organiser.value = sent.data.club || old?.organiser || '';
+      cancelled.checked = !!old?.cancelled;
+      check();
+    }
+
+    // Several people may forward one message.
+    function check() {
+      const at = venue.value.trim().toLowerCase();
+      const same = !date.value || !at ? [] : [
+        ...published.filter((p) => String(p.id) !== updates.value && p.data.event).map((p) => p.data.event!),
+        ...onSite,
+      ].filter((e) => e.date === date.value && e.venue.trim().toLowerCase() === at);
+      const titles = [...new Set(same.map((e) => e.title))];
+      // The event being changed is on the site too: it isn't a second copy.
+      const old = published.find((p) => String(p.id) === updates.value)?.data.event?.title;
+      const others = titles.filter((name) => name !== old);
+      warning.hidden = !others.length;
+      warning.textContent = `${words.sameDay} ${others.join(', ')}`;
+    }
+    updates.addEventListener('change', () => {
+      chosenPath = published.find((p) => String(p.id) === updates.value)?.data.path;
+      fill();
+    });
+    // Leaves what the editor has typed alone.
+    refreshers.set(form, () => {
+      listPublished();
+      check();
+    });
+    date.addEventListener('input', check);
+    venue.addEventListener('input', check);
+
+    const approve = make('button', words.approve, 'btn btn--solid') as HTMLButtonElement;
+    approve.type = 'submit';
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      problem.hidden = true;
+      approve.disabled = true;
+      const fields: Record<string, unknown> = Object.fromEntries(new FormData(form));
+      fields.cancelled = cancelled.checked;
+      const reply = await act(sent.id, { action: 'approve', event: fields, updates: Number(updates.value) || null });
+      if (reply?.ok) {
+        card.replaceChildren(make('p', words.published, 'box'));
+        published = (await fetchList('approved')) ?? published;
+        refreshers.forEach((refresh, other) => (other.isConnected ? refresh() : refreshers.delete(other)));
+        return;
+      }
+      const { error, field } = (await reply?.json().catch(() => ({}))) ?? {};
+      problem.textContent = error === 'github' ? words.errorGithub
+        : error === 'no-github' ? words.errorNoGithub
+        : error === 'gone' ? words.errorGone
+        : error === 'invalid' ? `${words.errorInvalid} ${words[field] ?? field}`
+        : words.failed;
+      problem.hidden = false;
+      approve.disabled = false;
+    });
+
+    const actions = make('p', '', 'actions');
+    actions.append(
+      approve,
+      button(words.reject, async () => { if ((await act(sent.id, { action: 'reject' }))?.ok) card.remove(); }),
+      deleteButton(sent, card),
+    );
+    form.append(
+      fieldLabel(words.updates, updates),
+      fieldLabel(words.title, title),
+      fieldLabel(words.date, date),
+      fieldLabel(words.endDate, endDate),
+      fieldLabel(words.startTime, startTime),
+      fieldLabel(words.endTime, endTime),
+      fieldLabel(words.venue, venue),
+      fieldLabel(words.place, place),
+      fieldLabel(words.organiser, organiser),
+      cancelledLabel,
+      warning,
+      problem,
+      actions,
+    );
+    fill();
+    return form;
+  }
+
+  // Deleting can't be undone, so it takes a second tap.
+  function deleteButton(sent: Sent, card: HTMLElement) {
+    return button(words.delete, async (b) => {
+      if (b.textContent !== words.confirmDelete) return void (b.textContent = words.confirmDelete);
+      const reply = await act(sent.id, { action: 'delete' });
+      $('[data-event-failed]').hidden = !!reply?.ok;
+      if (reply?.ok) card.remove();
+    });
+  }
+
+  function cardFor(sent: Sent) {
+    const card = make('li', '', 'entry box');
+    const event = sent.data.event;
+    const source = make('div', '', 'er-source');
+    source.append(make('p', `${words.sent} ${when(sent.created_at)} · ${sent.email || words.emailRemoved}`, 'small muted'));
+    if (sent.message) source.append(make('p', sent.message, 'typed'));
+    else if (sent.poster) source.append(make('p', words.noMessage, 'small muted'));
+    if (sent.poster) {
+      const picture = document.createElement('img');
+      picture.alt = words.posterAlt;
+      source.append(picture);
+      fetch(`/api/events/review/${sent.id}/poster`)
+        .then((reply) => (reply.ok ? reply.json() : null))
+        .then((row) => { if (row) picture.src = `data:image/jpeg;base64,${row.image}`; })
+        .catch(() => {});
+    }
+
+    if (sent.status === 'pending' || sent.status === 'publishing') {
+      const columns = make('div', '', 'er-columns');
+      columns.append(source, eventForm(sent, card));
+      card.append(columns);
+    } else {
+      if (event) card.append(make('h3', `${event.date} ${event.startTime} · ${event.title}`), make('p', `${event.venue} · ${event.organiser}`, 'small muted'));
+      const actions = make('p', '', 'actions');
+      actions.append(deleteButton(sent, card));
+      card.append(source, actions);
+    }
+    return card;
+  }
+
+  async function load() {
+    const wanted = status;
+    published = (await fetchList('approved')) ?? [];
+    const events = wanted === 'approved' ? published : await fetchList(wanted);
+    if (!events || wanted !== status) return;
+    $('[data-event-entries]').replaceChildren(...events.map(cardFor));
+    $('[data-event-empty]').hidden = events.length > 0;
+  }
+
+  $$('[data-event-status]').forEach((tab) =>
+    tab.addEventListener('click', () => {
+      status = tab.dataset.eventStatus!;
+      $$('[data-event-status]').forEach((other) => other.setAttribute('aria-pressed', String(other === tab)));
+      load();
+    }),
+  );
+
+  // The page shows this section once it knows the reader is an event editor.
+  root.addEventListener('events:show', () => {
+    root.hidden = false;
+    load();
+  });
+</script>
+
+<style>
+  .event-review { margin-block: var(--space-4) var(--space-5); }
+  /* The script builds these, so they need :global. */
+  .event-review :global(.er-source img) { max-width: 100%; border-radius: var(--radius-s); }
+  .event-review :global(.er-columns) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  @media (min-width: 48rem) { .event-review :global(.er-columns) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+</style>

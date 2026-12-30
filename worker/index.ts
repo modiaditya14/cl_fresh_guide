@@ -1,41 +1,36 @@
 /**
- * The small server behind senior sign-in and submissions. It only answers /api/*.
- * Every other address is the normal static site.
+ * The small server behind sign-in and submissions. It only answers /api/*.
+ * Every other address is the normal static site. This file has sign-in and the seniors'
+ * entries; events sent in by clubs are in events.ts.
  *
  * How it works, in plain words:
  * - "Sign in" sends the senior to Google, and Google sends them back with a one-time code.
  * - We swap the code for their email, check it's an institute address, and give their
  *   browser a signed cookie that lasts a week. We never see or store a password.
  * - What they submit, files included, waits in a database. Nothing from that database
- *   appears on the site: the editor approves an entry and commits it by hand.
+ *   appears on the site until an editor approves it. A senior's entry is then committed by hand;
+ *   an approved event is saved to GitHub by the server (events.ts).
  *
  * Settings come from Cloudflare (see SIGNIN_SETUP.md), never from this file.
  */
 
 import { CONTRIBUTIONS } from '../src/config/contributions.ts';
+import { EVENT_SUBMISSIONS } from '../src/config/events.ts';
+import { cleanUpEvents, eventsApi, type EventEnv } from './events.ts';
+import { DAY, clean, json, now, type Database } from './shared.ts';
 
-// Just the parts of Cloudflare's database that are used here.
-interface Statement {
-  bind(...values: unknown[]): Statement;
-  run(): Promise<unknown>;
-  all<T>(): Promise<{ results: T[] }>;
-  first<T>(): Promise<T | null>;
-}
-interface Database { prepare(sql: string): Statement }
-
-const DAY = 86_400;
-
-export interface Env {
+export interface Env extends EventEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  DB?: Database;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   /** A long random string that signs the sign-in cookie. */
   SESSION_SECRET?: string;
   /** Optional, and never changed once set: the key for scrambled emails. SESSION_SECRET is used without it. */
   EMAIL_SECRET?: string;
-  /** Comma-separated. These people can approve submissions. */
+  /** Comma-separated. These people can approve submissions, and events too. */
   ADMIN_EMAILS?: string;
+  /** Comma-separated. These people can approve events only: they never see seniors' entries. */
+  EVENT_EDITOR_EMAILS?: string;
   /** Comma-separated, e.g. the part after @ in an institute email. Empty = only admins can sign in. */
   ALLOWED_EMAIL_DOMAINS?: string;
 }
@@ -53,6 +48,7 @@ const PAGE = 100;
 // The free plan allows 50 database queries a run, so the clean-up does a few emails each time.
 const EMAILS_PER_RUN = 30;
 const DAILY_LIMIT = 10;
+const DAILY_EVENT_LIMIT = 10;
 const MAX_BODY = 40_000;
 // Files arrive as base64 text, which is a third longer than the file itself.
 const MAX_FILE_TEXT = Math.ceil(CONTRIBUTIONS.maxFileBytes / 3) * 4;
@@ -61,7 +57,6 @@ const DAILY_FILE_LIMIT = 10;
 const STORE_LIMIT = 300_000_000;
 
 const list = (value = '') => value.split(',').map((v) => v.trim().toLowerCase()).filter(Boolean);
-const now = () => Math.floor(Date.now() / 1000);
 
 /** The settings sign-in still needs, shown by /api/me to help with setup. Names only: never add a value. */
 const missingSettings = (env: Env) =>
@@ -72,8 +67,10 @@ const missingSettings = (env: Env) =>
     (env.SESSION_SECRET?.length ?? 0) < 32 && 'SESSION_SECRET (missing or under 32 characters)',
   ].filter(Boolean);
 const isAdmin = (env: Env, email: string) => list(env.ADMIN_EMAILS).includes(email);
-const maySignIn = (env: Env, email: string) =>
-  isAdmin(env, email) || list(env.ALLOWED_EMAIL_DOMAINS).includes(email.split('@')[1] ?? '');
+const isEventEditor = (env: Env, email: string) => isAdmin(env, email) || list(env.EVENT_EDITOR_EMAILS).includes(email);
+const inDomain = (env: Env, email: string) => list(env.ALLOWED_EMAIL_DOMAINS).includes(email.split('@')[1] ?? '');
+// Editors are listed by name, so they can sign in whatever their address is.
+const maySignIn = (env: Env, email: string) => isEventEditor(env, email) || inDomain(env, email);
 
 /* ---------- Signed cookies ---------- */
 
@@ -115,17 +112,11 @@ async function signedInEmail(request: Request, env: Env) {
   // Checked on every request, so removing a domain also signs those people out.
   if (!session || !maySignIn(env, session.email)) return null;
   // An editor's sign-in is also judged by its age, so one issued with a longer life doesn't count.
-  if (isAdmin(env, session.email) && !(session.iat > now() - ADMIN_SESSION_SECONDS)) return null;
+  if (isEventEditor(env, session.email) && !(session.iat > now() - ADMIN_SESSION_SECONDS)) return null;
   return session.email as string;
 }
 
 /* ---------- Replies ---------- */
-
-const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
-  });
 
 function redirect(to: string, cookies: string[] = []) {
   const headers = new Headers({ Location: to, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -133,9 +124,9 @@ function redirect(to: string, cookies: string[] = []) {
   return new Response(null, { status: 302, headers });
 }
 
-/** Only our own two pages, so the sign-in link can't be used to send people elsewhere. */
+/** Only our own pages, so the sign-in link can't be used to send people elsewhere. */
 const safeNext = (next: string | null) =>
-  next && /^\/(contribute|review)\/(\?subject=[a-z0-9-]+)?$/.test(next) ? next : '/contribute/';
+  next && /^\/((contribute|review)\/(\?subject=[a-z0-9-]+)?|events\/add\/)$/.test(next) ? next : '/contribute/';
 
 const withError = (path: string, error: string, origin: string) => {
   const url = new URL(path, origin);
@@ -197,9 +188,9 @@ async function callback(request: Request, url: URL, env: Env) {
   if (!maySignIn(env, email)) return fail('domain');
   // "hd" is only there for accounts an organisation manages. Without it, anyone who once had an
   // institute mailbox could still be using a personal Google account under that address.
-  if (!isAdmin(env, email) && !claims.hd) return fail('unmanaged');
+  if (!isEventEditor(env, email) && !claims.hd) return fail('unmanaged');
 
-  const seconds = isAdmin(env, email) ? ADMIN_SESSION_SECONDS : SESSION_SECONDS;
+  const seconds = isEventEditor(env, email) ? ADMIN_SESSION_SECONDS : SESSION_SECONDS;
   const session = await sign(env.SESSION_SECRET!, 'session', { email }, seconds);
   return redirect(new URL(next, url.origin).href, [clear, cookie(SESSION_COOKIE, session, seconds)]);
 }
@@ -247,7 +238,7 @@ const ownedBy = async (env: Env, email: string) =>
  * Books one of the day's sends, or returns null if none are left. One statement, so it can't be raced.
  * The number it returns can be handed to `unbook` if nothing got saved after all.
  */
-async function allow(env: Env, email: string, kind: 'entry' | 'file', limit: number) {
+async function allow(env: Env, email: string, kind: 'entry' | 'file' | 'event', limit: number) {
   const who = await scramble(env, email);
   const db = await database(env);
   const booked = await db.prepare(
@@ -261,14 +252,6 @@ async function allow(env: Env, email: string, kind: 'entry' | 'file', limit: num
 async function unbook(env: Env, n: number) {
   await env.DB!.prepare('DELETE FROM sends WHERE rowid = ?').bind(n).run();
 }
-
-// Removes control characters, keeping ordinary new lines. Also removes the hidden characters that
-// reverse the direction of text, which can disguise a name or a link.
-const clean = (value: unknown) =>
-  typeof value === 'string'
-    ? value.replace(/\r\n?/g, '\n').replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
-      .replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, ' ').trim()
-    : '';
 
 /** Returns the tidied entry, or the name of the field that's wrong. */
 function checkSubmission(body: any): { data: Record<string, string | number> } | { field: string } {
@@ -306,7 +289,8 @@ function checkSubmission(body: any): { data: Record<string, string | number> } |
   return { data };
 }
 
-const mayContribute = (env: Env, email: string) => CONTRIBUTIONS.open || isAdmin(env, email);
+const mayContribute = (env: Env, email: string) => isAdmin(env, email) || (CONTRIBUTIONS.open && inDomain(env, email));
+const mayAddEvent = (env: Env, email: string) => isEventEditor(env, email) || (EVENT_SUBMISSIONS.open && inDomain(env, email));
 
 async function submit(request: Request, env: Env, email: string) {
   if (!mayContribute(env, email)) return json({ error: 'closed' }, 403);
@@ -490,6 +474,7 @@ async function cleanUp(env: Env) {
   for (const row of results) {
     await db.prepare('UPDATE submissions SET email = ? WHERE id = ?').bind(await scramble(env, row.email), row.id).run();
   }
+  await cleanUpEvents(env);
 }
 
 /* ---------- Routing ---------- */
@@ -513,10 +498,23 @@ async function api(request: Request, url: URL, env: Env) {
   const email = await signedInEmail(request, env);
   if (method === 'GET' && path === '/api/me') {
     return json(email
-      ? { configured: true, signedIn: true, email, admin: isAdmin(env, email), open: mayContribute(env, email) }
+      ? {
+        configured: true, signedIn: true, email, admin: isAdmin(env, email), open: mayContribute(env, email),
+        eventEditor: isEventEditor(env, email), eventsOpen: mayAddEvent(env, email),
+      }
       : { configured: true, signedIn: false });
   }
   if (!email) return json({ error: 'signed-out' }, 401);
+
+  if (path === '/api/events' || path.startsWith('/api/events/')) {
+    return eventsApi(request, url, env, {
+      email,
+      owner: await ownedBy(env, email),
+      editor: isEventEditor(env, email),
+      mayAdd: mayAddEvent(env, email),
+      book: () => allow(env, email, 'event', DAILY_EVENT_LIMIT),
+    });
+  }
 
   // Seeing and deleting your own entries works even while contributions are closed.
   if (method === 'GET' && path === '/api/mine') return mine(env, email);

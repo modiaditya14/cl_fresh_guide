@@ -1,6 +1,7 @@
 /**
  * Site-wide settings. Most launch-day switches live here.
  */
+import { EVENT_SUBMISSIONS } from './events';
 import { CONTRIBUTIONS } from './contributions';
 
 export const SITE: {
@@ -52,3 +53,6 @@ export const IS_PREVIEW =
 
 /** The "Add your experience" buttons. The switch is in config/contributions.ts. */
 export const SHOW_CONTRIBUTE = CONTRIBUTIONS.open || IS_PREVIEW;
+
+/** The "Add an event" buttons. The switch is in config/events.ts. */
+export const SHOW_EVENT_ADD = EVENT_SUBMISSIONS.open || IS_PREVIEW;

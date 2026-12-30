@@ -1,0 +1,242 @@
+---
+/**
+ * Where clubs send in an event: paste the WhatsApp message and/or add the poster.
+ * The page itself is static; /api/events (worker/events.ts) saves it until an editor approves it.
+ */
+import Base from '../../../layouts/Base.astro';
+import { SITE } from '../../../config/site';
+import { t } from '../../../i18n';
+
+// Wording the script needs.
+const words = Object.fromEntries(
+  (['send', 'sending', 'badImage', 'remove', 'posterAlt', 'untitled', 'pending', 'publishing', 'approved', 'rejected', 'replaced', 'delete', 'confirm'] as const)
+    .map((key) => [key, t(`addEvent.${key}`)]),
+);
+---
+<Base title={t('addEvent.title')} description={t('addEvent.intro')} noindex>
+  <div class="blueprint">
+    <div class="wrap page-top">
+      <p class="kicker"><a href="/events/">{t('nav.calendar')}</a></p>
+      <h1>{t('addEvent.title')}</h1>
+      <p class="lede">{t('addEvent.intro')}</p>
+    </div>
+  </div>
+
+  <div class="wrap account" data-words={JSON.stringify(words)}>
+    <noscript><p class="box">{t('account.needsJs')}</p></noscript>
+    <p class="muted" data-state="loading">{t('account.loading')}</p>
+    <p class="box" data-state="off" hidden>{t('account.off')}</p>
+
+    <p class="box box--warn" data-error="domain" role="alert" hidden>{t('account.errorDomain')}</p>
+    <p class="box box--warn" data-error="unmanaged" role="alert" hidden>{t('account.errorUnmanaged')}</p>
+    <p class="box box--warn" data-error="signin" role="alert" hidden>{t('account.errorSignin')}</p>
+
+    <div data-state="out" hidden>
+      <p>{t('addEvent.signInWhy')}</p>
+      <p><a class="btn btn--solid" href="/api/auth/login?next=/events/add/">{t('account.signIn')}</a></p>
+      <p class="small muted">{t('addEvent.privacy')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+    </div>
+
+    <div data-state="in" hidden>
+      <p class="who small">
+        <span>{t('account.signedInAs')} <strong data-email></strong></span>
+        <button type="button" class="link" data-signout>{t('account.signOut')}</button>
+        <a href="/review/" data-event-editor hidden>{t('review.title')}</a>
+      </p>
+
+      <p class="box" data-closed hidden>{t('addEvent.closed')}</p>
+
+      <form class="form" data-form>
+        <label>{t('addEvent.message')}
+          <span class="hint">{t('addEvent.messageHint')}</span>
+          <textarea name="message" rows="8" maxlength="4000"></textarea>
+        </label>
+
+        <div>
+          <label class="btn file-pick">{t('addEvent.choosePhoto')}
+            <input type="file" data-pick accept="image/*" />
+          </label>
+          <ul class="attached" data-attached></ul>
+          <p class="box box--warn" data-file-problem role="alert" hidden></p>
+        </div>
+
+        <fieldset>
+          <legend>{t('addEvent.optional')}</legend>
+          <label>{t('addEvent.date')}<input name="date" type="date" /></label>
+          <label>{t('addEvent.time')}<input name="time" type="time" /></label>
+          <label>{t('addEvent.venue')}<input name="venue" maxlength="80" /></label>
+          <label>{t('addEvent.club')}<input name="club" maxlength="80" /></label>
+        </fieldset>
+
+        <label class="check"><input type="checkbox" name="consent" required /> <span>{t('addEvent.consent')}</span></label>
+        <p class="small muted">{t('addEvent.privacy')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+
+        <p class="box box--warn" data-problem="empty" role="alert" hidden>{t('addEvent.errorEmpty')}</p>
+        <p class="box box--warn" data-problem="invalid" role="alert" hidden>{t('addEvent.errorInvalid')}</p>
+        <p class="box box--warn" data-problem="signed-out" role="alert" hidden>{t('contribute.errorSignedOut')} <a href="/api/auth/login?next=/events/add/" target="_blank" rel="noopener">{t('account.signIn')}</a></p>
+        <p class="box box--warn" data-problem="limit" role="alert" hidden>{t('contribute.errorLimit')}</p>
+        <p class="box box--warn" data-problem="closed" role="alert" hidden>{t('addEvent.closed')}</p>
+        <p class="box box--warn" data-problem="server" role="alert" hidden>{t('contribute.errorServer')}</p>
+
+        <p><button type="submit" class="btn btn--solid">{t('addEvent.send')}</button></p>
+      </form>
+
+      <div class="box" data-sent tabindex="-1" hidden>
+        <p>{t('addEvent.sent')}</p>
+        <p class="actions"><button type="button" class="btn" data-again>{t('addEvent.again')}</button></p>
+      </div>
+
+      <section class="mine" data-mine hidden aria-labelledby="mine-h">
+        <h2 id="mine-h">{t('addEvent.mineTitle')}</h2>
+        <p class="small muted">{t('addEvent.mineNote')}</p>
+        <p class="box box--warn" data-mine-failed role="alert" hidden>{t('mine.failed')}</p>
+        <ul class="attached" data-mine-list></ul>
+      </section>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { $, $$, loadAccount } from '../../../lib/account';
+  import { shrink, toBase64 } from '../../../lib/image';
+  import { EVENT_SUBMISSIONS } from '../../../config/events';
+
+  const words: Record<string, string> = JSON.parse($('[data-words]').dataset.words!);
+  const form = $<HTMLFormElement>('[data-form]');
+  const picker = $<HTMLInputElement>('[data-pick]');
+  const sendButton = $<HTMLButtonElement>('button[type="submit"]');
+
+  // What people typed goes on the page as text, never as HTML.
+  const make = (tag: string, text = '', className = '') => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  };
+
+  const showProblem = (name?: string) => {
+    $$('[data-problem]').forEach((el) => (el.hidden = el.dataset.problem !== name));
+  };
+
+  /* ---------- The poster ---------- */
+
+  let image = '';
+  function showPoster(name = '') {
+    const list = $('[data-attached]');
+    if (!image) return list.replaceChildren();
+    const item = make('li');
+    const picture = document.createElement('img');
+    picture.src = `data:image/jpeg;base64,${image}`;
+    picture.alt = words.posterAlt;
+    picture.width = 120;
+    const remove = make('button', words.remove, 'link') as HTMLButtonElement;
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `${words.remove} ${name}`);
+    remove.addEventListener('click', () => {
+      image = '';
+      showPoster();
+    });
+    item.append(picture, remove);
+    list.replaceChildren(item);
+  }
+
+  picker.addEventListener('change', async () => {
+    const file = picker.files?.[0];
+    picker.value = ''; // so the same picture can be picked again after removing it
+    if (!file) return;
+    const problem = $('[data-file-problem]');
+    problem.hidden = true;
+    picker.disabled = sendButton.disabled = true;
+    try {
+      const blob = await shrink(file, EVENT_SUBMISSIONS.maxImageBytes);
+      if (!blob) throw new Error('too big');
+      image = await toBase64(blob);
+      showPoster(file.name);
+    } catch {
+      problem.textContent = words.badImage.replace('{name}', file.name);
+      problem.hidden = false;
+    }
+    picker.disabled = sendButton.disabled = false;
+  });
+
+  /* ---------- Sending ---------- */
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    showProblem();
+    const data: Record<string, unknown> = Object.fromEntries(new FormData(form));
+    data.consent = data.consent === 'on';
+    data.image = image;
+    if (!String(data.message).trim() && !image) return showProblem('empty');
+
+    sendButton.disabled = true;
+    sendButton.textContent = words.sending;
+    try {
+      const reply = await fetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+      if (reply.ok) {
+        form.hidden = true;
+        const sent = $('[data-sent]');
+        sent.hidden = false;
+        sent.focus();
+        loadMine();
+      } else {
+        showProblem(reply.status === 401 ? 'signed-out' : reply.status === 403 ? 'closed' : reply.status === 429 ? 'limit' : reply.status < 500 ? 'invalid' : 'server');
+      }
+    } catch {
+      showProblem('server');
+    }
+    sendButton.disabled = false;
+    sendButton.textContent = words.send;
+  });
+
+  $('[data-again]').addEventListener('click', () => {
+    const club = form.elements.namedItem('club') as HTMLInputElement;
+    const kept = club.value;
+    form.reset();
+    club.value = kept;
+    image = '';
+    showPoster();
+    $('[data-sent]').hidden = true;
+    form.hidden = false;
+  });
+
+  /* ---------- Your events ---------- */
+
+  interface Mine { id: number; title: string; status: string; created_at: number }
+
+  async function loadMine() {
+    const reply = await fetch('/api/events/mine').catch(() => null);
+    if (!reply?.ok) return;
+    const { events } = (await reply.json()) as { events: Mine[] };
+    $('[data-mine]').hidden = !events.length;
+    $('[data-mine-list]').replaceChildren(...events.map((mine) => {
+      const item = make('li');
+      const date = new Date(mine.created_at * 1000).toLocaleDateString('en-IN');
+      item.append(make('span', `${mine.title || words.untitled} · ${words[mine.status]} · ${date}`));
+      if (mine.status === 'pending' || mine.status === 'rejected') {
+        const button = make('button', words.delete, 'link') as HTMLButtonElement;
+        button.type = 'button';
+        // Can't be undone, so it takes a second tap.
+        button.addEventListener('click', async () => {
+          if (button.textContent !== words.confirm) return void (button.textContent = words.confirm);
+          button.disabled = true;
+          const done = await fetch(`/api/events/mine/${mine.id}/delete`, { method: 'POST' }).catch(() => null);
+          $('[data-mine-failed]').hidden = !!done?.ok;
+          await loadMine();
+        });
+        item.append(button);
+      }
+      return item;
+    }));
+  }
+
+  loadAccount().then((me) => {
+    if (!me.signedIn) return;
+    $$('[data-event-editor]').forEach((el) => (el.hidden = !me.eventEditor));
+    loadMine();
+    if (!me.eventsOpen) {
+      form.hidden = true;
+      $('[data-closed]').hidden = false;
+    }
+  });
+</script>

@@ -11,7 +11,7 @@
 // When you change the caching rules here, bump CACHE_NAME below.
 
 const CACHE_NAME = 'freshkit-v4';
-const PRECACHE = ['/', '/offline/', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
+const PRECACHE = ['/', '/seniors/', '/offline/', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -5,7 +5,7 @@
  * So the block stays correct without rebuilding the site every day.
  * Without JavaScript it simply shows all upcoming events.
  *
- * `row` (home page): a row of cards on wide screens, up to four across.
+ * `row` (home page): plain columns under a rule, no boxes, up to four across.
  */
 import { getEvents, getAcademicDates, eventUrl, isoDay } from '../lib/content';
 import { t } from '../i18n';
@@ -110,21 +110,21 @@ const items: Item[] = [
   .tw-empty { margin: 0 0 var(--space-2); }
   .tw-next { margin: 0 0 var(--space-2); }
 
-  /* ---------- `row`: big numerals, cards side by side on wide screens ---------- */
+  /* ---------- `row` (home page): no boxes, just a rule above each date; side by side on wide screens ---------- */
   .this-week--row .tw-head { margin-bottom: var(--space-2); }
+  .this-week--row .tw-list { gap: var(--space-3) var(--space-4); }
+  .this-week--row .tw-list li { padding: var(--space-3) 0 0; background: none; border: 0; border-top: var(--rule); border-radius: 0; }
+  .this-week--row .tw-list li.today { border-top: 2px solid var(--accent); }
   .this-week--row .tw-notes { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; }
   .this-week--row .tw-notes p { font-size: 1rem; }
   @media (max-width: 63.99rem) { .wide-only { display: none !important; } }
-  @media (max-width: 39.99rem) {
-    .this-week--row .tw-list li { padding-block: 0.7rem; }
-  }
   @media (min-width: 40rem) {
     /* tablets: as many cards side by side as fit */
-    .this-week--row .tw-list { grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: var(--space-3); }
-    .this-week--row .tw-list li { flex-direction: column; gap: 0.7rem; padding: var(--space-3); }
+    .this-week--row .tw-list { grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); }
+    .this-week--row .tw-list li { flex-direction: column; gap: 0.6rem; }
     .this-week--row .tw-date { width: auto; display: flex; align-items: baseline; gap: 0.5rem; padding-top: 0; }
     .this-week--row li.today .tw-date { padding: 0.3rem 0.6rem; }
-    .this-week--row .tw-date time { font-size: 2.3rem; font-variant-numeric: normal; }
+    .this-week--row .tw-date time { font-size: 1.9rem; font-variant-numeric: normal; }
     .this-week--row .tw-date span { font-size: 0.75rem; margin-top: 0; }
   }
   /* wide screens: always four equal columns, so a quiet week doesn't stretch one card across the page */

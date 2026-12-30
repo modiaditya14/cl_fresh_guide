@@ -8,7 +8,7 @@ Guesses and doubtful facts in the draft pages, gathered in one place. Tick an it
 
 Facts that come from official IIT (BHU) documents aren't listed here. Their sources are in each page's `sources`.
 
-Last updated: 2026-12-26.
+Last updated: 2026-12-30.
 
 ---
 
@@ -155,3 +155,32 @@ These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and th
 
 - [x] Map: add a search bar to find places
 - [ ] Events: a list of events, each linked to its place, shown in both the calendar and the map (reference: the Kashiyatra website). Built 26 Dec; still to compare with the Kashiyatra site, and add real events
+- [ ] Events: let clubs add them with little effort (built 30 Dec, switched off; my part below)
+
+### Club events: the plan
+
+**Decided (30 Dec):** clubs can send events, not just editors. Approving an event saves its file to GitHub, so the site rebuilds and shows it in a few minutes.
+
+**Clubs**
+- [x] A new page, `/events/add/`: sign in with an institute Google account, paste the WhatsApp message and/or add the poster ("Choose photo" on phones), press Send. Typing the date, time and venue is optional
+- [x] They can see whether their event is waiting, published or rejected. For a change or cancellation they paste the new message
+
+**Editors**
+- [x] On `/review/`: the message or poster beside a short form (title, date, time, venue, map place), then Approve or Reject. Show the date it was sent, to work out "this Saturday"
+- [x] Warn when another event has the same date and venue (several people may forward one message)
+- [x] A separate list of event editors, who see events only and not seniors' entries
+- [x] Approve checks the same rules as `src/content.config.ts` first, so a bad file can't break the site
+
+**Safety and privacy**
+- [x] The pasted message and poster are never published (they may have names and phone numbers) and are deleted later. The page needs its own consent wording
+- [x] Sign-in doesn't prove someone speaks for a club, so the editor's approval is the real check
+- [x] Its own on/off switch, off until I say "open it"
+- [ ] Test sign-in with a non-admin institute account before opening
+
+**My part**
+- [ ] Make a GitHub key limited to this repo and add it in Cloudflare. If it leaked, someone could change the whole site. Steps are in `SIGNIN_SETUP.md`, "Events from clubs"
+- [ ] Send and approve one real test event, then delete its file
+
+**Not in this version:** reading messages or posters automatically (needs an AI service), the WhatsApp bot (`Plan_WhatsApp_Forward_Bot.md`), showing posters publicly.
+
+**Order:** paste page, review screen, publishing, tests.
