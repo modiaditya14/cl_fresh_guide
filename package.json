@@ -12,7 +12,7 @@
     "build:preview": "PUBLIC_PREVIEW=true astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "node tests/worker.test.mjs",
+    "test": "node tests/worker.test.mjs && node tests/site.test.mjs",
     "astro": "astro"
   },
   "dependencies": {

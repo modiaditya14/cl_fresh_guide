@@ -453,6 +453,12 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
       pinEl.className = `pin ${pin.verified ? 'pin--ok' : 'pin--unchecked'}`;
       pinEl.setAttribute('role', 'button');
       pinEl.tabIndex = 0;
+      // The place's name, shown above the pin on hover. Screen readers already get it from aria-label below.
+      const pinName = document.createElement('span');
+      pinName.className = 'pin-name';
+      pinName.setAttribute('aria-hidden', 'true');
+      pinName.textContent = pin.title;
+      pinEl.append(pinName);
       const marker = new maplibregl.Marker({ element: pinEl })
         .setLngLat([pin.lng, pin.lat])
         .addTo(map)
@@ -578,8 +584,21 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   :global(.pin--unchecked)::before { background: var(--surface); border: 2px dashed var(--accent); box-shadow: 0 0 0 2px var(--surface); }
   /* Something is on here this week: a small dot on the pin's shoulder. */
   :global(.pin--events)::after { content: ''; position: absolute; top: 0.55rem; right: 0.55rem; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
-  :global(.pin:focus-visible) { outline: none; }
+  :global(.pin:focus-visible) { outline: none; z-index: 1; }
   :global(.pin:focus-visible)::before { outline: 3px solid var(--accent); outline-offset: 4px; }
+  /* The name above a pin, for a mouse or the keyboard. Touch screens get the pop-up instead. */
+  :global(.pin-name) {
+    display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+    width: max-content; max-width: 14rem; padding: 0.3rem 0.55rem; text-align: center; pointer-events: none;
+    font: 600 0.85rem/1.25 var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  }
+  :global(.pin:focus-visible .pin-name) { display: block; }
+  @media (hover: hover) {
+    :global(.pin:hover .pin-name) { display: block; }
+    /* Lift the pin so its name isn't hidden behind the pins around it. */
+    :global(.pin:hover) { z-index: 1; }
+  }
+  :global(.campus-map .maplibregl-popup) { z-index: 1; }
 
   /* "You are here", shown only for a walk from "My location". */
   :global(.me-dot) { width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--ink); border: 3px solid var(--surface); box-shadow: 0 0 0 2px var(--ink); }
