@@ -1,0 +1,33 @@
+---
+/** The "Keep these handy" cards on the two home pages. */
+import { t } from '../i18n';
+
+interface Props {
+  tools: { href: string; title: string; blurb: string }[];
+}
+const { tools } = Astro.props;
+---
+<section class="tools" aria-labelledby="tools-h">
+  <h2 id="tools-h" class="rail-title">{t('home.toolsLabel')}</h2>
+  <ul>
+    {tools.map((f) => (
+      <li>
+        <a class="tool" href={f.href}>
+          <span class="tool-title">{f.title} <span class="tool-arrow" aria-hidden="true">→</span></span>
+          <span class="tool-blurb">{f.blurb}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<style>
+  .tools ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2) var(--space-4); }
+  @media (min-width: 48rem) { .tools ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .tool { height: 100%; align-content: start; display: grid; gap: 0.2rem; padding: var(--space-3); text-decoration: none; color: var(--ink); background: var(--surface); border: var(--rule); border-radius: var(--radius); transition: border-color 0.15s var(--ease); }
+  .tool:hover { border-color: var(--accent); }
+  .tool-title { font: 700 1.15rem/1.2 var(--font-display); letter-spacing: -0.02em; }
+  .tool-arrow { color: var(--accent); display: inline-block; transition: transform 0.2s var(--ease); }
+  .tool:hover .tool-arrow { transform: translateX(4px); }
+  .tool-blurb { color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
+</style>
