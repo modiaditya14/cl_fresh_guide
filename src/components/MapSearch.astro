@@ -8,15 +8,8 @@
  * It needs JavaScript, so it stays hidden until its script runs.
  */
 import { t } from '../i18n';
+import type { SearchPlace } from '../lib/placeSearch';
 
-export interface SearchPlace {
-  slug: string;
-  title: string;
-  url: string;
-  group: string;
-  summary: string;
-  events: Array<{ title: string; organiser: string; end: string }>;
-}
 interface Props { places: SearchPlace[] }
 const { places } = Astro.props;
 const text = { none: t('map.searchNone'), count: t('map.searchCount'), event: t('map.searchEvent') };
@@ -29,7 +22,7 @@ const text = { none: t('map.searchNone'), count: t('map.searchCount'), event: t(
 </div>
 
 <script>
-  import type { SearchPlace } from './MapSearch.astro';
+  import { searchPlaces, type SearchPlace } from '../lib/placeSearch';
   import { weekWindow } from '../lib/week';
 
   const box = document.getElementById('map-search');
@@ -41,35 +34,10 @@ const text = { none: t('map.searchNone'), count: t('map.searchCount'), event: t(
     const list = document.getElementById('map-search-results')!;
     const today = weekWindow().today;
 
-    // Ignore capitals, spaces and hyphens, so "LT1", "lt 1" and "lt-1" are all the same.
-    const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-    // "Student Activity Centre" can be found as "SAC", "Training and Placement Office" as "TPO".
-    const initials = (title: string) => title.split(/\s+/).filter((w) => !['and', 'of', 'the'].includes(w.toLowerCase())).map((w) => w[0]).join('');
-
-    /** How well a place matches: lower is better, null means not at all. */
-    const match = (place: SearchPlace, query: string, words: string[]) => {
-      const names = [place.title, place.slug].map(plain);
-      if (names.some((n) => n.startsWith(query))) return { rank: 0 };
-      const short = plain(initials(place.title));
-      if (names.some((n) => n.includes(query)) || (short.length > 1 && short === query)) return { rank: 1 };
-      const event = place.events.find((e) => e.end >= today && plain(`${e.title} ${e.organiser}`).includes(query));
-      if (event) return { rank: 2, event: event.title };
-      const rest = plain(`${place.title} ${place.group} ${place.summary}`);
-      if (rest.includes(query) || (words.length > 1 && words.every((w) => rest.includes(w)))) return { rank: 3 };
-      return null;
-    };
-
     const search = () => {
-      const query = plain(input.value);
-      const words = input.value.split(/\s+/).map(plain).filter((w) => w.length > 1);
+      const query = input.value.trim();
+      const found = searchPlaces(places, query, today);
       list.replaceChildren();
-      const found = !query ? [] : places
-        .flatMap((place) => {
-          const result = match(place, query, words);
-          return result ? [{ place, ...result }] : [];
-        })
-        .sort((a, b) => a.rank - b.rank || a.place.title.localeCompare(b.place.title))
-        .slice(0, 8);
 
       for (const { place, event } of found) {
         const item = document.createElement('li');
@@ -85,7 +53,7 @@ const text = { none: t('map.searchNone'), count: t('map.searchCount'), event: t(
         list.append(item);
       }
       list.hidden = found.length === 0;
-      status.textContent = !query ? '' : found.length === 0 ? text.none : text.count.replace('{n}', String(found.length));
+      status.textContent = !/[\p{L}\p{N}]/u.test(query) ? '' : found.length === 0 ? text.none : text.count.replace('{n}', String(found.length));
     };
 
     input.addEventListener('input', search);

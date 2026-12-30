@@ -59,6 +59,6 @@ Run by the **CSE department's students**, so it's the one CSE freshers should ca
 - **Yes, beginners should try the CP contest.** Solving even one problem in a real contest teaches you a lot.
 - First-years can join the **organising team** in a junior role (unconfirmed).
 
-Each fest gets its own recap page after it happens. Copy the [fest recap template](/events/fest-recap-template/).
+Each fest gets its own recap page after it happens.
 
 TODO: confirm the guesses on this page. They are listed in CHECKLIST.md, section F.
