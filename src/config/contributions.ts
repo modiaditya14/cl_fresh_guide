@@ -6,7 +6,7 @@ export const CONTRIBUTIONS = {
    * The one on/off switch. false: readers see no "Add your experience" buttons, and the
    * server refuses new entries. Admins (ADMIN_EMAILS) can still send test entries.
    */
-  open: false,
+  open: true,
   /** Most files one entry can carry. */
   maxFiles: 3,
   /** Largest file, in bytes. The database can't hold much more than this in one go. */
