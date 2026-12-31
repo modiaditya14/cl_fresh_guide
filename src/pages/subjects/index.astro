@@ -34,8 +34,6 @@ const stages = semesters.map((sem) => ({
     </div>
   </div>
   <div class="wrap">
-    <p class="note">{t('subjects.note')}</p>
-
     <div class="search" hidden>
       <label for="subject-search">{t('subjects.search')}</label>
       <input id="subject-search" type="search" autocomplete="off" aria-describedby="subject-search-hint" />
@@ -87,7 +85,6 @@ const stages = semesters.map((sem) => ({
 </script>
 
 <style>
-  .note { margin: var(--space-2) 0 var(--space-4); max-width: 40rem; padding-left: var(--space-3); border-left: 3px solid var(--accent); color: var(--muted); font-size: 0.95rem; }
   .search { max-width: 40rem; margin-bottom: var(--space-5); }
   .search label { display: block; font-weight: 650; margin-bottom: var(--space-1); }
   .search p { margin: var(--space-1) 0 var(--space-2); }
