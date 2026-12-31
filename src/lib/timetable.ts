@@ -39,14 +39,22 @@ function readTime(text: string): string | null {
 /** So that "LT 1", "lt-1" and "LT1" all mean the same place. */
 export const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
+/** An optional first row, `term,2nd semester 2026-27`, says which semester the file is for. */
+export function timetableTerm(text: string): string {
+  const [first] = cells(text);
+  return first[0].toLowerCase() === 'term' ? (first[1] ?? '') : '';
+}
+
 export function parseTimetable(text: string) {
-  const [header, ...rows] = cells(text);
+  const all = cells(text);
+  const skip = all[0][0].toLowerCase() === 'term' ? 1 : 0;
+  const [header, ...rows] = all.slice(skip);
   const at = COLUMNS.map((name) => header.findIndex((h) => h.toLowerCase() === name));
   const missing = COLUMNS.slice(0, 5).filter((_, i) => at[i] === -1);
   if (missing.length) throw new Error(`timetable.csv: the first row must name the columns. Missing: ${missing.join(', ')}.`);
 
   return rows.flatMap((cellsInRow, i) => {
-    const line = i + 2; // row 1 is the column names
+    const line = i + 2 + skip; // the row as a spreadsheet numbers it
     if (cellsInRow.every((c) => !c)) return []; // blank row
     const row = Object.fromEntries(COLUMNS.map((name, c) => [name, cellsInRow[at[c]] ?? ''])) as Row;
     const problem = (message: string) => new Error(`timetable.csv, row ${line}: ${message}`);

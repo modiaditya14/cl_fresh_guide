@@ -30,6 +30,7 @@ const walk = await import(new URL('src/lib/walk.ts', root));
 const { buildStreets, findRoute } = await import(new URL('src/lib/route.ts', root));
 const { markFlags, hideGaps, hideTodos } = await import(new URL('src/lib/flags.ts', root));
 const { searchPlaces } = await import(new URL('src/lib/placeSearch.ts', root));
+const { parseTimetable, timetableTerm } = await import(new URL('src/lib/timetable.ts', root));
 
 let checks = 0;
 const check = (name, fn) => {
@@ -223,6 +224,15 @@ check('the first semester ends after the November exams', () => {
   for (const [date, over] of [['2026-12-31', false], ['2027-11-30', false], ['2027-12-01', true], ['2028-06-30', true], ['2028-07-01', false], ['2028-12-01', true]]) {
     assert.equal(firstSemesterOver(new Date(date)), over, date);
   }
+});
+
+check('the timetable can name its semester, and the site file reads', () => {
+  const columns = 'day,start,end,subject,place,note';
+  assert.equal(timetableTerm(`term,"CSE, 2nd semester",,,,\n${columns}`), 'CSE, 2nd semester');
+  assert.equal(timetableTerm(columns), '');
+  assert.equal(parseTimetable(`term,x\n${columns}\nMon,09:00,10:00,A,,`)[0].row, 3);
+  assert.equal(parseTimetable(`${columns}\nMon,09:00,10:00,A,,`)[0].row, 2);
+  assert.ok(parseTimetable(readFileSync(new URL('src/content/timetable.csv', root), 'utf8')).length > 0);
 });
 
 console.log(`\n${checks} checks passed`);

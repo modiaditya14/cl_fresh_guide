@@ -5,7 +5,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { IS_PREVIEW, SITE } from '../config/site';
 import { TIMELINE_IDS } from '../config/sections';
-import { DAYS, parseTimetable, plain } from './timetable';
+import { DAYS, parseTimetable, plain, timetableTerm } from './timetable';
 import timetableCsv from '../content/timetable.csv?raw';
 
 export type Status = 'draft' | 'in-review' | 'published';
@@ -72,6 +72,9 @@ export async function getAcademicDates() {
   const all = await getCollection('academicDates');
   return all.sort((a, b) => a.data.date.getTime() - b.data.date.getTime());
 }
+
+/** The semester named in the timetable file, or '' if it names none. */
+export const getTimetableTerm = () => timetableTerm(timetableCsv);
 
 /**
  * The class timetable, day by day, from src/content/timetable.csv. Monday to Friday always; weekends only if they have classes.

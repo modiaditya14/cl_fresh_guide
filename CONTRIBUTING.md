@@ -89,6 +89,7 @@ The CR uploads one file for the whole batch, and it shows up on the map page for
    | Tue | 11:00 | 13:00 | CSO-101 lab | CSO Lab | Group A only |
 
    (Those rows only show the format. They aren't real classes.)
+   - **Semester:** add one row above the column names with `term` in the first cell and the semester in the next, like `term` | `CSE, 2nd semester, 2026-27`. The site shows it above the classes, so nobody mistakes an old timetable for theirs.
    - **Times:** 24-hour, like `09:00` or `14:30`.
    - **place:** somewhere on the map, like `LT1`, `ED Hall`, `CSO Lab` or `Physics Lab`. Leave it empty if the place isn't on the map.
    - **note:** optional. Room number, or which group the class is for.

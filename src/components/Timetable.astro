@@ -7,10 +7,11 @@
  * Directions work by filling in the From and To boxes of WalkPanel.astro.
  * Without JavaScript it shows the whole week, with no buttons.
  */
-import { getTimetable } from '../lib/content';
+import { getTimetable, getTimetableTerm } from '../lib/content';
 import { t } from '../i18n';
 
 const days = await getTimetable();
+const term = getTimetableTerm();
 const hasClasses = days.some((d) => d.classes.length > 0);
 ---
 {hasClasses && (
@@ -24,6 +25,7 @@ const hasClasses = days.some((d) => d.classes.length > 0);
         </select>
       </div>
     </div>
+    {term && <p class="tt-term">{t('timetable.term').replace('{term}', term)}</p>}
     {days.map(({ day, classes }) => (
       <div class="tt-group" data-day={day}>
         <h3>{t(`day.${day}`)}</h3>
@@ -162,5 +164,6 @@ const hasClasses = days.some((d) => d.classes.length > 0);
   .tt-tag { margin-left: 0.4rem; padding: 0.15rem 0.5rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--bg); background: var(--accent); border-radius: var(--pill); }
   .tt-go { min-height: var(--tap); padding: 0 1rem; cursor: pointer; font: 650 0.9rem/1 var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--pill); }
   .tt-go:hover { border-color: var(--ink); }
+  .tt-term { margin: 0 0 var(--space-2); font-size: 0.95rem; color: var(--muted); }
   .tt-note { margin: var(--space-2) 0 0; font-size: 0.95rem; line-height: 1.5; color: var(--muted); }
 </style>
