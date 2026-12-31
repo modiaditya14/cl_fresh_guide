@@ -25,9 +25,9 @@ const chips = FEATURED_PLACES.flatMap((slug) => {
   return place ? [{ href: placeUrl(place), title: place.data.title }] : [];
 });
 const tools = [
-  { href: '/map/', title: t('home.featureMap'), blurb: t('home.featureMapBlurb') },
+  { href: '/map/', title: t('home.featureMap'), blurb: t('home.featureMapBlurb'), icon: 'i-map' },
   { href: '/subjects/', title: t('home.featureSubjects'), blurb: t('home.featureSubjectsBlurb') },
-  { href: '/events/', title: t('home.featureCalendar'), blurb: t('home.featureCalendarBlurb') },
+  { href: '/events/', title: t('home.featureCalendar'), blurb: t('home.featureCalendarBlurb'), icon: 'i-cal' },
 ];
 ---
 <Base title={SITE.name}>
@@ -38,7 +38,7 @@ const tools = [
   >
     <Fragment slot="ctas">
       <a class="btn btn--solid" href={startHref}>{t('home.ctaStart')} <span aria-hidden="true">→</span></a>
-      <a class="btn" href="/map/">{t('home.ctaMap')}</a>
+      <a class="btn i-map" href="/map/">{t('home.ctaMap')}</a>
     </Fragment>
 
     <ThisWeek row limit={4} />
@@ -56,7 +56,7 @@ const tools = [
   <section class="wrap plan" aria-labelledby="plan-h">
     <div class="plan-head">
       <h2 id="plan-h" class="block-title">{t('home.planTitle')}</h2>
-      <a class="plan-all" href="/map/">{t('home.planOpen')} →</a>
+      <a class="plan-all i-map" href="/map/">{t('home.planOpen')} →</a>
     </div>
     <div class="plan-body">
       <div class="plan-map" role="img" aria-label={t('home.planDrawing')}>

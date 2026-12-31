@@ -39,7 +39,7 @@ const showToc = toc.length >= 4;
     <header class="article-head">
       {crumbs.length > 0 && (
         <nav class="crumbs" aria-label="Breadcrumb">
-          <ol>{crumbs.map((c) => <li><a href={c.href}>{c.label}</a></li>)}</ol>
+          <ol>{crumbs.map((c) => <li><a class={c.href === '/map/' ? 'i-map' : c.href === '/events/' ? 'i-cal' : undefined} href={c.href}>{c.label}</a></li>)}</ol>
         </nav>
       )}
       {kicker && <p class="kicker">{kicker}</p>}

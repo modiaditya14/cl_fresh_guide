@@ -441,7 +441,7 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
       }
 
       const mapsLink = document.createElement('a');
-      mapsLink.className = 'popup-maps';
+      mapsLink.className = 'popup-maps i-map';
       mapsLink.href = mapsDirectionsUrl(pin);
       mapsLink.target = '_blank';
       mapsLink.rel = 'noopener noreferrer';

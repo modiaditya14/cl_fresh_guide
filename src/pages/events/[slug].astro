@@ -34,7 +34,7 @@ const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefine
 ) : (
   <Base title={props.entry.data.title}>
     <article class="wrap event">
-      <nav class="back"><a href="/events/">← Calendar</a></nav>
+      <nav class="back"><a class="i-cal" href="/events/">← Calendar</a></nav>
       <p class="tags">
         {props.entry.data.status !== 'published' && <span class="tag tag--draft">Draft</span>}
         {props.entry.data.cancelled && <span class="tag tag--solid">Cancelled</span>}
@@ -51,7 +51,7 @@ const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefine
         <dt>Where</dt>
         <dd>
           {place ? <a href={placeUrl(place)}>{props.entry.data.venue}</a> : props.entry.data.venue}
-          {place && <> · <a href={`/map/#${splitId(place.id).slug}`}>{t('map.eventsShowOnMap')}</a></>}
+          {place && <> · <a class="i-map" href={`/map/#${splitId(place.id).slug}`}>{t('map.eventsShowOnMap')}</a></>}
         </dd>
         <dt>Organised by</dt>
         <dd>{props.entry.data.organiser}</dd>

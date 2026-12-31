@@ -47,7 +47,7 @@ const weekdays = (start: string, end: string) =>
   <div class="blueprint">
     <div class="wrap cal page-top">
       <h1>First-year calendar</h1>
-      <p class="lede">Official academic dates and club events in one list. <a href="/events.ics">Add it to your phone's calendar</a> and it stays up to date.</p>
+      <p class="lede">Official academic dates and club events in one list. <a class="i-cal" href="/events.ics">Add it to your phone's calendar</a> and it stays up to date.</p>
     </div>
   </div>
   <div class="wrap cal">
@@ -79,7 +79,7 @@ const weekdays = (start: string, end: string) =>
                 <span class="small muted">
                   {r.kind === 'event' ? [r.time, r.where, r.org].filter(Boolean).join(' · ') : <>Official · <a href={r.source} rel="noopener">source</a></>}
                   {r.cancelled && ' · Cancelled'}
-                  {r.mapSlug && <> · <a href={`/map/#${r.mapSlug}`}>{t('map.eventsShowOnMap')}<span class="visually-hidden">: {r.title}</span></a></>}
+                  {r.mapSlug && <> · <a class="i-map" href={`/map/#${r.mapSlug}`}>{t('map.eventsShowOnMap')}<span class="visually-hidden">: {r.title}</span></a></>}
                 </span>
               </span>
             </li>

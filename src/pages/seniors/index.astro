@@ -23,12 +23,12 @@ const ctas = [
   ...(SHOW_CONTRIBUTE ? [{ href: '/contribute/', label: t('seniors.signIn') }] : []),
   ...(SHOW_EVENT_ADD ? [{ href: '/events/add/', label: t('addEvent.cta') }] : []),
   { href: '/subjects/', label: t('seniors.ctaSubjects') },
-  ...(SHOW_CONTRIBUTE || SHOW_EVENT_ADD ? [] : [{ href: '/map/', label: t('home.ctaMap') }]),
+  ...(SHOW_CONTRIBUTE || SHOW_EVENT_ADD ? [] : [{ href: '/map/', label: t('home.ctaMap'), icon: 'i-map' }]),
 ];
 const tools = [
   { href: '/subjects/', title: t('home.featureSubjects'), blurb: t('seniors.featureSubjectsBlurb') },
-  { href: '/map/', title: t('home.featureMap'), blurb: t('seniors.featureMapBlurb') },
-  { href: '/events/', title: t('home.featureCalendar'), blurb: t('seniors.featureCalendarBlurb') },
+  { href: '/map/', title: t('home.featureMap'), blurb: t('seniors.featureMapBlurb'), icon: 'i-map' },
+  { href: '/events/', title: t('home.featureCalendar'), blurb: t('seniors.featureCalendarBlurb'), icon: 'i-cal' },
 ];
 // The courses a senior can write about, with how many experiences each already has.
 const listed = SHOW_CONTRIBUTE ? (await getSubjects()).filter((s) => s.data.listed) : [];
@@ -51,7 +51,7 @@ const courses = await Promise.all(
   >
     <Fragment slot="ctas">
       {ctas.map((c, i) => (
-        <a class:list={['btn', { 'btn--solid': i === 0 }]} href={c.href} data-signed-in={c.href === '/contribute/' ? t('experiences.add') : undefined} data-only={c.href === '/contribute/' || c.href === '/events/add/' ? 'senior' : undefined}><span>{c.label}</span>{i === 0 && <span aria-hidden="true">→</span>}</a>
+        <a class:list={['btn', 'icon' in c && c.icon, { 'btn--solid': i === 0 }]} href={c.href} data-signed-in={c.href === '/contribute/' ? t('experiences.add') : undefined} data-only={c.href === '/contribute/' || c.href === '/events/add/' ? 'senior' : undefined}><span>{c.label}</span>{i === 0 && <span aria-hidden="true">→</span>}</a>
       ))}
       {!SHOW_EVENT_ADD && <a class="btn" href="/events/add/" data-add-event data-only="senior" hidden>{t('addEvent.cta')}</a>}
     </Fragment>

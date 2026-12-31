@@ -31,7 +31,7 @@ const items: Item[] = [
 <section class:list={['this-week', { 'this-week--row': row }]} data-limit={limit} data-next={row ? 4 : 3} aria-labelledby="tw-h">
   <div class="tw-head">
     <h2 id="tw-h">{heading}</h2>
-    <a href="/events/" class="tw-all">{t('events.all')} →</a>
+    <a href="/events/" class="tw-all i-cal">{t('events.all')} →</a>
   </div>
   <div class="tw-notes">
     <p class="tw-empty muted" hidden={items.length > 0}>{t('events.nothing')}</p>

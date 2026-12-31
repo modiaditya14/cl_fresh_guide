@@ -26,8 +26,8 @@ const canonical = new URL(Astro.url.pathname, SITE.url);
 const builtOn = formatDate(new Date());
 const path = Astro.url.pathname;
 const tools = [
-  { href: '/map/', label: t('nav.map'), match: '/map' },
-  { href: '/events/', label: t('nav.calendar'), match: '/events' },
+  { href: '/map/', label: t('nav.map'), match: '/map', icon: 'i-map' },
+  { href: '/events/', label: t('nav.calendar'), match: '/events', icon: 'i-cal' },
   { href: '/subjects/', label: t('nav.subjects'), match: '/subjects' },
 ];
 ---
@@ -99,7 +99,7 @@ const tools = [
           <span class="brand-name">Fresh<em>Kit</em></span>
         </a>
         <nav class="quick-nav" aria-label="Quick links">
-          {tools.map((l) => <a href={l.href} aria-current={path.startsWith(l.match) ? 'page' : undefined}>{l.label}</a>)}
+          {tools.map((l) => <a class={l.icon} href={l.href} aria-current={path.startsWith(l.match) ? 'page' : undefined}>{l.label}</a>)}
         </nav>
         <button class="icon-btn theme-toggle" type="button" aria-label={t('theme.toggle')}>
           <svg class="icon icon-moon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
@@ -117,7 +117,7 @@ const tools = [
                 ))}
               </ol>
               <ul class="menu-tools">
-                {tools.map((l) => <li><a href={l.href} aria-current={path.startsWith(l.match) ? 'page' : undefined}>{l.label}</a></li>)}
+                {tools.map((l) => <li><a class={l.icon} href={l.href} aria-current={path.startsWith(l.match) ? 'page' : undefined}>{l.label}</a></li>)}
               </ul>
               <ul class="menu-seniors">
                 <li data-only="senior"><a href="/seniors/" aria-current={path.startsWith('/seniors/') ? 'page' : undefined}>{t('nav.seniors')}</a></li>
@@ -149,7 +149,7 @@ const tools = [
           <nav aria-labelledby="ft-tools">
             <h2 class="footer-h" id="ft-tools">{t('footer.tools')}</h2>
             <ul>
-              {tools.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+              {tools.map((l) => <li><a class={l.icon} href={l.href}>{l.label}</a></li>)}
               {SHOW_CONTRIBUTE && <li data-only="senior"><a href="/contribute/">{t('experiences.add')}</a></li>}
               {SHOW_EVENT_ADD && <li data-only="senior"><a href="/events/add/">{t('addEvent.cta')}</a></li>}
             </ul>

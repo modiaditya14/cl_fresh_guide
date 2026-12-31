@@ -38,7 +38,7 @@ const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t(
 <section id="map-events" class="map-events" aria-labelledby="map-events-h" data-first={FIRST} data-text={JSON.stringify(text)}>
   <div class="me-head">
     <h2 id="map-events-h">{t('map.eventsTitle')}</h2>
-    <a href="/events/" class="me-all">{t('events.all')} →</a>
+    <a href="/events/" class="me-all i-cal">{t('events.all')} →</a>
   </div>
   <p class="me-empty muted" hidden={events.length > 0}>{t('map.eventsNone')}</p>
   <ul class="me-list">

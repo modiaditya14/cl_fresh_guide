@@ -44,7 +44,7 @@ const hasClasses = days.some((d) => d.classes.length > 0);
                 </p>
               </div>
               {c.place && (
-                <button type="button" class="tt-go" aria-label={t('timetable.directionsTo').replace('{place}', c.place.title)} hidden>{t('timetable.directions')}</button>
+                <button type="button" class="tt-go i-map" aria-label={t('timetable.directionsTo').replace('{place}', c.place.title)} hidden>{t('timetable.directions')}</button>
               )}
             </li>
           ))}

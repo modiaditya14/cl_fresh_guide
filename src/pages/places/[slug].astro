@@ -31,8 +31,8 @@ const slug = splitId(place.id).slug;
   </Fragment>
   <Content />
   {d.drawing && <Figure src={d.drawing} alt={d.drawingAlt} caption="Campus drawing" />}
-  <p class="open-maps"><a class="btn" href={mapsDirectionsUrl(d)} target="_blank" rel="noopener noreferrer">{t('map.openInMaps')}</a></p>
-  <p class="links"><a href={`/map/#${slug}`}>Show on the map →</a> · <a href={`https://www.openstreetmap.org/?mlat=${d.lat}&mlon=${d.lng}#map=18/${d.lat}/${d.lng}`} rel="noopener">Open in OpenStreetMap</a></p>
+  <p class="open-maps"><a class="btn i-map" href={mapsDirectionsUrl(d)} target="_blank" rel="noopener noreferrer">{t('map.openInMaps')}</a></p>
+  <p class="links"><a class="i-map" href={`/map/#${slug}`}>Show on the map →</a> · <a class="i-map" href={`https://www.openstreetmap.org/?mlat=${d.lat}&mlon=${d.lng}#map=18/${d.lat}/${d.lng}`} rel="noopener">Open in OpenStreetMap</a></p>
   {!d.pinVerified && <p class="small muted">Pin position not yet checked on campus.</p>}
   <ThisWeek place={place.id} heading="On here this week" limit={5} />
 </Article>
