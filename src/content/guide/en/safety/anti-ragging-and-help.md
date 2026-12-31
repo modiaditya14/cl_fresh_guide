@@ -43,11 +43,15 @@ TODO: VERIFY both contacts on antiragging.in on the day this page is published, 
 
 The institute sets up three bodies afresh every academic session: an **Anti-Ragging Committee**, an **Anti-Ragging Squad**, and a **Standing Committee**. The 2025-26 notice lists the Director as chair, along with the Deans, Associate Deans (including the Associate Dean for Student Counselling Services), and heads of departments.
 
+[[ Who to contact first on campus, and the institute's own anti-ragging phone or email if there is one ]]
+
 TODO: link the 2026-27 or 2027-28 notice when it's out, and add who a student should contact first (by role, for example Chief Proctor or hostel warden). Also add the institute's own anti-ragging phone or email if there is one. All of this must be verified.
 
 ## Talking to someone: SAKHA
 
 **SAKHA** is IIT (BHU)'s student counselling service. It's an institute body where faculty and student volunteers work together. You can go to them about stress, homesickness, academics, or anything else, and you don't need a "serious enough" reason.
+
+[[ How to reach SAKHA: office, timings, email or booking link ]]
 
 TODO: add how to reach SAKHA (office location, timings, email or booking link, professional counsellor availability). VERIFY before publishing.
 

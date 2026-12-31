@@ -25,8 +25,10 @@ export const SITE: {
 
   /** Google Form / Tally link. `{url}` is replaced with the page address. */
   feedbackFormUrl: '',
-  /** Shown on the contribute form for removal requests. It's public, so anyone can read it. */
-  contactEmail: 'aditya.rmodi.cse26@itbhu.ac.in',
+  /** Public: shown on the sign-in forms and About page, and used by the "Found a mistake" link while there's no feedback form. */
+  // "+freshkit" reaches the same inbox and lets a Gmail filter label site mail. Keep the
+  // plain address in ADMIN_EMAILS (Cloudflare): Google sign-in gives that one.
+  contactEmail: 'aditya.rmodi.cse26+freshkit@itbhu.ac.in',
   /** GoatCounter code, e.g. 'fg27' for fg27.goatcounter.com. Empty = off. */
   goatcounterCode: '',
 

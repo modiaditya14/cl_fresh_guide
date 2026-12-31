@@ -109,6 +109,7 @@ const tools = [
               </ul>
               <ul class="menu-seniors">
                 <li><a href="/seniors/" aria-current={path.startsWith('/seniors/') ? 'page' : undefined}>{t('nav.seniors')}</a></li>
+                <li><a href="/about/" aria-current={path.startsWith('/about/') ? 'page' : undefined}>{t('nav.about')}</a></li>
               </ul>
             </div>
           </nav>
@@ -137,7 +138,7 @@ const tools = [
             </ul>
           </nav>
           <div class="footer-note">
-            <p><strong>{SITE.name}</strong>. {t('footer.independent')}</p>
+            <p><strong>{SITE.name}</strong>. {t('footer.independent')} <a href="/about/">{t('nav.about')}</a></p>
             <p class="muted small">{t('footer.updated')}: {builtOn}<br />Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
             <PwaSetup />
           </div>

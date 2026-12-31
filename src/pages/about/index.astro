@@ -1,0 +1,25 @@
+---
+/** Who makes this, how far to trust it, and how a senior can help check it. */
+import Base from '../../layouts/Base.astro';
+import { SITE, SHOW_CONTRIBUTE } from '../../config/site';
+import { t } from '../../i18n';
+---
+<Base title={t('nav.about')} description={t('about.intro')}>
+  <div class="blueprint">
+    <div class="wrap page-top">
+      <h1>{t('nav.about')}</h1>
+      <p class="lede">{t('about.intro')}</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="prose">
+      <h2>{t('about.trustTitle')}</h2>
+      <p>{t('about.trust')}</p>
+      <h2>{t('about.rulesTitle')}</h2>
+      <p>{t('about.rules')}</p>
+      <h2>{t('about.checkTitle')}</h2>
+      <p>{t('about.check')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+      {SHOW_CONTRIBUTE && <p><a class="btn" href="/contribute/">{t('experiences.add')}</a></p>}
+    </div>
+  </div>
+</Base>

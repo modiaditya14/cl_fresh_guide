@@ -4,7 +4,8 @@ import Base from './Base.astro';
 import PageMeta from '../components/PageMeta.astro';
 import Feedback from '../components/Feedback.astro';
 import type { Status } from '../lib/content';
-import { markFlags, hideGaps } from '../lib/flags';
+import { markFlags, hideGaps, hideTodos } from '../lib/flags';
+import { IS_PREVIEW } from '../config/site';
 import { t } from '../i18n';
 
 interface Props {
@@ -21,8 +22,9 @@ interface Props {
 }
 const { title, description, crumbs = [], kicker, meta, pager, hideUnwritten = false } = Astro.props;
 // Turn (unconfirmed), [[ gaps ]], TODO notes and **Senior's tip:** paragraphs into visible labels and callouts.
+// TODO notes show only on preview builds, so writers can still find them.
 const html = await Astro.slots.render('default');
-const body = markFlags(hideUnwritten ? hideGaps(html) : html);
+const body = markFlags(hideUnwritten ? hideGaps(html) : IS_PREVIEW ? html : hideTodos(html));
 
 // "On this page": a short list of jump links, built from the page's own ## headings.
 // Astro already gives every heading an id, so we only read them back out.

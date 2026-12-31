@@ -1,24 +1,27 @@
 ---
 /**
- * Bottom-of-page box: "Was this helpful?" + feedback form link.
+ * Bottom-of-page box: "Was this helpful?" + a way to report a mistake: the feedback form,
+ * or an email to the editor while there is no form (SITE.contactEmail).
  * Helpful clicks are sent to GoatCounter as events (no cookies, no personal
- * data). Without a GoatCounter code they're simply not recorded.
+ * data). Without a GoatCounter code they couldn't be recorded, so the question is left out.
  */
 import { SITE } from '../config/site';
 import { t } from '../i18n';
 const pageUrl = new URL(Astro.url.pathname, SITE.url).href;
-const formUrl = SITE.feedbackFormUrl ? SITE.feedbackFormUrl.replace('{url}', encodeURIComponent(pageUrl)) : '';
+const reportUrl = SITE.feedbackFormUrl
+  ? SITE.feedbackFormUrl.replace('{url}', encodeURIComponent(pageUrl))
+  : `mailto:${SITE.contactEmail}?subject=${encodeURIComponent(`${SITE.name}: ${Astro.url.pathname}`)}&body=${encodeURIComponent(`Page: ${pageUrl}\n\n`)}`;
 ---
 <section class="feedback no-print" aria-label="Feedback">
-  <div class="helpful" data-path={Astro.url.pathname}>
-    <span class="q">{t('helpful.question')}</span>
-    <button type="button" data-answer="yes">{t('helpful.yes')}</button>
-    <button type="button" data-answer="no">{t('helpful.no')}</button>
-    <span class="thanks" role="status" hidden>{t('helpful.thanks')}</span>
-  </div>
-  {formUrl
-    ? <a class="form-link" href={formUrl} rel="noopener">{t('feedback.cta')} →</a>
-    : <span class="form-link muted small">{t('feedback.cta')}: feedback form coming soon.</span>}
+  {SITE.goatcounterCode && (
+    <div class="helpful" data-path={Astro.url.pathname}>
+      <span class="q">{t('helpful.question')}</span>
+      <button type="button" data-answer="yes">{t('helpful.yes')}</button>
+      <button type="button" data-answer="no">{t('helpful.no')}</button>
+      <span class="thanks" role="status" hidden>{t('helpful.thanks')}</span>
+    </div>
+  )}
+  <a class="form-link" href={reportUrl} rel="noopener">{t('feedback.cta')} →</a>
 </section>
 
 <script>

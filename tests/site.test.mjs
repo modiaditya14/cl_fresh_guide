@@ -28,7 +28,7 @@ registerHooks({
 const root = new URL('..', import.meta.url);
 const walk = await import(new URL('src/lib/walk.ts', root));
 const { buildStreets, findRoute } = await import(new URL('src/lib/route.ts', root));
-const { markFlags, hideGaps } = await import(new URL('src/lib/flags.ts', root));
+const { markFlags, hideGaps, hideTodos } = await import(new URL('src/lib/flags.ts', root));
 const { searchPlaces } = await import(new URL('src/lib/placeSearch.ts', root));
 
 let checks = 0;
@@ -184,8 +184,32 @@ check("senior's tips become callouts, from a paragraph or a quote", () => {
   }
 });
 
+check('a tip is only called a senior\'s when the writer says so', () => {
+  assert.ok(markFlags('<p><strong>Tip:</strong> go.</p>').includes('<span class="tip-label">Tip</span>'));
+  assert.ok(markFlags('<p><strong>Senior\'s tip:</strong> go.</p>').includes('<span class="tip-label">Senior\'s tip</span>'));
+});
+
 check('place pages leave gaps out instead of showing them', () => {
   assert.equal(hideGaps('<p>Open daily [[ hours ]].</p><p>TODO: check</p><p> [[ x ]] </p>'), '<p>Open daily.</p>');
+});
+
+check('the live site leaves TODO notes out and says where that empties a section', () => {
+  const note = '<p>Not written yet.</p>';
+  assert.equal(hideTodos('<h2 id="a">A</h2>\n<p>Text</p>\n<p>TODO: ask,\nthen add</p>'), '<h2 id="a">A</h2>\n<p>Text</p>\n');
+  assert.equal(hideTodos('<h2>A</h2>\n<p>TODO: x</p>\n<h2>B</h2>\n<p>TODO: y</p>'), `<h2>A</h2>${note}\n\n<h2>B</h2>${note}\n`);
+  // a heading whose content sits under smaller headings isn't empty
+  assert.equal(hideTodos('<h2>A</h2>\n<h3>B</h3>\n<p>b</p>'), '<h2>A</h2>\n<h3>B</h3>\n<p>b</p>');
+  assert.equal(hideTodos('<h3>B</h3>\n<!-- x -->\n<p>TODO: y</p>\n<h2>C</h2>\n<p>c</p>'), `<h3>B</h3>${note}\n\n\n<h2>C</h2>\n<p>c</p>`);
+  assert.ok(hideTodos('<p>Room [[ n ]]</p>').includes('[[ n ]]'));
+});
+
+check('the sign-in pages name every domain that may sign in', () => {
+  const config = readFileSync(new URL('wrangler.jsonc', root), 'utf8');
+  const domains = /"ALLOWED_EMAIL_DOMAINS": "([^"]*)"/.exec(config)[1].split(',').filter(Boolean);
+  const text = JSON.parse(readFileSync(new URL('src/i18n/en.json', root), 'utf8'));
+  for (const domain of domains) {
+    for (const key of ['account.useAccount', 'account.errorDomain']) assert.ok(text[key].includes(`@${domain.trim()}`), `${key} leaves out ${domain}`);
+  }
 });
 
 console.log(`\n${checks} checks passed`);

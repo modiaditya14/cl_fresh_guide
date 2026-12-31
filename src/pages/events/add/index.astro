@@ -32,7 +32,7 @@ const words = Object.fromEntries(
     <p class="box box--warn" data-error="signin" role="alert" hidden>{t('account.errorSignin')}</p>
 
     <div data-state="out" hidden>
-      <p>{t('addEvent.signInWhy')}</p>
+      <p>{t('addEvent.signInWhy')} {t('account.useAccount')}</p>
       <p><a class="btn btn--solid" href="/api/auth/login?next=/events/add/">{t('account.signIn')}</a></p>
       <p class="small muted">{t('addEvent.privacy')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
     </div>

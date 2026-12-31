@@ -1,0 +1,17 @@
+---
+/** Shown for any address that doesn't exist (see "not_found_handling" in wrangler.jsonc). */
+import Base from '../layouts/Base.astro';
+import { t } from '../i18n';
+---
+<Base title={t('notFound.title')} noindex>
+  <div class="wrap page-top">
+    <h1>{t('notFound.title')}</h1>
+    <p>{t('notFound.body')}</p>
+    <ul>
+      <li><a href="/">{t('offline.home')}</a></li>
+      <li><a href="/map/">{t('home.featureMap')}</a></li>
+      <li><a href="/subjects/">{t('home.featureSubjects')}</a></li>
+      <li><a href="/events/">{t('home.featureCalendar')}</a></li>
+    </ul>
+  </div>
+</Base>

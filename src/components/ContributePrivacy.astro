@@ -1,0 +1,23 @@
+---
+/**
+ * The small print on /contribute/: one line on what happens to a senior's email, with the
+ * rest folded underneath. worker/index.ts holds the numbers "contribute.retention" promises.
+ */
+import { SITE } from '../config/site';
+import { t } from '../i18n';
+---
+<div class="fine">
+  <p>{t('contribute.privacyShort')}</p>
+  <details>
+    <summary>{t('contribute.privacyMore')}</summary>
+    <p>{t('contribute.privacy')}</p>
+    <p>{t('contribute.retention')}</p>
+    <p>{t('contribute.contact')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+  </details>
+</div>
+
+<style>
+  .fine { font-size: 0.8rem; line-height: 1.5; color: var(--muted); max-width: 40rem; margin-block: var(--space-3); }
+  .fine p { margin-block: 0 var(--space-2); }
+  summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; gap: 0.5rem; text-decoration: underline; text-underline-offset: 0.2em; }
+</style>

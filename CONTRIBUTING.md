@@ -12,7 +12,7 @@ Thanks for helping! You don't need to know how to code.
 
 ## How a page goes live
 
-1. Write it with `status: draft`. Leave gaps as `[[ like this ]]` or `TODO`: the tracker counts them.
+1. Write it with `status: draft`. Leave gaps as `[[ like this ]]` or `TODO`: the tracker counts them. Readers see `[[ gaps ]]` labelled "missing"; `TODO` lines show only on preview links.
 2. When it's ready, set `status: in-review` and ask a senior to read the preview link.
 3. The senior adds their name to `reviewedBy`, and the editor sets `status: published`.
 

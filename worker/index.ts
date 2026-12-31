@@ -40,7 +40,7 @@ const STATE_COOKIE = 'fk_state';
 const SESSION_SECONDS = 7 * DAY;
 // Shorter for admins: their sign-in opens every submission, and signing out can't cancel a copied cookie.
 const ADMIN_SESSION_SECONDS = 12 * 60 * 60;
-// How long things are kept. The wording in "contribute.privacy" promises these.
+// How long things are kept. The wording in "contribute.retention" promises these.
 const KEEP_REJECTED_DAYS = 30;
 const KEEP_APPROVED_DAYS = 90;
 const KEEP_WAITING_DAYS = 180;

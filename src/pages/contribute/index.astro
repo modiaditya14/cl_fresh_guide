@@ -4,7 +4,7 @@
  * The page itself is static; /api/* (worker/index.ts) does the sign-in and saving.
  */
 import Base from '../../layouts/Base.astro';
-import { SITE } from '../../config/site';
+import ContributePrivacy from '../../components/ContributePrivacy.astro';
 import { CONTRIBUTIONS } from '../../config/contributions';
 import { getSubjects, splitId } from '../../lib/content';
 import { t } from '../../i18n';
@@ -20,7 +20,7 @@ const limits = (text: string) => text.replace('{count}', String(CONTRIBUTIONS.ma
 // Wording the script needs.
 const words = {
   ...Object.fromEntries(
-    (['covers', 'mistakes', 'assessed', 'help', 'remove', 'fileTooBig', 'fileWrongType', 'fileTooMany', 'previewEmpty', 'send', 'sending', 'uploading', 'uploadFailed', 'uploadLimit'] as const)
+    (['covers', 'mistakes', 'assessed', 'help', 'discard', 'remove', 'fileTooBig', 'fileWrongType', 'fileTooMany', 'previewEmpty', 'send', 'sending', 'uploading', 'uploadFailed', 'uploadLimit'] as const)
       .map((key) => [key, limits(t(`contribute.${key}`))]),
   ),
   anonymous: t('experiences.anonymous'),
@@ -29,7 +29,6 @@ const words = {
     (['pending', 'approved', 'rejected', 'withdraw', 'delete', 'askRemove', 'confirm'] as const).map((key) => [`mine_${key}`, t(`mine.${key}`)]),
   ),
 };
-const privacy = t('contribute.privacy');
 ---
 <Base title={t('contribute.title')} description={t('contribute.intro')} noindex>
   <div class="blueprint">
@@ -50,9 +49,16 @@ const privacy = t('contribute.privacy');
     <p class="box box--warn" data-error="signin" role="alert" hidden>{t('account.errorSignin')}</p>
 
     <div data-state="out" hidden>
-      <p>{t('contribute.signInWhy')}</p>
+      <p>{t('contribute.signInWhy')} {t('account.useAccount')}</p>
+      <h2 class="ask-title">{t('contribute.askTitle')}</h2>
+      <ul>
+        <li>{t('contribute.askSubject')}</li>
+        <li>{t('contribute.askWords')}</li>
+        <li>{t('contribute.askFiles')} {limits(t('contribute.filesHint'))}</li>
+        <li>{t('contribute.askYou')}</li>
+      </ul>
       <p><a class="btn btn--solid" data-signin href="/api/auth/login?next=/contribute/">{t('account.signIn')}</a></p>
-      <p class="small muted">{privacy} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+      <ContributePrivacy />
     </div>
 
     <div data-state="in" hidden>
@@ -65,6 +71,10 @@ const privacy = t('contribute.privacy');
       <p class="box" data-closed hidden>{t('contribute.closed')}</p>
 
       <form class="form" data-form>
+        <p class="box box--warn" data-restored hidden>
+          <span role="status">{t('contribute.restored')}</span>
+          <button type="button" class="link" data-discard>{t('contribute.discard')}</button>
+        </p>
         <p class="box">{t('contribute.rules')}</p>
 
         <fieldset>
@@ -81,6 +91,7 @@ const privacy = t('contribute.privacy');
 
           <fieldset data-new hidden disabled>
             <legend>{t('contribute.newSubjectDetails')}</legend>
+            <p class="small muted">{t('contribute.newSubjectNote')}</p>
             <label>{t('contribute.code')}<input name="code" required maxlength="12" placeholder="EE-201" autocomplete="off" /></label>
             <label>{t('contribute.name')}<input name="title" required minlength="3" maxlength="120" /></label>
             <label>{t('contribute.semester')}<input name="semester" type="number" required min="1" max="10" inputmode="numeric" /></label>
@@ -92,6 +103,7 @@ const privacy = t('contribute.privacy');
         <fieldset>
           <legend>{t('contribute.stepWords')}</legend>
           <p class="small muted">{t('contribute.oneOfThree')}</p>
+          <p class="small muted">{t('contribute.draftNote')}</p>
           {areas.map((a) => (
             <label>{a.label}
               <span class="hint">{a.hint}</span>
@@ -130,7 +142,7 @@ const privacy = t('contribute.privacy');
           </div>
 
           <label class="check"><input type="checkbox" name="consent" required /> <span>{t('contribute.consent')}</span></label>
-          <p class="small muted">{privacy} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+          <ContributePrivacy />
 
           <p class="box box--warn" data-problem="invalid" role="alert" hidden>{t('contribute.errorInvalid')}</p>
           <p class="box box--warn" data-problem="signed-out" role="alert" hidden>{t('contribute.errorSignedOut')} <a href="/api/auth/login?next=/contribute/" target="_blank" rel="noopener">{t('account.signIn')}</a></p>
@@ -160,6 +172,10 @@ const privacy = t('contribute.privacy');
     </div>
   </div>
 </Base>
+
+<style>
+  .ask-title { font-size: 1.1rem; margin-bottom: var(--space-2); }
+</style>
 
 <script>
   import { $, $$, loadAccount } from '../../lib/account';
@@ -209,7 +225,54 @@ const privacy = t('contribute.privacy');
     preview();
   };
   select.addEventListener('change', showNewFields);
-  form.addEventListener('input', preview);
+  form.addEventListener('input', () => {
+    preview();
+    saveDraft();
+  });
+
+  /* ---------- Draft: typed text is kept on this device until it's sent ---------- */
+
+  // Not the files (too big) and not the tick box (consent is given each time).
+  const DRAFT_KEY = 'contributeDraft';
+  const DRAFT_TEXT = ['code', 'title', 'covers', 'mistakes', 'assessed', 'help'];
+  const DRAFT_FIELDS = ['subject', ...DRAFT_TEXT, 'semester', 'credits', 'batch', 'branch', 'name'];
+  const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
+  const restoredNote = $('[data-restored]');
+
+  // Storage can be switched off (private browsing). The form then works as before, without drafts.
+  function saveDraft() {
+    try {
+      if (!DRAFT_TEXT.some(value)) return localStorage.removeItem(DRAFT_KEY);
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(Object.fromEntries(DRAFT_FIELDS.map((name) => [name, field(name).value]))));
+    } catch {}
+  }
+
+  function clearDraft() {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {}
+    restoredNote.hidden = true;
+  }
+
+  /** Puts a saved draft back into the form. False if there was none. */
+  function restoreDraft() {
+    let draft: Record<string, string>;
+    try {
+      draft = JSON.parse(localStorage.getItem(DRAFT_KEY)!);
+      if (!draft) return false;
+    } catch {
+      return false;
+    }
+    for (const name of DRAFT_FIELDS) {
+      // A subject that has since gone from the list is left unchosen.
+      if (name === 'subject' && ![...select.options].some((o) => o.value === draft.subject)) continue;
+      field(name).value = draft[name] ?? '';
+    }
+    restoredNote.hidden = false;
+    return true;
+  }
+
+  $$('[data-signout]').forEach((button) => button.addEventListener('click', clearDraft));
 
   /* ---------- Files ---------- */
 
@@ -271,11 +334,25 @@ const privacy = t('contribute.privacy');
 
   // "Add your experience" on a subject page arrives with ?subject=ma-101.
   const wanted = new URLSearchParams(location.search).get('subject');
-  if (wanted && [...select.options].some((o) => o.value === wanted)) {
-    select.value = wanted;
-    $<HTMLAnchorElement>('[data-signin]').href = `/api/auth/login?next=${encodeURIComponent(`/contribute/?subject=${wanted}`)}`;
-  }
+  const known = !!wanted && [...select.options].some((o) => o.value === wanted);
+  if (known) $<HTMLAnchorElement>('[data-signin]').href = `/api/auth/login?next=${encodeURIComponent(`/contribute/?subject=${wanted}`)}`;
+  // A draft keeps its own subject, so what was written about one course can't slip under another.
+  if ((!restoreDraft() || !select.value) && known) select.value = wanted!;
   showNewFields();
+
+  // Clearing can't be undone, so it takes a second tap.
+  $<HTMLButtonElement>('[data-discard]').addEventListener('click', (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    if (button.textContent !== words.mine_confirm) return void (button.textContent = words.mine_confirm);
+    button.textContent = words.discard;
+    clearDraft();
+    form.reset();
+    attached = [];
+    fileProblem();
+    showAttached();
+    if (known) select.value = wanted!;
+    showNewFields();
+  });
 
   const showProblem = (name?: string) => {
     $$('[data-problem]').forEach((el) => (el.hidden = el.dataset.problem !== name));
@@ -329,6 +406,7 @@ const privacy = t('contribute.privacy');
       const reply = await fetch('/api/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
       if (reply.ok) {
         ({ id: entry } = await reply.json());
+        clearDraft();
         form.hidden = true;
         const sent = $('[data-sent]');
         sent.hidden = false;

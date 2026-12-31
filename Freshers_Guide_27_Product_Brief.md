@@ -1,6 +1,6 @@
 # Freshers Guide '27 — Product Brief
 
-*v0.11 · 30 Dec 2026 · v0.10 plus a seniors' view · Written to be handed to Claude Code*
+*v0.12 · 31 Dec 2026 · v0.11 plus fixes from a fresher and senior walkthrough · Written to be handed to Claude Code*
 
 **How to read this:** this brief holds every product, content, design and process decision made so far. It deliberately contains **no technology choices** (no stack, hosting, repo tooling, file formats or data schemas). Those live in the repo's `README.md`, and must stay within the requirements in section 11. Items marked *(provisional)* are proposed defaults that are not yet confirmed.
 
@@ -99,6 +99,9 @@ The offline app is not in v1. The map matters more than offline access.
 - **Devices:** *(provisional)* assume a mid-range Android phone on patchy data. Keep pages light, load the map only when opened, cover accessibility basics, and test on a low-end phone before launch.
 - **Access:** free subdomain to start. Unlisted while drafting, public at launch.
 - **Feedback:** a feedback form on every page. *(Provisional)* also a "Was this helpful?" widget on every page.
+  - *(31 Dec 2026)* Until the form exists, the link on each page emails the editor. The "helpful" question shows only once analytics can record it.
+- **Unfinished pages (31 Dec 2026):** readers don't see TODO notes (preview builds do), a page with no reviewer says no senior has checked it, and an About page explains who makes the guide.
+- **Seniors' view (31 Dec 2026):** its first page also shows this week's events, and knows when a senior is already signed in.
 - **Measurement and privacy:** *(provisional)* cookie-free analytics, page views only, no personal data. *(Exception, 24 Dec 2026: seniors who sign in to contribute have their institute email and anything they attach saved, seen only by the editor and whoever runs the site, with a cookie that keeps them signed in.)*
 - **Submissions page (decided 24 Dec 2026):** seniors sign in on the site with their institute account and add experiences or a new subject. Nothing appears until the editor approves it. A name shows only if the senior gives one. *(26 Dec 2026: they can also attach their own PDFs or photos. The editor checks each one and publishes it by hand. Seniors can delete their own entries; rejected ones are deleted after 30 days, and approved ones lose their email after 90.)*
 
