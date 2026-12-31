@@ -441,7 +441,7 @@ async function adminAction(request: Request, env: Env, id: number) {
   return json({ ok: true });
 }
 
-/* ---------- Hourly clean-up (see "triggers" in wrangler.jsonc) ---------- */
+/* ---------- Scheduled clean-up (how often: "triggers" in wrangler.jsonc) ---------- */
 
 /** Entries that were decided on more than `days` ago. */
 const decided = (status: 'approved' | 'rejected' | 'withdraw') =>
