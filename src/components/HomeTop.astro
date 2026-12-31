@@ -27,6 +27,10 @@ const { audience, title, lede } = Astro.props;
 <section class="wrap masthead" aria-labelledby="hero-h">
   <div class="masthead-text">
     <AudienceSwitch current={audience} />
+    <!-- Sign-in from the menu comes back here. If it failed, the address says why. -->
+    <p class="box box--warn" data-signin-error="domain" role="alert" hidden>{t('account.errorDomain')}</p>
+    <p class="box box--warn" data-signin-error="unmanaged" role="alert" hidden>{t('account.errorUnmanaged')}</p>
+    <p class="box box--warn" data-signin-error="signin" role="alert" hidden>{t('account.errorSignin')}</p>
     <h1 id="hero-h" class="hero-title">{title}</h1>
     <p class="hero-lede">{lede}</p>
     <div class="ctas">
@@ -42,6 +46,11 @@ const { audience, title, lede } = Astro.props;
   <slot />
 </div>
 </div>
+
+<script>
+  const problem = new URLSearchParams(location.search).get('error');
+  document.querySelectorAll<HTMLElement>('[data-signin-error]').forEach((el) => (el.hidden = el.dataset.signinError !== problem));
+</script>
 
 <style>
   /* One still, very light wash: cool blue at the top left, a little coral on the right, fading out downwards. */

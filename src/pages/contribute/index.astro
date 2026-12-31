@@ -69,6 +69,7 @@ const words = {
       </p>
 
       <p class="box" data-closed hidden>{t('contribute.closed')}</p>
+      <p class="box" data-fresher hidden>{t('contribute.notForFreshers')}</p>
 
       <form class="form" data-form>
         <p class="box box--warn" data-restored hidden>
@@ -181,6 +182,7 @@ const words = {
   import { $, $$, loadAccount } from '../../lib/account';
   import { shrink, toBase64 } from '../../lib/image';
   import { CONTRIBUTIONS } from '../../config/contributions';
+  import { DRAFT_FIELDS, DRAFT_KEY, DRAFT_TEXT, type DraftField, type DraftFields } from '../../lib/draft';
 
   const words: Record<string, string> = JSON.parse($('[data-words]').dataset.words!);
   const form = $<HTMLFormElement>('[data-form]');
@@ -225,54 +227,145 @@ const words = {
     preview();
   };
   select.addEventListener('change', showNewFields);
-  form.addEventListener('input', () => {
+  form.addEventListener('input', (event) => {
     preview();
-    saveDraft();
+    // The tick box and the file button aren't part of the draft.
+    if ((DRAFT_FIELDS as string[]).includes((event.target as HTMLInputElement).name)) saveDraft();
   });
 
-  /* ---------- Draft: typed text is kept on this device until it's sent ---------- */
+  /* ---------- Draft: typed text is kept on this device and in the account until it's sent ---------- */
 
-  // Not the files (too big) and not the tick box (consent is given each time).
-  const DRAFT_KEY = 'contributeDraft';
-  const DRAFT_TEXT = ['code', 'title', 'covers', 'mistakes', 'assessed', 'help'];
-  const DRAFT_FIELDS = ['subject', ...DRAFT_TEXT, 'semester', 'credits', 'batch', 'branch', 'name'];
-  const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
+  // "at" is when it was last edited: the newer copy wins. "fields: null" means cleared or sent.
+  interface Draft { owner?: string; at: number; fields: DraftFields | null }
+
+  const field = (name: DraftField) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
   const restoredNote = $('[data-restored]');
 
-  // Storage can be switched off (private browsing). The form then works as before, without drafts.
-  function saveDraft() {
+  let owner = ''; // who is signed in. No drafts until this is known.
+  let current: Draft | null = null; // the latest version this page knows of
+  let unsent: Draft | null = null; // not yet saved to the account
+  let sync = false; // true once the account's copy has been read
+  let typed = false; // once the person has edited, theirs wins
+  let hasText = false; // there is a draft that emptying the form should clear
+  let newest = 0;
+  let timer = 0;
+  let saving: Promise<unknown> = Promise.resolve();
+
+  // Later than any copy seen so far, even if another device's clock runs ahead.
+  const stamp = () => (newest = Math.max(Date.now(), newest + 1));
+
+  // Storage can be switched off (private browsing). The account's copy still works.
+  function writeLocal(draft: Draft) {
     try {
-      if (!DRAFT_TEXT.some(value)) return localStorage.removeItem(DRAFT_KEY);
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(Object.fromEntries(DRAFT_FIELDS.map((name) => [name, field(name).value]))));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     } catch {}
+  }
+
+  /** This device's copy, unless it is someone else's. */
+  function readLocal(): Draft | null {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DRAFT_KEY)!);
+      if (!saved) return null;
+      // The first version kept the fields alone, with no owner or time.
+      if (!('at' in saved)) return { owner, at: 1, fields: saved };
+      return !saved.owner || saved.owner === owner ? saved : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function push(keepalive = false) {
+    clearTimeout(timer);
+    const draft = unsent;
+    if (!sync || !draft) return saving;
+    unsent = null;
+    const request = fetch('/api/draft', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ at: draft.at, draft: draft.fields }), keepalive,
+    }).catch(() => null).then((reply) => {
+      // Kept for the next try, unless something newer has been typed meanwhile.
+      if (!reply?.ok) unsent ??= draft;
+    });
+    return (saving = Promise.all([saving, request]));
+  }
+
+  /** Saves to the device now, and marks it to be saved to the account. */
+  function keep(fields: DraftFields | null) {
+    typed = true;
+    hasText = !!fields;
+    current = unsent = { owner, at: stamp(), fields };
+    writeLocal(current);
+    clearTimeout(timer);
+  }
+
+  function saveDraft() {
+    if (!owner) return;
+    const fields = DRAFT_TEXT.some(value)
+      ? (Object.fromEntries(DRAFT_FIELDS.map((name) => [name, field(name).value])) as DraftFields)
+      : null;
+    // Picking from a list on a page that never had text is nothing to save, or to clear.
+    if (!fields && !hasText) return;
+    keep(fields);
+    timer = window.setTimeout(() => push(), 3000);
   }
 
   function clearDraft() {
-    try {
-      localStorage.removeItem(DRAFT_KEY);
-    } catch {}
     restoredNote.hidden = true;
+    if (!owner) return;
+    keep(null);
+    push();
   }
 
-  /** Puts a saved draft back into the form. False if there was none. */
-  function restoreDraft() {
-    let draft: Record<string, string>;
-    try {
-      draft = JSON.parse(localStorage.getItem(DRAFT_KEY)!);
-      if (!draft) return false;
-    } catch {
-      return false;
-    }
+  /** Puts a draft into the form, or empties those fields for a cleared one. */
+  function show(fields: DraftFields | null) {
     for (const name of DRAFT_FIELDS) {
+      const saved = fields?.[name] ?? '';
       // A subject that has since gone from the list is left unchosen.
-      if (name === 'subject' && ![...select.options].some((o) => o.value === draft.subject)) continue;
-      field(name).value = draft[name] ?? '';
+      field(name).value = name === 'subject' && ![...select.options].some((o) => o.value === saved) ? '' : saved;
     }
-    restoredNote.hidden = false;
-    return true;
+    // A draft keeps its own subject, so what was written about one course can't slip under another.
+    if (!select.value && known) select.value = wanted!;
+    hasText = !!fields;
+    restoredNote.hidden = !fields;
+    showNewFields();
   }
 
-  $$('[data-signout]').forEach((button) => button.addEventListener('click', clearDraft));
+  /** Shows this device's copy at once, then the account's if that one is newer. */
+  async function loadDraft(email: string) {
+    owner = email;
+    current = readLocal();
+    newest = current?.at ?? 0;
+    if (current?.fields) show(current.fields);
+
+    let server: { at: number; draft: DraftFields | null };
+    try {
+      const reply = await fetch('/api/draft');
+      if (!reply.ok) return; // not read, so nothing is saved over it this visit
+      server = await reply.json();
+    } catch {
+      return;
+    }
+    sync = true;
+    newest = Math.max(newest, server.at);
+    if (!typed && server.at > (current?.at ?? 0)) {
+      current = { owner, at: server.at, fields: server.draft };
+      writeLocal(current);
+      show(server.draft);
+    } else if (current && (typed || current.at > server.at)) {
+      if (current.at <= server.at || current.at === 1) current.at = stamp();
+      current.owner = owner;
+      writeLocal(current);
+      unsent = current;
+      push();
+    }
+  }
+
+  // Leaving or hiding the page: don't wait for the pause in typing.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') push(true);
+  });
+  window.addEventListener('pagehide', () => push(true));
+  // Finish saving while still signed in. Signing out removes only the device's copy.
+  document.addEventListener('fk:signout', (event) => (event as CustomEvent<Promise<unknown>[]>).detail.push(push()));
 
   /* ---------- Files ---------- */
 
@@ -336,8 +429,7 @@ const words = {
   const wanted = new URLSearchParams(location.search).get('subject');
   const known = !!wanted && [...select.options].some((o) => o.value === wanted);
   if (known) $<HTMLAnchorElement>('[data-signin]').href = `/api/auth/login?next=${encodeURIComponent(`/contribute/?subject=${wanted}`)}`;
-  // A draft keeps its own subject, so what was written about one course can't slip under another.
-  if ((!restoreDraft() || !select.value) && known) select.value = wanted!;
+  if (known) select.value = wanted!;
   showNewFields();
 
   // Clearing can't be undone, so it takes a second tap.
@@ -402,6 +494,7 @@ const words = {
 
     sendButton.disabled = true;
     sendButton.textContent = words.sending;
+    clearTimeout(timer); // no save while it is on its way
     try {
       const reply = await fetch('/api/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
       if (reply.ok) {
@@ -420,6 +513,7 @@ const words = {
     }
     sendButton.disabled = false;
     sendButton.textContent = words.send;
+    push(); // if it didn't go, save what's waiting (after a success there's nothing left)
   });
 
   againButton.addEventListener('click', () => {
@@ -467,10 +561,11 @@ const words = {
   }
 
   loadAccount().then((me) => {
-    if (me.signedIn) loadMine();
-    if (me.signedIn && me.open === false) {
+    if (!me.signedIn) return;
+    loadMine();
+    if (me.fresher || me.open === false) {
       form.hidden = true;
-      $('[data-closed]').hidden = false;
-    }
+      $(me.fresher ? '[data-fresher]' : '[data-closed]').hidden = false;
+    } else loadDraft(me.email!);
   });
 </script>

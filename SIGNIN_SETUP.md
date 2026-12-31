@@ -84,6 +84,13 @@ The on/off switch is `open` in `src/config/contributions.ts`. When it's `false`,
 - The limits: 3 files an entry, 1.4 MB each, 10 files a day per person, and 300 MB in total.
 - To remove something already published, delete its file. To remove it from the database too, use **Delete** on `/review/`.
 
+## Staying signed in
+
+- A sign-in lasts 60 days after the last visit, and at most a year. Nobody has to sign in to read the guide.
+- **Freshers or seniors:** an email ending in the newest batch's year before the @, such as `name.cse27@itbhu.ac.in`, is a fresher for their first semester (until 1 December of the year they join, after end-semester exams). Freshers don't see the senior pages and can't send entries or events. From then they can do both, and the switch between the two home pages comes back for them. The number comes from the date: it is 27 until June 2028, then moves up every 1 July (`src/lib/fresher.ts`), so there's nothing to change. Admins and event editors are never treated as freshers.
+- **Editors** can review and approve for 30 days after signing in with Google, then `/review/` asks them to sign in again. A copy of an editor's sign-in cookie works for that long too, and signing out can't cancel it, so sign out on shared computers. To cancel every sign-in at once, change `SESSION_SECRET` (set `EMAIL_SECRET` first, see step 5).
+- **Drafts:** what a senior types on `/contribute/` is saved to their account before they send it, and deleted when they send or clear it, or after 180 days untouched. It's stored under a scrambled email.
+
 ## Events from clubs
 
 1. Someone signs in on `/events/add/` with an institute account and pastes the WhatsApp message, adds the poster, or both.

@@ -212,4 +212,17 @@ check('the sign-in pages name every domain that may sign in', () => {
   }
 });
 
+const { firstSemesterOver, fresherEnding } = await import(new URL('src/lib/fresher.ts', root));
+check('the fresher batch follows the date, and changes each July', () => {
+  for (const [date, ending] of [['2026-12-31', '27'], ['2027-07-25', '27'], ['2028-06-30', '27'], ['2028-07-01', '28'], ['2029-01-15', '28'], ['2029-07-01', '29']]) {
+    assert.equal(fresherEnding(new Date(date)), ending, date);
+  }
+});
+
+check('the first semester ends after the November exams', () => {
+  for (const [date, over] of [['2026-12-31', false], ['2027-11-30', false], ['2027-12-01', true], ['2028-06-30', true], ['2028-07-01', false], ['2028-12-01', true]]) {
+    assert.equal(firstSemesterOver(new Date(date)), over, date);
+  }
+});
+
 console.log(`\n${checks} checks passed`);

@@ -17,9 +17,11 @@ import { t } from '../../i18n';
       <p>{t('about.trust')}</p>
       <h2>{t('about.rulesTitle')}</h2>
       <p>{t('about.rules')}</p>
-      <h2>{t('about.checkTitle')}</h2>
-      <p>{t('about.check')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
-      {SHOW_CONTRIBUTE && <p><a class="btn" href="/contribute/">{t('experiences.add')}</a></p>}
+      <div data-only="senior">
+        <h2>{t('about.checkTitle')}</h2>
+        <p>{t('about.check')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+        {SHOW_CONTRIBUTE && <p><a class="btn" href="/contribute/">{t('experiences.add')}</a></p>}
+      </div>
     </div>
   </div>
 </Base>

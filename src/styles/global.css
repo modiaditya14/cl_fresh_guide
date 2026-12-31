@@ -122,6 +122,11 @@
  */
 [hidden] { display: none !important; }
 
+/* Signed in (<html data-role>, set in layouts/Base.astro): each side sees only its own things. */
+:root:not([data-role]) [data-when='in'],
+:root[data-role] [data-when='out'],
+:root[data-role='fresher'] [data-only='senior'] { display: none !important; }
+
 html {
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: calc(var(--header-h) + var(--space-3));

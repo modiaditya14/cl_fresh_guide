@@ -45,7 +45,7 @@ const experiences = await Promise.all(
       ))}
     </Fragment>
   )}
-  {SHOW_CONTRIBUTE && <p class="no-print"><a class="btn" href={`/contribute/?subject=${splitId(subject.id).slug}`}>{t('experiences.add')}</a></p>}
+  {SHOW_CONTRIBUTE && <p class="no-print" data-only="senior"><a class="btn" href={`/contribute/?subject=${splitId(subject.id).slug}`}>{t('experiences.add')}</a></p>}
 </Article>
 
 <style>

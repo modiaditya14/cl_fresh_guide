@@ -7,6 +7,8 @@
  * "audience") and the switch shrinks to "Fresher view · Change". The small script in
  * layouts/Base.astro reads it before the page is drawn, and sends a saved senior who
  * opens the home page to /seniors/.
+ *
+ * Signed in, the email decides the side, so the switch is hidden.
  */
 import { t } from '../i18n';
 
@@ -63,6 +65,8 @@ const views = [
 
 <style>
   .audience { margin-bottom: var(--space-4); }
+  :global(:root[data-role='fresher']) .audience,
+  :global(:root[data-role='senior']) .audience { display: none; }
   .audience-full {
     display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: max-content; max-width: 100%;
     padding: 3px;

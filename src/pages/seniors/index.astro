@@ -4,8 +4,9 @@
  * subject explorer, map and calendar. The page is always there. Only the parts that send people
  * to /contribute/ or /events/add/ depend on the switches in config/contributions.ts and events.ts.
  *
- * The page is built once for everyone, so a small script asks who is signed in: it renames the
- * sign-in button, and shows "Add an event" to event editors even while that switch is off.
+ * The page is built once for everyone, so a small script looks whether a senior is signed in: it
+ * renames the sign-in button, and asks the server whether to show "Add an event" to an event editor
+ * while that switch is off. Signed-in freshers are sent home (layouts/Base.astro).
  */
 import Base from '../../layouts/Base.astro';
 import HomeTop from '../../components/HomeTop.astro';
@@ -50,15 +51,15 @@ const courses = await Promise.all(
   >
     <Fragment slot="ctas">
       {ctas.map((c, i) => (
-        <a class:list={['btn', { 'btn--solid': i === 0 }]} href={c.href} data-signed-in={c.href === '/contribute/' ? t('experiences.add') : undefined}><span>{c.label}</span>{i === 0 && <span aria-hidden="true">→</span>}</a>
+        <a class:list={['btn', { 'btn--solid': i === 0 }]} href={c.href} data-signed-in={c.href === '/contribute/' ? t('experiences.add') : undefined} data-only={c.href === '/contribute/' || c.href === '/events/add/' ? 'senior' : undefined}><span>{c.label}</span>{i === 0 && <span aria-hidden="true">→</span>}</a>
       ))}
-      {!SHOW_EVENT_ADD && <a class="btn" href="/events/add/" data-add-event hidden>{t('addEvent.cta')}</a>}
+      {!SHOW_EVENT_ADD && <a class="btn" href="/events/add/" data-add-event data-only="senior" hidden>{t('addEvent.cta')}</a>}
     </Fragment>
 
     <ThisWeek row limit={4} />
 
     {SHOW_CONTRIBUTE && (
-      <section aria-labelledby="courses-h">
+      <section aria-labelledby="courses-h" data-only="senior">
         <h2 id="courses-h" class="block-title">{t('seniors.coursesTitle')}</h2>
         <p class="block-sub">{t('seniors.coursesNote')}</p>
         <ul class="courses">
@@ -84,16 +85,17 @@ const courses = await Promise.all(
 
 <script>
   // Signed out, offline or `npm run dev` (no /api): the page stays as built.
-  fetch('/api/me')
-    .then((reply) => reply.json())
-    .then((me: { signedIn?: boolean; eventsOpen?: boolean }) => {
-      if (!me.signedIn) return;
-      const button = document.querySelector<HTMLElement>('[data-signed-in]');
-      if (button) button.querySelector('span')!.textContent = button.dataset.signedIn!;
-      const addEvent = document.querySelector<HTMLElement>('[data-add-event]');
-      if (addEvent && me.eventsOpen) addEvent.hidden = false;
-    })
-    .catch(() => {});
+  if (['senior', 'all'].includes(document.documentElement.dataset.role ?? '')) {
+    const button = document.querySelector<HTMLElement>('[data-signed-in]');
+    if (button) button.querySelector('span')!.textContent = button.dataset.signedIn!;
+    const addEvent = document.querySelector<HTMLElement>('[data-add-event]');
+    if (addEvent) {
+      fetch('/api/me')
+        .then((reply) => reply.json())
+        .then((me: { eventsOpen?: boolean }) => (addEvent.hidden = !me.eventsOpen))
+        .catch(() => {});
+    }
+  }
 </script>
 
 <style>

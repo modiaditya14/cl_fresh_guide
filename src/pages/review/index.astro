@@ -41,6 +41,7 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
         <button type="button" class="link" data-signout>{t('account.signOut')}</button>
       </p>
       <p class="box" data-not-admin hidden>{t('review.notAdmin')}</p>
+      <p class="box box--warn" data-stale hidden>{t('review.stale')} <a href="/api/auth/login?next=/review/">{t('account.signIn')}</a></p>
       <EventReview />
       <div data-queue hidden>
         <h2>{t('review.entriesHeading')}</h2>
@@ -248,7 +249,8 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
 
   loadAccount().then((me) => {
     if (!me.signedIn) return;
-    $('[data-not-admin]').hidden = !!(me.admin || me.eventEditor);
+    $('[data-stale]').hidden = !me.stale;
+    $('[data-not-admin]').hidden = !!(me.admin || me.eventEditor || me.stale);
     if (me.eventEditor) $('[data-event-review]').dispatchEvent(new CustomEvent('events:show'));
     $('[data-queue]').hidden = !me.admin;
     if (me.admin) {

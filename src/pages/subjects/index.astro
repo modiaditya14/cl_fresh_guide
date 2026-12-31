@@ -56,7 +56,7 @@ const stages = semesters.map((sem) => ({
     <div class="browse">
       <StageList stages={stages} />
     </div>
-    {SHOW_CONTRIBUTE && <p class="add"><a class="btn" href="/contribute/">{t('experiences.add')}</a></p>}
+    {SHOW_CONTRIBUTE && <p class="add" data-only="senior"><a class="btn" href="/contribute/">{t('experiences.add')}</a></p>}
   </div>
 </Base>
 

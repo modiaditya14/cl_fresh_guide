@@ -45,6 +45,7 @@ const words = Object.fromEntries(
       </p>
 
       <p class="box" data-closed hidden>{t('addEvent.closed')}</p>
+      <p class="box" data-fresher hidden>{t('addEvent.notForFreshers')}</p>
 
       <form class="form" data-form>
         <label>{t('addEvent.message')}
@@ -236,7 +237,7 @@ const words = Object.fromEntries(
     loadMine();
     if (!me.eventsOpen) {
       form.hidden = true;
-      $('[data-closed]').hidden = false;
+      $(me.fresher ? '[data-fresher]' : '[data-closed]').hidden = false;
     }
   });
 </script>

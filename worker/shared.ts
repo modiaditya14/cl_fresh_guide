@@ -12,11 +12,12 @@ export interface Database { prepare(sql: string): Statement }
 export const DAY = 86_400;
 export const now = () => Math.floor(Date.now() / 1000);
 
-export const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
-  });
+/** `cookies` are whole Set-Cookie values. There can be more than one. */
+export const json = (data: unknown, status = 200, cookies: string[] = []) => {
+  const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  for (const c of cookies) headers.append('Set-Cookie', c);
+  return new Response(JSON.stringify(data), { status, headers });
+};
 
 // Removes control characters, keeping ordinary new lines. Also removes the hidden characters that
 // reverse the direction of text, which can disguise a name or a link.

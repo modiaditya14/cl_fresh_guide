@@ -97,9 +97,9 @@ const weekdays = (start: string, end: string) =>
       </section>
     )}
     {SHOW_EVENT_ADD ? (
-      <p class="add-event"><span>{t('addEvent.ask')}</span> <a class="btn" href="/events/add/">{t('addEvent.cta')}</a></p>
+      <p class="add-event" data-only="senior"><span>{t('addEvent.ask')}</span> <a class="btn" href="/events/add/">{t('addEvent.cta')}</a></p>
     ) : (
-      <p class="small muted">Club running an event for first-years? Ask the events editor for the submission form.</p>
+      <p class="small muted" data-only="senior">Club running an event for first-years? Ask the events editor for the submission form.</p>
     )}
   </div>
 </Base>

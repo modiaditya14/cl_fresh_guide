@@ -5,6 +5,13 @@ import { createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
 
 const root = new URL('..', import.meta.url);
+const { fresherEnding } = await import(new URL('src/lib/fresher.ts', root));
+// Who is a fresher depends on the date, so the run happens as if on one fixed day.
+const realNow = Date.now;
+let skew = Date.UTC(2026, 11, 31, 6) - realNow();
+Date.now = () => realNow() + skew;
+const FRESH = fresherEnding(new Date(Date.now()));
+const OLDER = String((Number(FRESH) + 99) % 100).padStart(2, '0');
 const worker = (await import(new URL('worker/index.ts', root))).default;
 const { submissionFile } = await import(new URL('src/lib/submissionFile.ts', root));
 const { CONTRIBUTIONS } = await import(new URL('src/config/contributions.ts', root));
@@ -258,7 +265,7 @@ await check('other addresses are the static site; unknown api is 404', async () 
   assert.equal((await call('/subjects/')).status, 200);
   assert.equal((await call('/api/nope', { cookie: senior })).status, 404);
 });
-await check('institute accounts must be organisation-managed; admin sign-in is short', async () => {
+await check('institute accounts must be organisation-managed; everyone gets 60 days', async () => {
   claimsOverride = { hd: undefined };
   const refused = await signIn('old@college.test');
   assert.equal(sessionOf(refused), undefined);
@@ -266,8 +273,8 @@ await check('institute accounts must be organisation-managed; admin sign-in is s
   assert.ok(sessionOf(await signIn('editor@example.test', '/review/')));
   claimsOverride = {};
   const age = async (email) => (await signIn(email)).headers.getSetCookie().find((c) => c.startsWith('fk_session=')).match(/Max-Age=(\d+)/)[1];
-  assert.equal(await age('editor@example.test'), String(12 * 3600));
-  assert.equal(await age('one@college.test'), String(7 * 86400));
+  assert.equal(await age('editor@example.test'), String(60 * 86400));
+  assert.equal(await age('one@college.test'), String(60 * 86400));
 });
 
 const owner = sessionOf(await signIn('owner@college.test'));
@@ -361,12 +368,13 @@ await check('one clean-up run stays under the free plan\'s 50 queries, and later
 
 await check('an old or undated editor cookie no longer works; a senior one still does', async () => {
   const made = async (email, iat) => `fk_session=${await sign(env.SESSION_SECRET, 'session', { email, iat }, 7 * 86400)}`;
-  const ago = (hours) => Math.floor(Date.now() / 1000) - hours * 3600;
-  for (const iat of [undefined, ago(13)]) {
+  const ago = (days) => Math.floor(Date.now() / 1000) - days * 86400;
+  for (const iat of [undefined, ago(31)]) {
     assert.equal((await call('/api/admin/submissions', { cookie: await made('editor@example.test', iat) })).status, 401);
   }
-  assert.equal((await call('/api/admin/submissions', { cookie: await made('editor@example.test', ago(11)) })).status, 200);
-  assert.equal((await call('/api/mine', { cookie: await made('plain@college.test', undefined) })).status, 200);
+  assert.equal((await call('/api/admin/submissions', { cookie: await made('editor@example.test', ago(29)) })).status, 200);
+  assert.equal((await call('/api/mine', { cookie: await made('plain@college.test', ago(20)) })).status, 200);
+  assert.equal((await call('/api/mine', { cookie: await made('plain@college.test', undefined) })).status, 401);
 });
 
 await check('text-reversing characters are removed, Hindi joiners stay', async () => {
@@ -447,9 +455,8 @@ const judge = (id, body, cookie = eventsEditor, e = staff) => as(cookie, `/api/e
 const listed = async (status = 'pending', cookie = eventsEditor) => (await (await as(cookie, `/api/events/review?status=${status}`)).json()).events;
 const rowOf = (id) => sqlite.prepare('SELECT * FROM events WHERE id = ?').get(id);
 
-await check('events: sign-in returns to the club page; an event editor gets the short sign-in', async () => {
+await check('events: sign-in returns to the club page; an event editor is recognised', async () => {
   assert.equal(eventsEditorReply.headers.get('location'), `${O}/events/add/`);
-  assert.match(eventsEditorReply.headers.getSetCookie().join(), /fk_session=[^;]+;[^,]*Max-Age=43200/);
   const me = await (await as(eventsEditor, '/api/me')).json();
   assert.deepEqual([me.eventEditor, me.admin, me.eventsOpen], [true, false, true]);
   assert.equal((await (await as(club, '/api/me')).json()).eventEditor, false);
@@ -597,6 +604,156 @@ await check('events: clean-up drops messages after 30 days, old rows later', asy
   assert.equal(rowOf(kept).status, 'pending');
   assert.deepEqual([rowOf(used).message, rowOf(used).image], ['', '']);
   for (const id of [rejected, unread, over]) assert.equal(rowOf(id), undefined, String(id));
+});
+
+/* ---------- Staying signed in, freshers and drafts ---------- */
+
+const DAYS = 86400;
+const seconds = () => Math.floor(Date.now() / 1000);
+/** A session cookie for someone who signed in with Google `days` ago. */
+const aged = async (email, days, extra = {}) =>
+  `fk_session=${await sign(env.SESSION_SECRET, 'session', { email, auth: seconds() - Math.round(days * DAYS), ...extra }, 60 * DAYS)}`;
+const meAs = async (cookie, e = env) => (await call('/api/me', { cookie }, e)).json();
+const setCookie = (reply, name) => reply.headers.getSetCookie().find((c) => c.startsWith(`${name}=`));
+const maxAge = (reply, name) => Number(setCookie(reply, name).match(/Max-Age=(\d+)/)[1]);
+const authOf = (cookie) => JSON.parse(Buffer.from(cookie.split('=')[1].split('.')[0], 'base64url').toString()).auth;
+
+await check('freshers are told apart by how the email ends; listed editors never are', async () => {
+  for (const [email, fresher] of [[`x.cse${FRESH}@college.test`, true], [`X.CSE${FRESH}+tag@college.test`, true], [`x${FRESH}y@college.test`, false], [`x.cse${OLDER}@college.test`, false], [`x+${FRESH}@college.test`, false]]) {
+    assert.equal((await meAs(sessionOf(await signIn(email)))).fresher, fresher, email);
+  }
+  const listed = { ...env, ADMIN_EMAILS: `boss.cse${FRESH}@college.test`, EVENT_EDITOR_EMAILS: `club.cse${FRESH}@college.test` };
+  for (const email of [`boss.cse${FRESH}@college.test`, `club.cse${FRESH}@college.test`]) assert.equal((await meAs(await aged(email, 1), listed)).fresher, false, email);
+});
+
+await check('sign-in also sets a marker the pages can read, which gives no access', async () => {
+  for (const [email, role] of [[`y.cse${FRESH}@college.test`, 'fresher'], [`y.cse${OLDER}@college.test`, 'senior']]) {
+    const reply = await signIn(email, '/');
+    assert.equal(reply.headers.get('location'), `${O}/`);
+    assert.ok(setCookie(reply, 'fk_role').startsWith(`fk_role=${role};`));
+    assert.ok(!setCookie(reply, 'fk_role').includes('HttpOnly'));
+    assert.ok(setCookie(reply, 'fk_session').includes('HttpOnly'));
+    assert.equal(maxAge(reply, 'fk_role'), maxAge(reply, 'fk_session'));
+  }
+  assert.equal((await call('/api/mine', { cookie: 'fk_role=senior' })).status, 401);
+  const leftover = await call('/api/me', { cookie: 'fk_role=senior' });
+  assert.equal(maxAge(leftover, 'fk_role'), 0);
+  assert.equal((await call('/api/me')).headers.getSetCookie().length, 0);
+});
+
+await check('sign-in returns to the home pages; other sites are still refused', async () => {
+  for (const next of ['/', '/seniors/']) assert.equal((await signIn('z@college.test', next)).headers.get('location'), `${O}${next}`);
+  for (const next of ['//evil.test', '//evil.test/', '/\\evil.test', '/seniors//evil.test', '/subjects/']) {
+    assert.equal((await signIn('z@college.test', next)).headers.get('location'), `${O}/contribute/`, next);
+  }
+});
+
+await check('freshers cannot send entries, files or events', async () => {
+  const fresher = sessionOf(await signIn(`new.cse${FRESH}@college.test`));
+  const me = await meAs(fresher, staff);
+  assert.deepEqual([me.open, me.eventsOpen], [false, false]);
+  assert.equal((await call('/api/submissions', { method: 'POST', cookie: fresher, body: entry })).status, 403);
+  assert.equal((await put(1, pdf, fresher)).status, 403);
+  assert.equal((await as(fresher, '/api/events', 'POST', note)).status, 403);
+});
+await check('after the first semester, the newest batch can share and sees both sides', async () => {
+  const before = skew;
+  skew = Date.UTC(2028, 0, 2) - realNow();
+  const reply = await signIn(`later.cse${FRESH}@college.test`, '/');
+  assert.ok(setCookie(reply, 'fk_role').startsWith('fk_role=all;'));
+  const later = sessionOf(reply);
+  const me = await meAs(later);
+  assert.deepEqual([me.role, me.fresher, me.open], ['all', false, true]);
+  assert.equal((await call('/api/submissions', { method: 'POST', cookie: later, body: entry })).status, 201);
+  skew = before;
+});
+
+await check('asking who you are renews the sign-in, but not past a year', async () => {
+  const reply = await call('/api/me', { cookie: await aged('senior@college.test', 100) });
+  assert.equal(maxAge(reply, 'fk_session'), 60 * DAYS);
+  assert.ok(Math.abs(authOf(sessionOf(reply)) - (seconds() - 100 * DAYS)) <= 5, 'renewal keeps the time of the Google sign-in');
+  const late = await call('/api/me', { cookie: await aged('senior@college.test', 355) });
+  assert.ok(Math.abs(maxAge(late, 'fk_session') - 10 * DAYS) <= 5);
+  assert.deepEqual(await meAs(await aged('senior@college.test', 366)), { configured: true, signedIn: false });
+  // A cookie from before renewal: its "iat" was the Google sign-in.
+  const old = `fk_session=${await sign(env.SESSION_SECRET, 'session', { email: 'senior@college.test', iat: seconds() - 3 * DAYS }, 4 * DAYS)}`;
+  assert.ok(Math.abs(authOf(sessionOf(await call('/api/me', { cookie: old }))) - (seconds() - 3 * DAYS)) <= 5);
+});
+
+await check('reviewing needs a Google sign-in from the last 30 days, however often it is renewed', async () => {
+  const listed = { ...env, ADMIN_EMAILS: 'boss@college.test' };
+  const stale = await aged('boss@college.test', 31);
+  const reply = await call('/api/me', { cookie: stale }, listed);
+  const me = await reply.json();
+  assert.deepEqual([me.signedIn, me.admin, me.eventEditor, me.stale], [true, false, false, true]);
+  for (const cookie of [stale, sessionOf(reply)]) {
+    assert.equal((await call('/api/admin/submissions', { cookie }, listed)).status, 403);
+    assert.equal((await call('/api/events/review', { cookie }, listed)).status, 403);
+  }
+  const recent = await aged('boss@college.test', 29);
+  assert.equal((await meAs(recent, listed)).stale, false);
+  assert.equal((await call('/api/admin/submissions', { cookie: recent }, listed)).status, 200);
+  // Outside the institute there is nothing left to do, so they are signed out.
+  assert.deepEqual(await meAs(await aged('editor@example.test', 31)), { configured: true, signedIn: false });
+});
+
+await check('signing out clears both cookies', async () => {
+  const reply = await call('/api/auth/logout', { method: 'POST', cookie: senior });
+  assert.deepEqual([maxAge(reply, 'fk_session'), maxAge(reply, 'fk_role')], [0, 0]);
+});
+
+const readDraft = async (cookie) => (await call('/api/draft', { cookie })).json();
+const saveDraft = (cookie, at, draft, e = env) => call('/api/draft', { method: 'POST', cookie, body: { at, draft } }, e);
+const writer1 = await aged('draft.one@college.test', 1);
+const writer2 = await aged('draft.two@college.test', 1);
+const start = Date.now() - 1000;
+
+await check('drafts: saved per person, under a scrambled email, and only known fields', async () => {
+  assert.deepEqual(await readDraft(writer1), { at: 0, draft: null });
+  assert.equal((await saveDraft(writer1, start, { mistakes: 'Skipped the labs', code: 'x'.repeat(50), consent: 'on', evil: 'x' })).status, 200);
+  const saved = await readDraft(writer1);
+  assert.equal(saved.at, start);
+  assert.equal(saved.draft.mistakes, 'Skipped the labs');
+  assert.equal(saved.draft.code.length, 12);
+  assert.ok(!('consent' in saved.draft) && !('evil' in saved.draft));
+  assert.deepEqual(await readDraft(writer2), { at: 0, draft: null });
+  assert.ok(!JSON.stringify(sqlite.prepare('SELECT * FROM drafts').all()).includes('@'));
+  assert.equal((await call('/api/draft')).status, 401);
+  assert.equal((await call('/api/draft', { method: 'POST', cookie: writer1, origin: 'https://evil.test', body: { at: start, draft: null } })).status, 403);
+});
+
+await check('drafts: the newest edit wins, and clearing is remembered', async () => {
+  await saveDraft(writer1, start - 5000, { mistakes: 'older' });
+  assert.equal((await readDraft(writer1)).draft.mistakes, 'Skipped the labs');
+  await saveDraft(writer1, start + 500, null);
+  assert.deepEqual(await readDraft(writer1), { at: start + 500, draft: null });
+  await saveDraft(writer1, start + 100, { mistakes: 'from a device left open' });
+  assert.equal((await readDraft(writer1)).draft, null);
+  await saveDraft(writer1, Date.now() + 10 * 365 * DAYS * 1000, { mistakes: 'fast clock' });
+  assert.ok((await readDraft(writer1)).at <= Date.now() + 60_000);
+});
+
+await check('drafts: bad input is refused, and only those who may send can save text', async () => {
+  for (const [at, draft] of [[0, {}], ['1', {}], [start, 'text'], [start, []], [start, undefined]]) {
+    assert.equal((await saveDraft(writer2, at, draft)).status, 400);
+  }
+  assert.equal((await saveDraft(writer2, start, { mistakes: 'a'.repeat(40_000) })).status, 413);
+  const fresher = await aged(`d.cse${FRESH}@college.test`, 1);
+  assert.equal((await saveDraft(fresher, start, { mistakes: 'no' })).status, 403);
+  assert.equal((await saveDraft(fresher, start, null)).status, 200);
+  CONTRIBUTIONS.open = false;
+  assert.equal((await saveDraft(writer2, start, { mistakes: 'no' })).status, 403);
+  assert.equal((await saveDraft(writer2, start, null)).status, 200);
+  CONTRIBUTIONS.open = true;
+});
+
+await check('drafts: untouched ones go after 180 days', async () => {
+  const [idle, busy] = [await aged('idle@college.test', 1), await aged('busy.draft@college.test', 1)];
+  await saveDraft(idle, Date.now() - 181 * DAYS * 1000, { mistakes: 'long ago' });
+  await saveDraft(busy, Date.now() - 179 * DAYS * 1000, { mistakes: 'not yet' });
+  await worker.scheduled({}, env);
+  assert.deepEqual(await readDraft(idle), { at: 0, draft: null });
+  assert.equal((await readDraft(busy)).draft.mistakes, 'not yet');
 });
 
 console.log(`\n${passed} checks passed`);

@@ -6,7 +6,9 @@
  * How it works, in plain words:
  * - "Sign in" sends the senior to Google, and Google sends them back with a one-time code.
  * - We swap the code for their email, check it's an institute address, and give their
- *   browser a signed cookie that lasts a week. We never see or store a password.
+ *   browser a signed cookie. They stay signed in while they keep using the site (60 days
+ *   after the last visit, and at most a year). We never see or store a password.
+ * - The email also says which side of the site they see: see roleOf.
  * - What they submit, files included, waits in a database. Nothing from that database
  *   appears on the site until an editor approves it. A senior's entry is then committed by hand;
  *   an approved event is saved to GitHub by the server (events.ts).
@@ -16,6 +18,8 @@
 
 import { CONTRIBUTIONS } from '../src/config/contributions.ts';
 import { EVENT_SUBMISSIONS } from '../src/config/events.ts';
+import { firstSemesterOver, fresherEnding } from '../src/lib/fresher.ts';
+import { cleanUpDrafts, draftApi } from './drafts.ts';
 import { cleanUpEvents, eventsApi, type EventEnv } from './events.ts';
 import { DAY, clean, json, now, type Database } from './shared.ts';
 
@@ -37,9 +41,15 @@ export interface Env extends EventEnv {
 
 const SESSION_COOKIE = 'fk_session';
 const STATE_COOKIE = 'fk_state';
-const SESSION_SECONDS = 7 * DAY;
-// Shorter for admins: their sign-in opens every submission, and signing out can't cancel a copied cookie.
-const ADMIN_SESSION_SECONDS = 12 * 60 * 60;
+/** Holds only "fresher", "senior" or "all", so pages can show the right side without asking the server. */
+const ROLE_COOKIE = 'fk_role';
+// Signed out this long after the last visit. Each visit while signed in starts it again...
+const SESSION_SECONDS = 60 * DAY;
+// ...but never past this long after actually signing in with Google.
+const SESSION_MAX_SECONDS = 365 * DAY;
+// Reviewing needs a Google sign-in newer than this. A renewal doesn't count. An admin's sign-in opens
+// every submission, and signing out can't cancel a copied cookie.
+const EDITOR_SECONDS = 30 * DAY;
 // How long things are kept. The wording in "contribute.retention" promises these.
 const KEEP_REJECTED_DAYS = 30;
 const KEEP_APPROVED_DAYS = 90;
@@ -71,6 +81,15 @@ const isEventEditor = (env: Env, email: string) => isAdmin(env, email) || list(e
 const inDomain = (env: Env, email: string) => list(env.ALLOWED_EMAIL_DOMAINS).includes(email.split('@')[1] ?? '');
 // Editors are listed by name, so they can sign in whatever their address is.
 const maySignIn = (env: Env, email: string) => isEventEditor(env, email) || inDomain(env, email);
+/**
+ * Which side of the site someone sees, going by their address. The newest batch are "fresher" for
+ * their first semester, then "all": both sides, and they can share. Listed editors are "senior".
+ */
+const roleOf = (env: Env, email: string): 'fresher' | 'all' | 'senior' => {
+  const today = new Date(Date.now());
+  if (isEventEditor(env, email) || !email.split('@')[0].split('+')[0].endsWith(fresherEnding(today))) return 'senior';
+  return firstSemesterOver(today) ? 'all' : 'fresher';
+};
 
 /* ---------- Signed cookies ---------- */
 
@@ -106,14 +125,47 @@ const readCookie = (request: Request, name: string) =>
 
 const cookie = (name: string, value: string, seconds: number) =>
   `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
+// Not HttpOnly: the pages read it. It gives no access to anything.
+const roleCookie = (value: string, seconds: number) => `${ROLE_COOKIE}=${value}; Path=/; Max-Age=${seconds}; Secure; SameSite=Lax`;
 
-async function signedInEmail(request: Request, env: Env) {
+/** The two cookies of someone signed in. `auth` is when they last signed in with Google. */
+async function sessionCookies(env: Env, email: string, auth: number) {
+  const seconds = Math.min(SESSION_SECONDS, auth + SESSION_MAX_SECONDS - now());
+  const session = await sign(env.SESSION_SECRET!, 'session', { email, auth }, seconds);
+  return [cookie(SESSION_COOKIE, session, seconds), roleCookie(roleOf(env, email), seconds)];
+}
+
+/** Who is asking, and what they may do. Worked out on every request, never read from the cookie. */
+interface Person {
+  email: string;
+  auth: number;
+  admin: boolean;
+  eventEditor: boolean;
+  /** A listed editor whose Google sign-in is too old to review with. */
+  stale: boolean;
+  fresher: boolean;
+}
+
+async function signedIn(request: Request, env: Env): Promise<Person | null> {
   const session = await verify(env.SESSION_SECRET!, 'session', readCookie(request, SESSION_COOKIE));
   // Checked on every request, so removing a domain also signs those people out.
   if (!session || !maySignIn(env, session.email)) return null;
-  // An editor's sign-in is also judged by its age, so one issued with a longer life doesn't count.
-  if (isEventEditor(env, session.email) && !(session.iat > now() - ADMIN_SESSION_SECONDS)) return null;
-  return session.email as string;
+  const email = session.email as string;
+  // Cookies from before renewal have only "iat", which was the time of the Google sign-in.
+  const auth = Number(session.auth ?? session.iat);
+  if (!(auth > now() - SESSION_MAX_SECONDS)) return null;
+  const listed = isEventEditor(env, email);
+  const recent = auth > now() - EDITOR_SECONDS;
+  // An editor from outside the institute has nothing left to do once reviewing lapses.
+  if (listed && !recent && !inDomain(env, email)) return null;
+  return {
+    email,
+    auth,
+    admin: recent && isAdmin(env, email),
+    eventEditor: recent && listed,
+    stale: listed && !recent,
+    fresher: roleOf(env, email) === 'fresher',
+  };
 }
 
 /* ---------- Replies ---------- */
@@ -126,7 +178,7 @@ function redirect(to: string, cookies: string[] = []) {
 
 /** Only our own pages, so the sign-in link can't be used to send people elsewhere. */
 const safeNext = (next: string | null) =>
-  next && /^\/((contribute|review)\/(\?subject=[a-z0-9-]+)?|events\/add\/)$/.test(next) ? next : '/contribute/';
+  next && /^\/((contribute|review)\/(\?subject=[a-z0-9-]+)?|events\/add\/|seniors\/)?$/.test(next) ? next : '/contribute/';
 
 const withError = (path: string, error: string, origin: string) => {
   const url = new URL(path, origin);
@@ -190,9 +242,7 @@ async function callback(request: Request, url: URL, env: Env) {
   // institute mailbox could still be using a personal Google account under that address.
   if (!isEventEditor(env, email) && !claims.hd) return fail('unmanaged');
 
-  const seconds = isEventEditor(env, email) ? ADMIN_SESSION_SECONDS : SESSION_SECONDS;
-  const session = await sign(env.SESSION_SECRET!, 'session', { email }, seconds);
-  return redirect(new URL(next, url.origin).href, [clear, cookie(SESSION_COOKIE, session, seconds)]);
+  return redirect(new URL(next, url.origin).href, [clear, ...(await sessionCookies(env, email, now()))]);
 }
 
 /* ---------- Submissions ---------- */
@@ -289,11 +339,13 @@ function checkSubmission(body: any): { data: Record<string, string | number> } |
   return { data };
 }
 
-const mayContribute = (env: Env, email: string) => isAdmin(env, email) || (CONTRIBUTIONS.open && inDomain(env, email));
-const mayAddEvent = (env: Env, email: string) => isEventEditor(env, email) || (EVENT_SUBMISSIONS.open && inDomain(env, email));
+// Sharing and sending events are for everyone but freshers in their first semester.
+const mayContribute = (env: Env, p: Person) => p.admin || (CONTRIBUTIONS.open && !p.fresher && inDomain(env, p.email));
+const mayAddEvent = (env: Env, p: Person) => p.eventEditor || (EVENT_SUBMISSIONS.open && !p.fresher && inDomain(env, p.email));
 
-async function submit(request: Request, env: Env, email: string) {
-  if (!mayContribute(env, email)) return json({ error: 'closed' }, 403);
+async function submit(request: Request, env: Env, person: Person) {
+  if (!mayContribute(env, person)) return json({ error: 'closed' }, 403);
+  const { email } = person;
   const text = await request.text();
   if (text.length > MAX_BODY) return json({ error: 'too-long' }, 413);
   let body: unknown;
@@ -322,8 +374,9 @@ const fileName = (raw: string, kind: string) => {
 };
 
 /** One file per request. The browser sends it as base64 text. */
-async function upload(request: Request, url: URL, env: Env, email: string, submission: number) {
-  if (!mayContribute(env, email)) return json({ error: 'closed' }, 403);
+async function upload(request: Request, url: URL, env: Env, person: Person, submission: number) {
+  if (!mayContribute(env, person)) return json({ error: 'closed' }, 403);
+  const { email } = person;
   if (Number(request.headers.get('Content-Length')) > MAX_FILE_TEXT) return json({ error: 'too-big' }, 413);
   const data = await request.text();
   if (data.length > MAX_FILE_TEXT) return json({ error: 'too-big' }, 413);
@@ -475,6 +528,7 @@ async function cleanUp(env: Env) {
     await db.prepare('UPDATE submissions SET email = ? WHERE id = ?').bind(await scramble(env, row.email), row.id).run();
   }
   await cleanUpEvents(env);
+  await cleanUpDrafts(env);
 }
 
 /* ---------- Routing ---------- */
@@ -493,25 +547,33 @@ async function api(request: Request, url: URL, env: Env) {
 
   if (method === 'GET' && path === '/api/auth/login') return login(url, env);
   if (method === 'GET' && path === '/api/auth/callback') return callback(request, url, env);
-  if (method === 'POST' && path === '/api/auth/logout') return json({ ok: true }, 200, { 'Set-Cookie': cookie(SESSION_COOKIE, '', 0) });
+  if (method === 'POST' && path === '/api/auth/logout') return json({ ok: true }, 200, [cookie(SESSION_COOKIE, '', 0), roleCookie('', 0)]);
 
-  const email = await signedInEmail(request, env);
+  const person = await signedIn(request, env);
   if (method === 'GET' && path === '/api/me') {
-    return json(email
-      ? {
-        configured: true, signedIn: true, email, admin: isAdmin(env, email), open: mayContribute(env, email),
-        eventEditor: isEventEditor(env, email), eventsOpen: mayAddEvent(env, email),
-      }
-      : { configured: true, signedIn: false });
+    if (!person) {
+      // Takes away a leftover "signed in" marker, so pages stop showing a side.
+      const left = readCookie(request, ROLE_COOKIE) !== undefined;
+      return json({ configured: true, signedIn: false }, 200, left ? [roleCookie('', 0)] : []);
+    }
+    const { email, admin, eventEditor, fresher, stale } = person;
+    // Asking this is what renews the sign-in.
+    return json({
+      configured: true, signedIn: true, email, admin, open: mayContribute(env, person),
+      eventEditor, eventsOpen: mayAddEvent(env, person), fresher, role: roleOf(env, email), stale,
+    }, 200, await sessionCookies(env, email, person.auth));
   }
-  if (!email) return json({ error: 'signed-out' }, 401);
+  if (!person) return json({ error: 'signed-out' }, 401);
+  const { email } = person;
+
+  if (path === '/api/draft') return draftApi(request, env, await scramble(env, email), mayContribute(env, person));
 
   if (path === '/api/events' || path.startsWith('/api/events/')) {
     return eventsApi(request, url, env, {
       email,
       owner: await ownedBy(env, email),
-      editor: isEventEditor(env, email),
-      mayAdd: mayAddEvent(env, email),
+      editor: person.eventEditor,
+      mayAdd: mayAddEvent(env, person),
       book: () => allow(env, email, 'event', DAILY_EVENT_LIMIT),
     });
   }
@@ -521,12 +583,12 @@ async function api(request: Request, url: URL, env: Env) {
   const remove = /^\/api\/mine\/(\d+)\/delete$/.exec(path);
   if (method === 'POST' && remove) return removeMine(env, email, Number(remove[1]));
 
-  if (method === 'POST' && path === '/api/submissions') return submit(request, env, email);
+  if (method === 'POST' && path === '/api/submissions') return submit(request, env, person);
   const own = /^\/api\/submissions\/(\d+)\/files$/.exec(path);
-  if (method === 'POST' && own) return upload(request, url, env, email, Number(own[1]));
+  if (method === 'POST' && own) return upload(request, url, env, person, Number(own[1]));
 
   if (path.startsWith('/api/admin/')) {
-    if (!isAdmin(env, email)) return json({ error: 'forbidden' }, 403);
+    if (!person.admin) return json({ error: 'forbidden' }, 403);
     if (method === 'GET' && path === '/api/admin/submissions') return adminList(url, env);
     const file = /^\/api\/admin\/files\/(\d+)$/.exec(path);
     if (method === 'GET' && file) return adminFile(env, Number(file[1]));
