@@ -30,6 +30,7 @@ const walk = await import(new URL('src/lib/walk.ts', root));
 const { buildStreets, findRoute } = await import(new URL('src/lib/route.ts', root));
 const { markFlags, hideGaps } = await import(new URL('src/lib/flags.ts', root));
 const { searchPlaces } = await import(new URL('src/lib/placeSearch.ts', root));
+const { summarise, courseStatus } = await import(new URL('src/lib/offerings.ts', root));
 
 let checks = 0;
 const check = (name, fn) => {
@@ -186,6 +187,37 @@ check("senior's tips become callouts, from a paragraph or a quote", () => {
 
 check('place pages leave gaps out instead of showing them', () => {
   assert.equal(hideGaps('<p>Open daily [[ hours ]].</p><p>TODO: check</p><p> [[ x ]] </p>'), '<p>Open daily.</p>');
+});
+
+// ---- pick-one lists that change every year ----
+
+const list = (batch, courses, complete = true) => ({ batch, semester: 2, choice: 'humanities', complete, courses });
+const logic = { code: 'HS-242', title: 'Formal Logic' };
+const gandhi = { code: 'HS-241', title: 'Gandhian Philosophy' };
+const language = { title: 'Language and Communication' };
+const page = (code, title, otherCodes = []) => ({ code, title, otherCodes });
+
+check('a course missing from the newest full list is removed, with its last batch', () => {
+  const offerings = [list(2024, [language]), list(2026, [logic]), list(2025, [logic, language])];
+  const { latest, removed } = summarise(offerings, 'humanities');
+  assert.equal(latest.batch, 2026);
+  assert.deepEqual(removed, [{ course: language, lastBatch: 2025 }]);
+  assert.deepEqual(courseStatus(offerings, page('LLG-306', 'Language and Communication')), { state: 'removed', batch: 2026, lastBatch: 2025 });
+  assert.deepEqual(courseStatus(offerings, page('HS-242', 'Formal Logic')), { state: 'listed', batch: 2026 });
+  assert.equal(courseStatus(offerings, page('MA-101', 'Engineering Mathematics-I')), undefined);
+});
+
+check('a half-known newest list never marks a course as removed', () => {
+  const offerings = [list(2026, [logic, gandhi]), list(2027, [logic], false)];
+  assert.deepEqual(summarise(offerings, 'humanities').removed, []);
+  assert.deepEqual(courseStatus(offerings, page('HS-241', 'Gandhian Philosophy')), { state: 'unsure', lastBatch: 2026 });
+});
+
+check('a new code is still the same course, and a shared name is not the same page', () => {
+  const offerings = [list(2026, [logic]), list(2027, [{ code: 'HLM-242', title: 'Formal Logic' }])];
+  assert.deepEqual(summarise(offerings, 'humanities').removed, []);
+  assert.deepEqual(courseStatus(offerings, page('HLM-242', 'Formal Logic', ['HS-242'])), { state: 'listed', batch: 2027 });
+  assert.equal(courseStatus(offerings, page('HID-999', 'Formal Logic')), undefined);
 });
 
 console.log(`\n${checks} checks passed`);

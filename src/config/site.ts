@@ -7,13 +7,18 @@ import { CONTRIBUTIONS } from './contributions';
 export const SITE: {
   name: string; shortName: string; tagline: string; edition: string; url: string;
   indexable: boolean; feedbackFormUrl: string; goatcounterCode: string; staleAfterDays: number;
-  mapView: 'osm' | '3d'; showDrafts: boolean; contactEmail: string;
+  mapView: 'osm' | '3d'; showDrafts: boolean; contactEmail: string; currentBatch: number;
 } = {
   /** Working title. The public name is decided by Phase 2. */
   name: 'FreshKit',
   shortName: 'FreshKit',
   tagline: 'Your first year at IIT (BHU), written by people who just survived it.',
   edition: '2027',
+  /**
+   * The year the newest batch on campus joined. Change it when a new batch arrives:
+   * the tracker then warns until that batch's lists are in content/offerings.yaml.
+   */
+  currentBatch: 2026,
   /** Same as `site` in astro.config.mjs. Update both, and the Google callback, if the address changes. */
   url: 'https://cl-fresh-guide.kalmethical.workers.dev',
 

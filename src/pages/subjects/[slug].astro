@@ -1,7 +1,8 @@
 ---
 import { render } from 'astro:content';
 import Article from '../../layouts/Article.astro';
-import { getExperiences, getSubjects, splitId } from '../../lib/content';
+import { getExperiences, getOfferings, getSubjects, splitId } from '../../lib/content';
+import { courseStatus } from '../../lib/offerings';
 import { SHOW_CONTRIBUTE } from '../../config/site';
 import { t } from '../../i18n';
 
@@ -11,6 +12,13 @@ export async function getStaticPaths() {
 const { subject } = Astro.props;
 const { Content } = await render(subject);
 const d = subject.data;
+// Only pick-one courses have a status: it comes from content/offerings.yaml, not from the page.
+const offered = courseStatus(await getOfferings(), d);
+const offeredText =
+  offered &&
+  t(`offerings.${offered.state}`)
+    .replace('{batch}', String('batch' in offered ? offered.batch : ''))
+    .replace('{last}', String('lastBatch' in offered ? offered.lastBatch : ''));
 const experiences = await Promise.all(
   (await getExperiences(subject.id)).map(async (e) => ({ ...e.data, Body: (await render(e)).Content })),
 );
@@ -27,6 +35,7 @@ const experiences = await Promise.all(
   meta={d}
   sources={d.sources}
 >
+  {offeredText && <p class="box small">{offeredText}</p>}
   <Content />
   {d.contributors.length > 0 && <p class="small muted">With experiences from {d.contributors.join(', ')}.</p>}
   {experiences.length > 0 && (

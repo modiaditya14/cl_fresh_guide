@@ -1,6 +1,6 @@
 # Freshers Guide '27 — Product Brief
 
-*v0.11 · 30 Dec 2026 · v0.10 plus a seniors' view · Written to be handed to Claude Code*
+*v0.12 · 31 Dec 2026 · v0.11 plus yearly lists for pick-one subjects · Written to be handed to Claude Code*
 
 **How to read this:** this brief holds every product, content, design and process decision made so far. It deliberately contains **no technology choices** (no stack, hosting, repo tooling, file formats or data schemas). Those live in the repo's `README.md`, and must stay within the requirements in section 11. Items marked *(provisional)* are proposed defaults that are not yet confirmed.
 
@@ -22,6 +22,7 @@ A free website and a PDF that help first-year B.Tech CSE students get through th
 - **Audience:** incoming 4-year B.Tech CSE students only. Not IDD, and not other branches. Other branches are a possible stretch goal for v2.
 - **Contributors (decided 24 Dec 2026):** seniors from any branch can add experiences and subjects. Subjects outside the CSE first-year set are not listed by default, but search finds them.
 - **Seniors as readers (decided 30 Dec 2026):** freshers are still the main audience, but the home page has an "I'm a fresher / I'm a senior" switch. The seniors' view (`/seniors/`) is about helping freshers and, for now, offers the subject explorer, map and calendar.
+- **Subjects that change (decided 31 Dec 2026):** pick-one courses (humanities, Creative Practices) differ from year to year. A course's page is kept for good; which courses each batch was offered is recorded separately and always shown with its year. A course that leaves the list is marked, not deleted.
 - **Moment of use:** v1 is for students once they have arrived, starting after hostel reporting, registration and induction.
 - **Out of v1:** JoSAA, branch choice, packing, documents, getting to Varanasi (all the before-admission and pre-arrival material goes to v2).
 
