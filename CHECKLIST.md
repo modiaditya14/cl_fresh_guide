@@ -12,6 +12,10 @@ Last updated: 2026-12-30.
 
 ---
 
+## High priority
+
+- [ ] **Sort out the course codes** (31 Dec 2026). Check what registration shows for Universal Human Values (HLM-101 or HS-101) and Digital Circuits (EO-202N or EO-201). The pages use HLM-101 and EO-202N, with the other code in each page's `otherCodes`. If registration shows the others, swap `code` and `otherCodes` and rename the file, which changes the page's address.
+
 ## A. Arriving and your first week
 File: [src/content/guide/en/campus/first-day-on-campus.md](src/content/guide/en/campus/first-day-on-campus.md)
 
