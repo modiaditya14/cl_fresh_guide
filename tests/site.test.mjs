@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { runInNewContext } from 'node:vm';
 
 // The site's code imports files without their endings (`./walk`) and imports en.json directly,
 // which Astro allows but plain Node doesn't. This teaches Node to do the same.
@@ -26,6 +27,20 @@ registerHooks({
 });
 
 const root = new URL('..', import.meta.url);
+
+// The script at the top of every page (layouts/Base.astro), run here as a browser would run it on
+// one page load, with a pretend device. Returns whether it marked the reader as returning.
+const headScript = /<script is:inline>([\s\S]*?)<\/script>/.exec(readFileSync(new URL('src/layouts/Base.astro', root), 'utf8'))[1];
+const loadPage = (storage, minutes) => {
+  const dataset = {};
+  runInNewContext(headScript, {
+    document: { cookie: '', documentElement: { dataset }, querySelector: () => null },
+    location: { hash: '', pathname: '/', search: '' },
+    localStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) },
+    Date: { now: () => Date.UTC(2027, 0, 1) + minutes * 60_000 },
+  });
+  return 'returning' in dataset;
+};
 const walk = await import(new URL('src/lib/walk.ts', root));
 const { buildStreets, findRoute } = await import(new URL('src/lib/route.ts', root));
 const { markFlags, hideGaps, hideTodos } = await import(new URL('src/lib/flags.ts', root));
@@ -38,6 +53,25 @@ const check = (name, fn) => {
   checks++;
   console.log('ok', name);
 };
+
+// ---- visits ----
+
+check('the home introduction goes from the third visit, not with refreshes or page changes', () => {
+  const device = new Map();
+  // First visit: several pages, each less than 30 minutes after the one before, well over 30 in all.
+  for (const minutes of [0, 0, 1, 20, 45, 70]) assert.equal(loadPage(device, minutes), false, `first visit, ${minutes}`);
+  // Second visit.
+  for (const minutes of [200, 201, 225]) assert.equal(loadPage(device, minutes), false, `second visit, ${minutes}`);
+  // Third, on every page of it, and for good.
+  for (const minutes of [400, 401, 100_000]) assert.equal(loadPage(device, minutes), true, `later, ${minutes}`);
+});
+
+check('30 minutes away is still the same visit; longer is a new one', () => {
+  const device = new Map();
+  for (const minutes of [0, 30, 60, 90]) assert.equal(loadPage(device, minutes), false);
+  assert.equal(loadPage(device, 121), false); // second
+  assert.equal(loadPage(device, 152), true); // third
+});
 
 // ---- distance and time ----
 

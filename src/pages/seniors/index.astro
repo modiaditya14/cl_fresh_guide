@@ -22,11 +22,11 @@ const lede = !SHOW_CONTRIBUTE ? t('seniors.ledeClosed') : SHOW_EVENT_ADD ? t('se
 const ctas = [
   ...(SHOW_CONTRIBUTE ? [{ href: '/contribute/', label: t('seniors.signIn') }] : []),
   ...(SHOW_EVENT_ADD ? [{ href: '/events/add/', label: t('addEvent.cta') }] : []),
-  { href: '/subjects/', label: t('seniors.ctaSubjects') },
+  { href: '/subjects/', label: t('seniors.ctaSubjects'), icon: 'i-subj' },
   ...(SHOW_CONTRIBUTE || SHOW_EVENT_ADD ? [] : [{ href: '/map/', label: t('home.ctaMap'), icon: 'i-map' }]),
 ];
 const tools = [
-  { href: '/subjects/', title: t('home.featureSubjects'), blurb: t('seniors.featureSubjectsBlurb') },
+  { href: '/subjects/', title: t('home.featureSubjects'), blurb: t('seniors.featureSubjectsBlurb'), icon: 'i-subj' },
   { href: '/map/', title: t('home.featureMap'), blurb: t('seniors.featureMapBlurb'), icon: 'i-map' },
   { href: '/events/', title: t('home.featureCalendar'), blurb: t('seniors.featureCalendarBlurb'), icon: 'i-cal' },
 ];

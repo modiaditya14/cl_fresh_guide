@@ -99,9 +99,9 @@ await check('signed out: cannot submit or read', async () => {
   assert.equal((await call('/api/submissions', { method: 'POST', body: entry })).status, 401);
   assert.equal((await call('/api/admin/submissions')).status, 401);
 });
-await check('login asks Google for email only, with this site as the return address', async () => {
+await check('login asks Google for email and picture, with this site as the return address', async () => {
   const url = new URL((await call('/api/auth/login')).headers.get('location'));
-  assert.equal(url.searchParams.get('scope'), 'openid email');
+  assert.equal(url.searchParams.get('scope'), 'openid email profile');
   assert.equal(url.searchParams.get('redirect_uri'), `${O}/api/auth/callback`);
 });
 await check('wrong domain, lookalike domain, unverified email, wrong audience: no session', async () => {
@@ -697,9 +697,34 @@ await check('reviewing needs a Google sign-in from the last 30 days, however oft
   assert.deepEqual(await meAs(await aged('editor@example.test', 31)), { configured: true, signedIn: false });
 });
 
-await check('signing out clears both cookies', async () => {
+await check('signing out clears the sign-in cookies', async () => {
   const reply = await call('/api/auth/logout', { method: 'POST', cookie: senior });
-  assert.deepEqual([maxAge(reply, 'fk_session'), maxAge(reply, 'fk_role')], [0, 0]);
+  assert.deepEqual([maxAge(reply, 'fk_session'), maxAge(reply, 'fk_role'), maxAge(reply, 'fk_pic')], [0, 0, 0]);
+});
+
+await check('the Google picture is kept in the cookies and survives renewal, never in the database', async () => {
+  const picture = 'https://lh3.googleusercontent.com/a/ACg8ocJ_x-1=s96-c';
+  claimsOverride = { picture };
+  const reply = await signIn('face@college.test', '/');
+  claimsOverride = {};
+  assert.ok(setCookie(reply, 'fk_pic').startsWith(`fk_pic=${picture};`));
+  assert.ok(!setCookie(reply, 'fk_pic').includes('HttpOnly'));
+  const renewed = await call('/api/me', { cookie: sessionOf(reply) });
+  assert.ok(setCookie(renewed, 'fk_pic').startsWith(`fk_pic=${picture};`));
+  const tables = sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+  for (const { name } of tables) assert.ok(!JSON.stringify(sqlite.prepare(`SELECT * FROM "${name}"`).all()).includes('googleusercontent'), name);
+});
+
+await check('a missing or odd picture address is dropped, and clears the one before', async () => {
+  for (const picture of [undefined, 7, 'http://lh3.googleusercontent.com/a/x', 'https://evil.test/a.png', 'https://googleusercontent.com.evil.test/x',
+    'https://evil.test/.googleusercontent.com/x', 'https://lh3.googleusercontent.com/a; Domain=evil.test', 'https://lh3.googleusercontent.com/a\r\nSet-Cookie: x=1',
+    `https://lh3.googleusercontent.com/${'a'.repeat(500)}`]) {
+    claimsOverride = { picture };
+    const reply = await signIn('face@college.test', '/');
+    assert.ok(setCookie(reply, 'fk_pic').startsWith('fk_pic=;'), String(picture));
+    assert.equal(maxAge(reply, 'fk_pic'), 0);
+  }
+  claimsOverride = {};
 });
 
 const readDraft = async (cookie) => (await call('/api/draft', { cookie })).json();

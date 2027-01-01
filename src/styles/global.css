@@ -285,16 +285,17 @@ hr { border: 0; border-top: var(--rule); margin: var(--space-5) 0; }
 .btn--solid:hover { border-color: var(--accent); filter: brightness(1.08); }
 
 /*
- * A small picture before a link or button that leads to a map or the calendar: add class="i-map" or
- * "i-cal". It takes the text's colour, and stays when a script changes the words.
+ * A small picture before a link or button that leads to a map, the calendar or the subjects: add
+ * class="i-map", "i-cal" or "i-subj". It takes the text's colour, and stays when a script changes the words.
  */
 .i-map { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20'/%3E%3C/svg%3E"); }
 .i-cal { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
-.i-map::before, .i-cal::before {
+.i-subj { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20'/%3E%3C/svg%3E"); }
+.i-map::before, .i-cal::before, .i-subj::before {
   content: ''; display: inline-block; flex: none; width: 1.15em; height: 1.15em; margin-right: 0.4em; vertical-align: -0.2em;
   background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
 }
-.btn.i-map::before, .btn.i-cal::before { margin-right: 0; } /* .btn spaces its own parts */
+.btn.i-map::before, .btn.i-cal::before, .btn.i-subj::before { margin-right: 0; } /* .btn spaces its own parts */
 
 /* Highlighter, for a word or two. <mark>...</mark> */
 mark { background: linear-gradient(transparent 55%, var(--accent-wash) 55%); color: inherit; padding: 0 0.1em; }

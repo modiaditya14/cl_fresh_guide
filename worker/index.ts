@@ -9,6 +9,8 @@
  *   browser a signed cookie. They stay signed in while they keep using the site (60 days
  *   after the last visit, and at most a year). We never see or store a password.
  * - The email also says which side of the site they see: see roleOf.
+ * - The address of their Google picture is kept in their own browser's cookies, to show it
+ *   back to them. It is never saved in the database.
  * - What they submit, files included, waits in a database. Nothing from that database
  *   appears on the site until an editor approves it. A senior's entry is then committed by hand;
  *   an approved event is saved to GitHub by the server (events.ts).
@@ -43,6 +45,8 @@ const SESSION_COOKIE = 'fk_session';
 const STATE_COOKIE = 'fk_state';
 /** Holds only "fresher", "senior" or "all", so pages can show the right side without asking the server. */
 const ROLE_COOKIE = 'fk_role';
+/** The address of their Google picture, for the header. */
+const PICTURE_COOKIE = 'fk_pic';
 // Signed out this long after the last visit. Each visit while signed in starts it again...
 const SESSION_SECONDS = 60 * DAY;
 // ...but never past this long after actually signing in with Google.
@@ -125,20 +129,36 @@ const readCookie = (request: Request, name: string) =>
 
 const cookie = (name: string, value: string, seconds: number) =>
   `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
-// Not HttpOnly: the pages read it. It gives no access to anything.
-const roleCookie = (value: string, seconds: number) => `${ROLE_COOKIE}=${value}; Path=/; Max-Age=${seconds}; Secure; SameSite=Lax`;
+// Not HttpOnly: the pages read these. They give no access to anything.
+const pageCookie = (name: string, value: string, seconds: number) => `${name}=${value}; Path=/; Max-Age=${seconds}; Secure; SameSite=Lax`;
 
-/** The two cookies of someone signed in. `auth` is when they last signed in with Google. */
-async function sessionCookies(env: Env, email: string, auth: number) {
+/**
+ * Only an address on Google's picture host, made of characters that are safe inside a cookie.
+ * Anything else counts as no picture.
+ */
+const pictureUrl = (value: unknown) =>
+  typeof value === 'string' && value.length <= 500 && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[\w\-./=]+$/.test(value)
+    ? value
+    : '';
+
+/** The cookies of someone signed in. `auth` is when they last signed in with Google. */
+async function sessionCookies(env: Env, email: string, auth: number, picture: string) {
   const seconds = Math.min(SESSION_SECONDS, auth + SESSION_MAX_SECONDS - now());
-  const session = await sign(env.SESSION_SECRET!, 'session', { email, auth }, seconds);
-  return [cookie(SESSION_COOKIE, session, seconds), roleCookie(roleOf(env, email), seconds)];
+  const session = await sign(env.SESSION_SECRET!, 'session', { email, auth, picture }, seconds);
+  return [
+    cookie(SESSION_COOKIE, session, seconds),
+    pageCookie(ROLE_COOKIE, roleOf(env, email), seconds),
+    // Without a picture, this also removes one left by whoever signed in here before.
+    pageCookie(PICTURE_COOKIE, picture, picture ? seconds : 0),
+  ];
 }
 
 /** Who is asking, and what they may do. Worked out on every request, never read from the cookie. */
 interface Person {
   email: string;
   auth: number;
+  /** Their Google picture's address, or "". */
+  picture: string;
   admin: boolean;
   eventEditor: boolean;
   /** A listed editor whose Google sign-in is too old to review with. */
@@ -161,6 +181,7 @@ async function signedIn(request: Request, env: Env): Promise<Person | null> {
   return {
     email,
     auth,
+    picture: pictureUrl(session.picture),
     admin: recent && isAdmin(env, email),
     eventEditor: recent && listed,
     stale: listed && !recent,
@@ -196,7 +217,8 @@ async function login(url: URL, env: Env) {
     client_id: env.GOOGLE_CLIENT_ID!,
     redirect_uri: `${url.origin}/api/auth/callback`,
     response_type: 'code',
-    scope: 'openid email',
+    // "profile" is there for the picture. Google sends the name too, which is not kept.
+    scope: 'openid email profile',
     state,
     prompt: 'select_account',
   }).toString();
@@ -242,7 +264,7 @@ async function callback(request: Request, url: URL, env: Env) {
   // institute mailbox could still be using a personal Google account under that address.
   if (!isEventEditor(env, email) && !claims.hd) return fail('unmanaged');
 
-  return redirect(new URL(next, url.origin).href, [clear, ...(await sessionCookies(env, email, now()))]);
+  return redirect(new URL(next, url.origin).href, [clear, ...(await sessionCookies(env, email, now(), pictureUrl(claims.picture)))]);
 }
 
 /* ---------- Submissions ---------- */
@@ -547,21 +569,23 @@ async function api(request: Request, url: URL, env: Env) {
 
   if (method === 'GET' && path === '/api/auth/login') return login(url, env);
   if (method === 'GET' && path === '/api/auth/callback') return callback(request, url, env);
-  if (method === 'POST' && path === '/api/auth/logout') return json({ ok: true }, 200, [cookie(SESSION_COOKIE, '', 0), roleCookie('', 0)]);
+  if (method === 'POST' && path === '/api/auth/logout') {
+    return json({ ok: true }, 200, [cookie(SESSION_COOKIE, '', 0), pageCookie(ROLE_COOKIE, '', 0), pageCookie(PICTURE_COOKIE, '', 0)]);
+  }
 
   const person = await signedIn(request, env);
   if (method === 'GET' && path === '/api/me') {
     if (!person) {
       // Takes away a leftover "signed in" marker, so pages stop showing a side.
       const left = readCookie(request, ROLE_COOKIE) !== undefined;
-      return json({ configured: true, signedIn: false }, 200, left ? [roleCookie('', 0)] : []);
+      return json({ configured: true, signedIn: false }, 200, left ? [pageCookie(ROLE_COOKIE, '', 0), pageCookie(PICTURE_COOKIE, '', 0)] : []);
     }
     const { email, admin, eventEditor, fresher, stale } = person;
     // Asking this is what renews the sign-in.
     return json({
       configured: true, signedIn: true, email, admin, open: mayContribute(env, person),
       eventEditor, eventsOpen: mayAddEvent(env, person), fresher, role: roleOf(env, email), stale,
-    }, 200, await sessionCookies(env, email, person.auth));
+    }, 200, await sessionCookies(env, email, person.auth, person.picture));
   }
   if (!person) return json({ error: 'signed-out' }, 401);
   const { email } = person;
