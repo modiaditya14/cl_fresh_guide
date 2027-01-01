@@ -10,7 +10,7 @@
 
 ## 1. What we're building
 
-A free website and a PDF that help first-year B.Tech CSE students get through their first year at IIT BHU: academics, hostel life, clubs, events, and the practical things nobody explains.
+A free website and a PDF that help first-year students get through their first year at IIT BHU: academics, hostel life, clubs, events, and the practical things nobody explains.
 
 - Student-written, in the voice of a friendly senior.
 - Secondary payoff: a portfolio and community project.
@@ -21,7 +21,7 @@ A free website and a PDF that help first-year B.Tech CSE students get through th
 
 ## 2. Audience and scope
 
-- **Audience:** incoming 4-year B.Tech CSE students only. Not IDD, and not other branches. Other branches are a possible stretch goal for v2.
+- **Audience (changed 31 Dec 2026):** all incoming first-year students, whatever their branch or programme. CSE students are the first users. Much of the content still comes from CSE experience.
 - **Contributors (decided 24 Dec 2026):** seniors from any branch can add experiences and subjects. Subjects outside the CSE first-year set are not listed by default, but search finds them. *(1 Jan 2027: the CSE core courses of all eight semesters are listed too.)*
 - **Seniors as readers (decided 30 Dec 2026):** freshers are still the main audience, but the home page has an "I'm a fresher / I'm a senior" switch. The seniors' view (`/seniors/`) is about helping freshers and, for now, offers the subject explorer, map and calendar.
 - **Subjects that change (decided 31 Dec 2026):** pick-one courses (humanities, Creative Practices) differ from year to year. A course's page is kept for good; which courses each batch was offered is recorded separately and always shown with its year. A course that leaves the list is marked, not deleted.

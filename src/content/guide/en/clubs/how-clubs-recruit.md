@@ -27,7 +27,7 @@ Clubs are where most people at IIT (BHU) find their friends, their projects and,
 
 Clubs sit under **councils**, which are part of the student **[Gymkhana](/places/gymkhana/)**. From the institute's councils page:
 
-- **Science and Technology Council (SNTC):** clubs in robotics, engineering, astronomy, sustainability and more. Its site is [sntciitbhu.co.in](https://sntciitbhu.co.in/). For CSE, the most relevant is the **Club of Programmers (COPS)**. It holds introductory workshops for freshers and regular competitions. It has four groups: **Software Development**, **Competitive Programming**, **Intelligence** (AI/ML) and **Infosec** (security).
+- **Science and Technology Council (SNTC):** clubs in robotics, engineering, astronomy, sustainability and more. Its site is [sntciitbhu.co.in](https://sntciitbhu.co.in/). For coding, the most relevant is the **Club of Programmers (COPS)**. It holds introductory workshops for freshers and regular competitions. It has four groups: **Software Development**, **Competitive Programming**, **Intelligence** (AI/ML) and **Infosec** (security).
 - **Cultural Council:** one of the oldest councils, with seven clubs. They cover music, dance, dramatics, fine arts, literary, film and quizzing (unconfirmed). Its fest is **Kashiyatra**.
 - **Games and Sports Council:** 19 sports, from athletics, badminton, basketball and cricket to squash, taekwondo and weightlifting. Its fest is **Spardha**.
 - **Social Service Council:** clubs such as Kashi Utkarsh, Sahyog (educational awareness), Social Projects, and Health and Hygiene. Its annual fest is **Jagriti**.

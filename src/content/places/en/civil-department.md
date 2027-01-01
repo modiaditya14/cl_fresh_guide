@@ -16,6 +16,6 @@ credits: "Photo: IIT (BHU) website"
 
 This is the Department of Civil Engineering building: its offices, labs and faculty rooms.
 
-[[ Do first-year CSE students ever have a class or lab here? If not, say "you will probably never need to come here". ]]
+[[ Which first-year students have a class or lab here, if any? ]]
 
 <!-- Coordinates come from OpenStreetMap. OpenStreetMap also has a "Civil and Electrical Engineering" building very close by. TODO: confirm which one is right on campus. -->

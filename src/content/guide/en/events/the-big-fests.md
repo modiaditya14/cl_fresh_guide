@@ -54,7 +54,7 @@ The **techno-management fest**: robotics, coding, business case and design compe
 
 ## Codefest
 
-Run by the **CSE department's students**, so it's the one CSE freshers should care about most. It usually has a competitive programming contest, a development/hackathon event (the flagship hackathon is called **Eureka**), and ML and security contests. Events cover competitive programming, development, AI/ML and cybersecurity. Many are online, so people from other colleges join too. The site is codefest.iitbhu.tech.
+Run by the **CSE department's students**, and if you like coding, it's the one to care about most. It usually has a competitive programming contest, a development/hackathon event (the flagship hackathon is called **Eureka**), and ML and security contests. Events cover competitive programming, development, AI/ML and cybersecurity. Many are online, so people from other colleges join too. The site is codefest.iitbhu.tech.
 
 - **Yes, beginners should try the CP contest.** Solving even one problem in a real contest teaches you a lot.
 - First-years can join the **organising team** in a junior role (unconfirmed).
