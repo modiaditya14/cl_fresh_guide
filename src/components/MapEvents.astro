@@ -7,6 +7,7 @@
  */
 import { getEvents, getPlaces, eventUrl, placeUrl, splitId, formatDate, isoDay } from '../lib/content';
 import { t } from '../i18n';
+import { organiserKey } from '../lib/eventFilter';
 
 /** How many events show before the "Show all" button. */
 const FIRST = 5;
@@ -21,6 +22,7 @@ const events = (await getEvents())
     const place = places.find((p) => p.id === e.data.place?.id);
     return {
       title: e.data.title,
+      org: organiserKey(e.data.organiser),
       url: eventUrl(e),
       start: isoDay(e.data.date),
       end: isoDay(e.data.endDate ?? e.data.date),
@@ -41,9 +43,10 @@ const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t(
     <a href="/events/" class="me-all i-cal">{t('events.all')} →</a>
   </div>
   <p class="me-empty muted" hidden={events.length > 0}>{t('map.eventsNone')}</p>
+  <p class="me-filtered small muted" hidden><a href="/events/">{t('filter.someHidden')}</a></p>
   <ul class="me-list">
     {events.map((e) => (
-      <li data-start={e.start} data-end={e.end} class:list={{ cancelled: e.cancelled }}>
+      <li data-start={e.start} data-end={e.end} data-org={e.org} class:list={{ cancelled: e.cancelled }}>
         <span class="me-body">
           <span class="me-title">
             <a href={e.url}>{e.title}</a>
@@ -62,6 +65,7 @@ const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t(
 
 <script>
   import { weekWindow, isThisWeek, isToday } from '../lib/week';
+  import { withHiddenKeys } from '../lib/eventFilter';
 
   const box = document.getElementById('map-events');
   if (box) {
@@ -70,29 +74,39 @@ const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t(
     const week = weekWindow();
     const more = box.querySelector<HTMLButtonElement>('.me-more')!;
 
-    const upcoming: HTMLElement[] = [];
-    box.querySelectorAll<HTMLElement>('li[data-start]').forEach((li) => {
-      const start = li.dataset.start!, end = li.dataset.end!;
-      if (end < week.today) { li.hidden = true; return; }
-      upcoming.push(li);
-      const label = li.querySelector<HTMLElement>('.me-now')!;
-      const now = isToday(start, end, week) ? text.today : isThisWeek(start, end, week) ? text.week : '';
-      label.textContent = now;
-      label.hidden = !now;
-    });
-    box.querySelector<HTMLElement>('.me-empty')!.hidden = upcoming.length > 0;
-
-    if (upcoming.length > first) {
-      upcoming.slice(first).forEach((li) => (li.hidden = true));
+    let upcoming: HTMLElement[] = [];
+    let expanded = false;
+    const showRows = () => {
+      upcoming.forEach((li, i) => (li.hidden = !expanded && i >= first));
       more.textContent = text.showAll.replace('{n}', String(upcoming.length));
-      more.hidden = false;
-      more.addEventListener('click', () => {
-        upcoming.forEach((li) => (li.hidden = false));
-        more.hidden = true;
-        // The button is gone, so move keyboard readers on to the first event it revealed.
-        upcoming[first].querySelector('a')?.focus();
+      more.hidden = expanded || upcoming.length <= first;
+    };
+    more.addEventListener('click', () => {
+      expanded = true;
+      showRows();
+      // The button is gone, so move keyboard readers on to the first event it revealed.
+      upcoming[first]?.querySelector('a')?.focus();
+    });
+
+    withHiddenKeys((hidden) => {
+      upcoming = [];
+      let filteredOut = 0;
+      box.querySelectorAll<HTMLElement>('li[data-start]').forEach((li) => {
+        const start = li.dataset.start!, end = li.dataset.end!;
+        const off = hidden.has(li.dataset.org!);
+        li.hidden = true;
+        if (end < week.today) return;
+        if (off) { filteredOut++; return; }
+        upcoming.push(li);
+        const label = li.querySelector<HTMLElement>('.me-now')!;
+        const now = isToday(start, end, week) ? text.today : isThisWeek(start, end, week) ? text.week : '';
+        label.textContent = now;
+        label.hidden = !now;
       });
-    }
+      box.querySelector<HTMLElement>('.me-empty')!.hidden = upcoming.length > 0 || filteredOut > 0;
+      box.querySelector<HTMLElement>('.me-filtered')!.hidden = filteredOut === 0;
+      showRows();
+    });
   }
 </script>
 
@@ -104,6 +118,8 @@ const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t(
   .me-all:hover { color: var(--ink); }
   .me-empty { margin: 0; }
   .me-empty[hidden] { display: none; }
+  .me-filtered { margin: 0 0 var(--space-2); }
+  .me-filtered[hidden] { display: none; }
   .me-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
   .me-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin: 0; padding: 0.8rem var(--space-3); background: var(--surface); border: var(--rule); border-radius: var(--radius); }
   .me-list li[hidden] { display: none; }
