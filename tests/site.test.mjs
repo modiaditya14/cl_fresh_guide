@@ -269,4 +269,77 @@ check('the timetable can name its semester, and the site file reads', () => {
   assert.ok(parseTimetable(readFileSync(new URL('src/content/timetable.csv', root), 'utf8')).length > 0);
 });
 
+// ---- choosing which events to see ----
+
+const { OFFICIAL, organiserKey, hiddenKeys, saveHiddenKeys } = await import(new URL('src/lib/eventFilter.ts', root));
+
+check('one club is one choice however its name is spaced, and can never pose as the official dates', () => {
+  assert.equal(organiserKey('  Dance   Club '), organiserKey('dance club'));
+  assert.notEqual(organiserKey('@official'), OFFICIAL);
+});
+
+check('everything shows unless the reader has hidden it, even if storage is damaged or blocked', () => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+  assert.deepEqual([...hiddenKeys()], []);
+  saveHiddenKeys(new Set(['dance club']));
+  assert.deepEqual([...hiddenKeys()], ['dance club']);
+  for (const key of store.keys()) store.set(key, '{not json');
+  assert.deepEqual([...hiddenKeys()], []);
+  globalThis.localStorage = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+  assert.deepEqual([...hiddenKeys()], []);
+  saveHiddenKeys(new Set(['x']));
+  delete globalThis.localStorage;
+});
+
+// ---- things shared to the app from another app ----
+
+const { sharedMessage, takeShared } = await import(new URL('src/lib/shared.ts', root));
+
+check('a shared message is put together without saying anything twice', () => {
+  assert.equal(sharedMessage({ text: 'Dance night, 6 pm https://example.test', url: 'https://example.test' }), 'Dance night, 6 pm https://example.test');
+  assert.equal(sharedMessage({ title: 'Dance night', text: null, url: ' https://example.test ' }), 'Dance night\nhttps://example.test');
+  assert.equal(sharedMessage({}), '');
+});
+
+// The service worker, run with a pretend phone: share to it, then read it back as the form does.
+const stores = new Map();
+globalThis.caches = {
+  open: async (name) => {
+    if (!stores.has(name)) stores.set(name, new Map());
+    const store = stores.get(name);
+    return { put: async (key, value) => void store.set(key, value), match: async (key) => store.get(key)?.clone() };
+  },
+  delete: async (name) => stores.delete(name),
+};
+const listeners = {};
+runInNewContext(readFileSync(new URL('public/sw.js', root), 'utf8'), {
+  self: { location: { origin: 'https://example.test' }, addEventListener: (type, fn) => (listeners[type] = fn) },
+  caches: globalThis.caches, URL, Response,
+});
+const share = async (form) => {
+  let reply;
+  listeners.fetch({ request: new Request('https://example.test/share', { method: 'POST', body: form }), respondWith: (r) => (reply = r) });
+  return reply;
+};
+
+const form = new FormData();
+form.set('text', 'Robowars on Friday');
+form.set('poster', new File(['not really a picture'], 'p.png', { type: 'image/png' }));
+const reply = await share(form);
+const shared = await takeShared();
+const again = await takeShared();
+await share(form);
+const late = await takeShared(Date.now() + 2 * 60 * 60 * 1000);
+
+check('a shared message and poster reach the form once, and are forgotten if left for hours', () => {
+  assert.equal(reply.status, 303);
+  assert.equal(reply.headers.get('location'), 'https://example.test/events/add/');
+  assert.equal(shared.message, 'Robowars on Friday');
+  assert.equal(shared.poster.type, 'image/png');
+  assert.equal(again, null);
+  assert.equal(late, null);
+});
+delete globalThis.caches;
+
 console.log(`\n${checks} checks passed`);

@@ -12,6 +12,7 @@ import WalkPanel from '../../components/WalkPanel.astro';
 import Timetable from '../../components/Timetable.astro';
 import MapSearch from '../../components/MapSearch.astro';
 import MapEvents from '../../components/MapEvents.astro';
+import { organiserKey } from '../../lib/eventFilter';
 import { buildingsWithPins } from '../../lib/buildings';
 import { LECTURE_THEATRES } from '../../config/sections';
 
@@ -39,6 +40,7 @@ const pins = places.map((p) => {
       .map((e) => ({
         title: e.data.title,
         organiser: e.data.organiser,
+        org: organiserKey(e.data.organiser),
         url: eventUrl(e),
         start: isoDay(e.data.date),
         end: isoDay(e.data.endDate ?? e.data.date),
@@ -112,7 +114,7 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
               </summary>
               <ul class="pe-list">
                 {p.events.map((ev) => (
-                  <li data-start={ev.start} data-end={ev.end} class:list={{ cancelled: ev.cancelled }}>
+                  <li data-start={ev.start} data-end={ev.end} data-org={ev.org} class:list={{ cancelled: ev.cancelled }}>
                     <a href={ev.url}>{ev.title}</a>
                     <span class="small muted">{ev.when}{ev.cancelled && ` · ${ui['map.cancelled']}`}</span>
                   </li>
@@ -139,26 +141,27 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   maplibregl.setWorkerUrl(workerUrl);
   import { weekWindow, isThisWeek, isToday } from '../../lib/week';
   import { CAMPUS_CENTRE, mapsDirectionsUrl, type Point } from '../../lib/walk';
+  import { withHiddenKeys } from '../../lib/eventFilter';
 
   // Events dropdowns in the list of places: hide events that are over, count the rest.
   // (Done in the reader's browser so the list stays right between rebuilds, like "This week".)
   const todayIso = weekWindow().today;
-  document.querySelectorAll<HTMLDetailsElement>('[data-place-events]').forEach((box) => {
+  withHiddenKeys((hidden) => document.querySelectorAll<HTMLDetailsElement>('[data-place-events]').forEach((box) => {
     let upcoming = 0;
     box.querySelectorAll<HTMLElement>('.pe-list li').forEach((li) => {
-      li.hidden = li.dataset.end! < todayIso;
+      li.hidden = li.dataset.end! < todayIso || hidden.has(li.dataset.org!);
       if (!li.hidden) upcoming++;
     });
-    if (upcoming === 0) { box.hidden = true; return; }
+    box.hidden = upcoming === 0;
     const count = box.querySelector<HTMLElement>('.pe-count')!;
     count.textContent = count.dataset.countText!.replace('{n}', String(upcoming));
-  });
+  }));
 
   const el = document.getElementById('campus-map');
   if (el) {
     const pins = JSON.parse(el.dataset.pins || '[]') as Array<{
       slug: string; title: string; summary: string; lat: number; lng: number; verified: boolean; url: string;
-      events: Array<{ title: string; url: string; start: string; end: string; when: string; cancelled: boolean }>;
+      events: Array<{ title: string; org: string; url: string; start: string; end: string; when: string; cancelled: boolean }>;
     }>;
     const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled' | 'openInMaps' | 'myLocation' | 'hasEvents' | 'intro2d' | 'intro3d', string>;
     // Ids of the buildings that have a pin inside them (worked out when the site is built).
@@ -409,6 +412,8 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
 
     // Each place's marker by its file name, so search, the events list and /map/#name can open it.
     const markers = new Map<string, maplibregl.Marker>();
+    // One per pin: redoes its event list and dot for the reader's current choice of clubs.
+    const pinFilters: Array<(hidden: Set<string>) => boolean> = [];
 
     for (const pin of pins) {
       const popupBody = document.createElement('div');
@@ -424,10 +429,11 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
 
       // Only this week's events (today to today + 7 days, India time).
       const thisWeek = pin.events.filter((ev) => isThisWeek(ev.start, ev.end, week));
+      const rows: Array<{ org: string; item: HTMLLIElement; on: boolean }> = [];
+      const heading = document.createElement('p');
+      const list = document.createElement('ul');
       if (thisWeek.length) {
-        const heading = document.createElement('p');
         heading.textContent = text.thisWeek;
-        const list = document.createElement('ul');
         for (const ev of thisWeek) {
           const item = document.createElement('li');
           const evLink = document.createElement('a');
@@ -436,6 +442,7 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
           const tags = [isToday(ev.start, ev.end, week) && text.today, ev.cancelled && text.cancelled].filter(Boolean);
           item.append(evLink, `, ${ev.when}${tags.length ? ` (${tags.join(', ')})` : ''}`);
           list.append(item);
+          rows.push({ org: ev.org, item, on: !ev.cancelled });
         }
         popupBody.append(heading, list);
       }
@@ -465,16 +472,23 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
         // After addTo, not before: otherwise MapLibre drops the Enter key that opens the pop-up.
         .setPopup(new maplibregl.Popup({ offset: 16 }).setDOMContent(popupBody));
       markers.set(pin.slug, marker);
-      // A dot on the pin when something is on here this week. Cancelled events don't count.
-      const somethingOn = thisWeek.some((ev) => !ev.cancelled);
-      if (somethingOn) {
-        pinEl.classList.add('pin--events');
-        document.getElementById('legend-events')!.hidden = false;
-      }
       // MapLibre labels every pin "Map marker". Name each pin after its place,
       // so screen readers (and anyone tabbing through) can tell them apart.
-      marker.getElement().setAttribute('aria-label', `${text.pinLabel}: ${pin.title}${pin.verified ? '' : ` (${text.notChecked.replace(/\.$/, '').toLowerCase()})`}${somethingOn ? `, ${text.hasEvents.toLowerCase()}` : ''}`);
+      const label = `${text.pinLabel}: ${pin.title}${pin.verified ? '' : ` (${text.notChecked.replace(/\.$/, '').toLowerCase()})`}`;
+      pinFilters.push((hidden) => {
+        rows.forEach((r) => (r.item.hidden = hidden.has(r.org)));
+        heading.hidden = list.hidden = rows.every((r) => r.item.hidden);
+        // A dot on the pin when something is on here this week. Cancelled events don't count.
+        const somethingOn = rows.some((r) => r.on && !r.item.hidden);
+        pinEl.classList.toggle('pin--events', somethingOn);
+        marker.getElement().setAttribute('aria-label', `${label}${somethingOn ? `, ${text.hasEvents.toLowerCase()}` : ''}`);
+        return somethingOn;
+      });
     }
+    withHiddenKeys((hidden) => {
+      const dots = pinFilters.map((apply) => apply(hidden));
+      document.getElementById('legend-events')!.hidden = !dots.includes(true);
+    });
 
     /** Move the map to one place and open its pop-up. */
     const showPlace = (slug: string) => {

@@ -6,11 +6,14 @@
 // - Built files in /_astro/ (CSS, JS, fonts): their names change when the
 //   content changes, so keep a copy and reuse it.
 // - Everything else (map tiles, other websites, the events file) is not touched.
+// - A message or poster shared to FreshKit from another app is kept on the phone
+//   until the "Add an event" page picks it up (src/lib/shared.ts).
 //
 // IMPORTANT: the browser updates this worker only when THIS FILE changes byte by byte.
 // When you change the caching rules here, bump CACHE_NAME below.
 
-const CACHE_NAME = 'freshkit-v4';
+const CACHE_NAME = 'freshkit-v5';
+const SHARE_CACHE = 'freshkit-shared'; // the same name as in src/lib/shared.ts
 const PRECACHE = ['/', '/seniors/', '/offline/', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -24,7 +27,7 @@ self.addEventListener('activate', (event) => {
   // Delete copies saved by older versions of this worker.
   event.waitUntil(
     caches.keys().then((names) =>
-      Promise.all(names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)))
+      Promise.all(names.filter((name) => name !== CACHE_NAME && name !== SHARE_CACHE).map((name) => caches.delete(name)))
     ).then(() => self.clients.claim())
   );
 });
@@ -36,9 +39,15 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // leave other websites alone
+
+  // The "share_target" in manifest.webmanifest: Android's Share menu sends things here.
+  if (request.method === 'POST' && url.pathname === '/share') {
+    event.respondWith(keepShared(request));
+    return;
+  }
+  if (request.method !== 'GET') return;
   if (url.pathname.startsWith('/api/')) return; // sign-in and submissions are never saved
 
   if (request.mode === 'navigate') {
@@ -49,6 +58,24 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(cacheFirst(request));
   }
 });
+
+// Keep what was shared, then open the form that uses it. Nothing goes to the server here.
+async function keepShared(request) {
+  try {
+    const form = await request.formData();
+    await caches.delete(SHARE_CACHE); // anything left from an earlier share
+    const cache = await caches.open(SHARE_CACHE);
+    const poster = form.get('poster');
+    if (poster && typeof poster !== 'string' && poster.size) {
+      await cache.put('/shared/poster', new Response(poster, { headers: { 'Content-Type': poster.type } }));
+    }
+    const words = { title: form.get('title'), text: form.get('text'), url: form.get('url'), at: Date.now() };
+    await cache.put('/shared/words', new Response(JSON.stringify(words)));
+  } catch (error) {
+    // Could not keep it (no space, say): the form opens empty.
+  }
+  return Response.redirect(new URL('/events/add/', self.location.origin).href, 303);
+}
 
 async function networkFirstPage(request) {
   const cache = await caches.open(CACHE_NAME);
