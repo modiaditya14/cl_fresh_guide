@@ -153,6 +153,12 @@ These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and th
 
 ## Features to build (to-do)
 
+### Priority
+
+- [ ] **Before switching club events on:** show approved events straight from the database, instead of the server saving a file to GitHub. Today the server needs a GitHub key that can change the whole site, and `main` publishes by itself. The cost: event pages would then need the server and database to be working, and the event pages and calendar feed need rebuilding
+
+### Other
+
 - [x] Map: add a search bar to find places
 - [ ] Events: a list of events, each linked to its place, shown in both the calendar and the map (reference: the Kashiyatra website). Built 26 Dec; still to compare with the Kashiyatra site, and add real events
 - [ ] Events: let clubs add them with little effort (built 30 Dec, switched off; my part below)
