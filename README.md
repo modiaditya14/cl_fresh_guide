@@ -1,6 +1,6 @@
 # Freshers Guide '27
 
-A free, student-written guide (website + PDF) for first-year B.Tech CSE students at IIT (BHU).
+A free, student-written guide (website + PDF) for first-year students at IIT (BHU). CSE students are the first users.
 The website is the source of truth. The PDF is generated from the same content.
 
 - **Product decisions:** [Freshers_Guide_27_Product_Brief.md](Freshers_Guide_27_Product_Brief.md)

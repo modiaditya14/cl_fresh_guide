@@ -8,7 +8,7 @@ Guidance for Claude Code working in this repo. Read this first, then `Freshers_G
 
 ## What this project is
 
-Freshers Guide '27: a free, student-written website (and later a PDF generated from the same content) for first-year B.Tech CSE students at IIT (BHU) Varanasi. The builder is a first-year student who is still learning to code. Keep things simple to maintain, and explain technical choices in plain words.
+Freshers Guide '27: a free, student-written website (and later a PDF generated from the same content) for first-year students at IIT (BHU) Varanasi. CSE students are the first users. The builder is a first-year student who is still learning to code. Keep things simple to maintain, and explain technical choices in plain words.
 
 The product brief is the source of truth for **what** to build and **why**. Do not make product decisions that the brief leaves open. Flag them instead.
 

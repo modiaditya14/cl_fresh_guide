@@ -16,6 +16,6 @@ credits: "Photo: Rosehub, CC BY-SA 4.0 (via Wikimedia Commons)"
 
 This is the Electrical Engineering department building: its offices, labs and faculty rooms.
 
-[[ Do first-year CSE students have a lab or class here (for example basic electrical or electronics)? ]]
+[[ Which first-year students have a lab or class here (for example basic electrical or electronics)? ]]
 
 <!-- Coordinates come from OpenStreetMap. Stand at the building and check the pin before publishing. -->
