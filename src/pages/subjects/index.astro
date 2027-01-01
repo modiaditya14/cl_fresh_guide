@@ -8,11 +8,12 @@ import StageList from '../../components/StageList.astro';
 import { getSubjects, subjectUrl } from '../../lib/content';
 import { sectionById } from '../../config/sections';
 import { SHOW_CONTRIBUTE } from '../../config/site';
+import { ELECTIVE_SLOTS } from '../../config/electives';
 import { t } from '../../i18n';
 
 const subjects = await getSubjects();
 const listed = subjects.filter((s) => s.data.listed);
-const semesters = [...new Set([1, 2, ...listed.map((s) => s.data.semester)])].sort((a, b) => a - b);
+const semesters = [...new Set([1, 2, ...listed.map((s) => s.data.semester), ...Object.keys(ELECTIVE_SLOTS).map(Number)])].sort((a, b) => a - b);
 const metaFor = (s: (typeof subjects)[number]) =>
   [
     s.data.credits && t('subjects.credits').replace('{n}', String(s.data.credits)),
@@ -20,9 +21,12 @@ const metaFor = (s: (typeof subjects)[number]) =>
   ].filter(Boolean).join(' · ');
 const stages = semesters.map((sem) => ({
   label: t('subjects.semester').replace('{n}', String(sem)),
-  pages: listed
-    .filter((s) => s.data.semester === sem)
-    .map((s) => ({ href: subjectUrl(s), title: `${s.data.code} ${s.data.title}`, meta: metaFor(s), status: s.data.status })),
+  pages: [
+    ...listed
+      .filter((s) => s.data.semester === sem)
+      .map((s) => ({ href: subjectUrl(s), title: `${s.data.code} ${s.data.title}`, meta: metaFor(s), status: s.data.status })),
+    ...(ELECTIVE_SLOTS[sem] ?? []).map((kind) => ({ title: t(`subjects.slot.${kind}`) })),
+  ],
 }));
 ---
 <Base title={t('subjects.title')} description="Course-by-course common mistakes at IIT (BHU), and how to avoid them.">

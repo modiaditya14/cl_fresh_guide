@@ -38,7 +38,10 @@ const courses = await Promise.all(
     return {
       slug: splitId(s.id).slug,
       name: `${s.data.code} ${s.data.title}`,
-      has: count === 0 ? t('seniors.noneYet') : count === 1 ? t('seniors.one') : t('seniors.many').replace('{n}', String(count)),
+      has: [
+        t('subjects.semester').replace('{n}', String(s.data.semester)),
+        count === 0 ? t('seniors.noneYet') : count === 1 ? t('seniors.one') : t('seniors.many').replace('{n}', String(count)),
+      ].join(' · '),
     };
   }),
 );

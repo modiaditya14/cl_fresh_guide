@@ -80,7 +80,7 @@ const subjects = defineCollection({
       branch: z.string().optional(),
       /**
        * true: shown in the Subject explorer list. false (the default): only found by searching.
-       * Set true for CSE first-year subjects.
+       * Set true for CSE subjects.
        */
       listed: z.boolean().default(false),
       /** Shows the "Opinion" tag: for pages that are mostly one person's experience. */
