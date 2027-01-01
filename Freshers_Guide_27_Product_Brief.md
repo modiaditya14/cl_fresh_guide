@@ -1,6 +1,6 @@
 # Freshers Guide '27 — Product Brief
 
-*v0.12 · 31 Dec 2026 · v0.11 plus fixes from a fresher and senior walkthrough · Written to be handed to Claude Code*
+*v0.13 · 31 Dec 2026 · v0.12 plus the first PDF · Written to be handed to Claude Code*
 
 **How to read this:** this brief holds every product, content, design and process decision made so far. It deliberately contains **no technology choices** (no stack, hosting, repo tooling, file formats or data schemas). Those live in the repo's `README.md`, and must stay within the requirements in section 11. Items marked *(provisional)* are proposed defaults that are not yet confirmed.
 
@@ -92,6 +92,7 @@ The offline app is not in v1. The map matters more than offline access.
 - An automatic export of the website, which is the source of truth.
 - Mobile-friendly, about 30–40 pages, with a QR code to the live site.
 - *(Provisional)* Contains the evergreen sections plus a static map image and a glossary, no events calendar, labelled "Edition 2027".
+- **First version (31 Dec 2026):** the first-week guide pages and a campus map only, about 26 small (A6) pages; first-month and rest-of-year pages, subjects and the glossary are left for later. The site has no download button yet. *(1 Jan 2027: light throughout so it prints well, with the two maps first.)*
 
 ## 8. Design, access and privacy
 

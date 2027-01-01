@@ -20,6 +20,7 @@ npm run dev            # dev server at http://localhost:4321 (drafts visible)
 npm run build          # live-site build: published pages only
 npm run build:preview  # preview build: drafts visible, banner, /tracker/ page
 npm run check          # type and content checks (astro check)
+npm run pdf            # PDF edition to pdf/ (not committed); needs `npx playwright install chromium` once
 npm test               # server, events, route, map search and label tests; run after changing worker/ or src/lib/
 ```
 
@@ -46,6 +47,7 @@ Run `npm run build` and `npm run check` before saying a content or code change i
 - **Events from clubs**: `/events/add/` takes a pasted message and/or poster (`worker/events.ts`, same database). An event editor (`EVENT_EDITOR_EMAILS` or an admin) types the details on `/review/`, and approving commits one file to `src/content/events/` on `main` through GitHub. This is the one thing from the database that reaches the site without a hand commit; the message, poster and email never do. Rules shared with the server are in `src/lib/eventFile.ts`: keep them at least as strict as the `events` schema. Switch: `open` in `src/config/events.ts`.
 - **Fresher and senior views**: `/` and `/seniors/`, switched by `src/components/AudienceSwitch.astro`. Both share `HomeTop.astro` and `ToolCards.astro`. The switch is only navigation, not a check of who someone is. `/seniors/` is always built; its links to `/contribute/` follow `SHOW_CONTRIBUTE`.
 - **Layouts and components**: `src/layouts/`, `src/components/`. Styles in `src/styles/global.css`.
+- **PDF**: `src/pages/pdf/[edition].astro` builds the whole booklet (A6, light so it prints well; cover, two maps, contents, guide pages for the stages in `src/config/pdf.ts` unless `inPdf: false`, QR back page) and `scripts/make-pdf.mjs` prints it. The page exists only in `npm run dev` and `npm run pdf`, never in the live build. Styles: `src/styles/pdf.css`; link and map logic: `src/lib/pdf.ts`.
 - **Draft / preview / live**: `SITE.showDrafts` (in `site.ts`) is currently `true`, so the live build also shows drafts; set it to `false` once pages are reviewed, and the live build shows only `status: published` pages. Source links are no longer shown on pages (the unofficial-guide decision). `IS_PREVIEW` (`PUBLIC_PREVIEW=true` or dev mode) shows everything, adds a DRAFT banner, `noindex`, and the `/tracker/` page. Cloudflare's builds set `WORKERS_CI_BRANCH` (Pages: `CF_PAGES_BRANCH`), and any non-`main` branch becomes a preview.
 
 ## Content rules (non-negotiable)

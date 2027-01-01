@@ -1,0 +1,42 @@
+---
+/** One guide page inside the PDF. The page's text goes in the slot. */
+import PdfCampus from './PdfCampus.astro';
+import { markFlags, hideTodos } from '../lib/flags';
+import { chapterId, pdfBody, type PdfLinks } from '../lib/pdf';
+import { formatDate, isStale, splitId } from '../lib/content';
+import { sectionById } from '../config/sections';
+import { t } from '../i18n';
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  page: CollectionEntry<'guide'>;
+  links: PdfLinks;
+  /** Which stop on the route this chapter is (from 1), and how many there are. */
+  stop: number;
+  stops: number;
+}
+const { page, links, stop, stops } = Astro.props;
+const d = page.data;
+const slug = splitId(page.id).slug;
+// The same treatment as the website (see layouts/Article.astro): no TODO notes, labelled gaps.
+const body = pdfBody(markFlags(hideTodos(await Astro.slots.render('default'))), slug, links);
+const checked = d.reviewedBy.length > 0 ? `${t('page.reviewedBy')} ${d.reviewedBy.join(', ')}` : t('pdf.unchecked');
+---
+{/* "page" picks this chapter's running head, set up in pages/pdf/[edition].astro. */}
+<section class="pdf-part chapter" id={chapterId(slug)} data-part={chapterId(slug)} style={`page: ${chapterId(slug)}`}>
+  <header class="opener">
+    <PdfCampus />
+    <ol class="route" aria-hidden="true">
+      {Array.from({ length: stops }, (_, i) => <li class={i + 1 === stop ? 'here' : undefined}><span>{i + 1}</span></li>)}
+    </ol>
+    <p class="opener-section">{sectionById(d.section)!.title}</p>
+    <h1>{d.title}</h1>
+    {d.description && <p class="opener-lede">{d.description}</p>}
+  </header>
+  <p class="meta">
+    {t('page.lastChecked')} {formatDate(d.lastChecked)} · {checked}
+    {isStale(d.lastChecked) && <span> · {t('page.stale')}</span>}
+  </p>
+  {d.opinion && <p class="meta"><span class="tag tag--accent">{t('page.opinion')}</span> {t('page.opinionNote')}</p>}
+  <div class="prose" set:html={body} />
+</section>

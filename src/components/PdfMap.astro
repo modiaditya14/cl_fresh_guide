@@ -1,0 +1,79 @@
+---
+/**
+ * A campus map for the PDF, drawn from the same OpenStreetMap files the website's
+ * map uses (public/map-data), with a numbered pin for each place and a key below.
+ */
+import { readFileSync } from 'node:fs';
+import { projector, spreadPins, type Box } from '../lib/pdf';
+import { t } from '../i18n';
+
+interface Props {
+  box: Box;
+  places: { n: number; title: string; url: string; lat: number; lng: number }[];
+  /** A dashed rectangle marking the area that has its own, closer map. */
+  detail?: Box;
+  detailLabel?: string;
+}
+const { box, places, detail, detailLabel } = Astro.props;
+
+const read = (file: string) => JSON.parse(readFileSync(`public/map-data/${file}`, 'utf8')).features;
+const map = projector(box);
+const path = (ring: number[][]) =>
+  ring.map(([lng, lat], i) => {
+    const p = map.point(lng, lat);
+    return `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+  }).join('');
+
+const buildings = read('campus-buildings.geojson').map((f: any) => `${path(f.geometry.coordinates[0])}Z`).join('');
+const ways = read('campus-paths.geojson');
+const streets = (kind: string) =>
+  ways.filter((f: any) => f.properties.kind === kind).map((f: any) => path(f.geometry.coordinates)).join('');
+
+// The map prints about 89 mm wide, so this many metres make one printed millimetre.
+const mm = map.width / 89;
+const radius = 2.1 * mm;
+const real = places.map((p) => map.point(p.lng, p.lat));
+const pins = spreadPins(real, radius * 2.15, map.width, map.height);
+
+const inset = detail && {
+  from: map.point(detail.minLng, detail.maxLat),
+  to: map.point(detail.maxLng, detail.minLat),
+};
+const scale = map.width > 900 ? 200 : 100;
+---
+<svg class="map" viewBox={`0 0 ${map.width.toFixed(0)} ${map.height.toFixed(0)}`} role="img" aria-label={t('pdf.map')}>
+  <rect width="100%" height="100%" class="ground" />
+  <path d={buildings} class="building" />
+  <path d={streets('path')} class="way" stroke-width={0.25 * mm} />
+  <path d={streets('road')} class="way" stroke-width={0.7 * mm} />
+  <path d={streets('main')} class="way way--main" stroke-width={1.3 * mm} />
+  {inset && (
+    <g>
+      <rect class="detail" x={inset.from.x} y={inset.from.y} width={inset.to.x - inset.from.x} height={inset.to.y - inset.from.y} stroke-width={0.45 * mm} stroke-dasharray={`${1.6 * mm} ${mm}`} />
+      <text class="detail-label" x={(inset.from.x + inset.to.x) / 2} y={(inset.from.y + inset.to.y) / 2} font-size={2.8 * mm} stroke-width={0.9 * mm}>{detailLabel}</text>
+    </g>
+  )}
+  {places.map((place, i) => (
+    <g>
+      {Math.hypot(pins[i].x - real[i].x, pins[i].y - real[i].y) > radius * 0.6 && (
+        <Fragment>
+          <line class="leader" x1={real[i].x} y1={real[i].y} x2={pins[i].x} y2={pins[i].y} stroke-width={0.3 * mm} />
+          <circle class="spot" cx={real[i].x} cy={real[i].y} r={0.55 * mm} />
+        </Fragment>
+      )}
+      <circle class="dot" cx={pins[i].x} cy={pins[i].y} r={radius} stroke-width={0.35 * mm} />
+      <text class="num" x={pins[i].x} y={pins[i].y} font-size={2.35 * mm}>{place.n}</text>
+    </g>
+  ))}
+  <g transform={`translate(${3 * mm} ${map.height - 3 * mm})`}>
+    <line class="scale" x1="0" y1="0" x2={scale} y2="0" stroke-width={0.6 * mm} />
+    <text class="scale-text" x={scale / 2} y={-1.2 * mm} font-size={2.2 * mm} stroke-width={0.8 * mm}>{scale} m</text>
+  </g>
+  <g transform={`translate(${map.width - 4 * mm} ${5 * mm})`}>
+    <path class="north" d={`M0 ${-3 * mm}L${1.4 * mm} ${mm}L0 0L${-1.4 * mm} ${mm}Z`} />
+    <text class="scale-text" x="0" y={3.6 * mm} font-size={2.4 * mm} stroke-width={0.8 * mm}>{t('home.planNorth')}</text>
+  </g>
+</svg>
+<ol class="map-key">
+  {places.map((p) => <li><span class="key-n">{p.n}</span><a href={p.url}>{p.title}</a></li>)}
+</ol>
