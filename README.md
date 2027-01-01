@@ -24,6 +24,7 @@ npm run build:preview  # preview build: drafts visible, plus /tracker/
 |---|---|
 | Guide pages | `src/content/guide/en/<section>/<page>.md` |
 | Subject explorer | `src/content/subjects/en/<code>.md` |
+| Pick-one course lists, one per batch | `src/content/offerings.yaml` |
 | Seniors' experiences (approved) | `src/content/experiences/en/<name>.md` |
 | Sign-in and submissions server | `worker/index.ts` |
 | Map places | `src/content/places/en/<place>.md` |

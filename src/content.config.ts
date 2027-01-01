@@ -8,6 +8,7 @@
  * Folder layout:
  *   src/content/guide/en/<section>/<page>.md   guide pages
  *   src/content/subjects/en/<code>.md          subject explorer
+ *   src/content/offerings.yaml                 pick-one courses offered to each batch
  *   src/content/experiences/en/<name>.md       what seniors said about a subject
  *   src/content/places/en/<place>.md           map places
  *   src/content/events/<yyyy-mm-dd>-<name>.md  events (one file each)
@@ -17,6 +18,11 @@ import { defineCollection, reference } from 'astro:content';
 import { glob, file } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { SECTION_IDS, TIMELINE_IDS, PLACE_CATEGORIES } from './config/sections';
+import { CHOICES } from './lib/offerings';
+
+const courseCode = z.string().regex(/^[A-Z]{2,5}-\d{3}[A-Z]?$/, 'Course code like MA-101 or EO-202N');
+/** Lecture-Tutorial-Practical hours, e.g. "3-1-2" */
+const ltp = z.string().regex(/^\d-\d-\d$/);
 
 /** draft → in-review → published. Only `published` shows on the live site. */
 const status = z.enum(['draft', 'in-review', 'published']).default('draft');
@@ -73,7 +79,9 @@ const subjects = defineCollection({
   schema: z
     .object({
       ...pageBase,
-      code: z.string().regex(/^[A-Z]{2,5}-\d{3}[A-Z]?$/, 'Course code like MA-101 or EO-202N'),
+      code: courseCode,
+      /** Other codes this course has gone by, so search and senior entries still find the page. */
+      otherCodes: z.array(courseCode).default([]),
       semester: z.number().int().min(1).max(10),
       credits: z.number().positive().optional(),
       /** Which branch takes it, for subjects outside the CSE first year. */
@@ -85,12 +93,33 @@ const subjects = defineCollection({
       listed: z.boolean().default(false),
       /** Shows the "Opinion" tag: for pages that are mostly one person's experience. */
       opinion: z.boolean().default(false),
-      /** Lecture-Tutorial-Practical hours, e.g. "3-1-2" */
-      ltp: z.string().regex(/^\d-\d-\d$/).optional(),
+      ltp: ltp.optional(),
       /** Seniors and friends whose experience went into this page. */
       contributors: z.array(z.string()).default([]),
     })
     .superRefine(requireReviewWhenPublished),
+});
+
+/**
+ * The pick-one courses offered to each batch (humanities, Creative Practices).
+ * strictObject: a misspelled field stops the build instead of being silently ignored.
+ */
+const offerings = defineCollection({
+  loader: file('src/content/offerings.yaml'),
+  schema: z.strictObject({
+    id: z.string(),
+    /** The year the batch joined. */
+    batch: z.number().int().min(2000).max(2100),
+    semester: z.number().int().min(1).max(10),
+    choice: z.enum(CHOICES),
+    complete: z.boolean().default(true),
+    /** Where the list came from. Not shown on the site. */
+    source: z.string().min(5),
+    lastChecked: z.coerce.date(),
+    courses: z
+      .array(z.strictObject({ code: courseCode.optional(), title: z.string().min(3), credits: z.number().positive().optional(), ltp: ltp.optional() }))
+      .min(1),
+  }),
 });
 
 /**
@@ -191,4 +220,4 @@ const academicDates = defineCollection({
   }),
 });
 
-export const collections = { guide, subjects, experiences, places, events, academicDates };
+export const collections = { guide, subjects, offerings, experiences, places, events, academicDates };

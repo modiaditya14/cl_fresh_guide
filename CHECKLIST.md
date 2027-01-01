@@ -103,6 +103,14 @@ File: [src/content/guide/en/campus/induction-and-mentors.md](src/content/guide/e
 
 ---
 
+## Pick-one lists and new first-year pages (31 Dec 2026)
+
+- [ ] Is the 2026 humanities list in `src/content/offerings.yaml` the one the batch is really choosing from? It is the editor's own list, not an official document.
+- [ ] Which codes does registration show? The pages use HLM-101 (official structure) and EO-202N (2nd-semester timetable). The other codes, HS-101 and EO-201, are kept in each page's `otherCodes`.
+- [ ] The rest of the 2025 batch's humanities list (only Language and Communication is recorded, marked incomplete).
+- [ ] Creative Practices: the official structure shows one course, CP-101, "to be announced"; the list uses the brief's CP-111 to CP-123. Check which is right.
+- [ ] Fill the six new pages: CSE-101, EO-101, EO-202N, HLM-101, MA-102, PE-101.
+
 ## Older open items already in other pages
 
 These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and they're listed here so everything is in one place.

@@ -7,6 +7,8 @@ import { IS_PREVIEW, SITE } from '../config/site';
 import { TIMELINE_IDS } from '../config/sections';
 import { DAYS, parseTimetable, plain, timetableTerm } from './timetable';
 import timetableCsv from '../content/timetable.csv?raw';
+import offeringsYaml from '../content/offerings.yaml?raw';
+import type { Offering } from './offerings';
 
 export type Status = 'draft' | 'in-review' | 'published';
 
@@ -43,6 +45,23 @@ export async function getPrevNext(page: CollectionEntry<'guide'>) {
 export async function getSubjects(lang = 'en') {
   const all = await getCollection('subjects', (e) => isVisible(e.data.status) && splitId(e.id).lang === lang);
   return all.sort((a, b) => a.data.semester - b.data.semester || a.data.code.localeCompare(b.data.code));
+}
+
+/** The pick-one lists. Stops the build if the file is broken, rather than quietly showing fewer courses. */
+export async function getOfferings(): Promise<Offering[]> {
+  const all = (await getCollection('offerings')).map((e) => e.data);
+  // A collection only logs a YAML mistake or a repeated id and carries on, so count the blocks ourselves.
+  const written = offeringsYaml.match(/^- id:/gm)?.length ?? 0;
+  if (all.length !== written || written === 0) {
+    throw new Error(`offerings.yaml: found ${written} blocks but could read ${all.length}. Check for a YAML mistake or two blocks with the same id. Every block starts with "- id:".`);
+  }
+  const seen = new Set<string>();
+  for (const o of all) {
+    const key = `${o.batch} ${o.choice}`;
+    if (seen.has(key)) throw new Error(`offerings.yaml: there are two ${o.choice} lists for the ${o.batch} batch.`);
+    seen.add(key);
+  }
+  return all;
 }
 
 /** Approved experiences for one subject, newest batch first. */

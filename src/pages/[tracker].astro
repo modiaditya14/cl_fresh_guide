@@ -5,9 +5,11 @@
  */
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import { IS_PREVIEW } from '../config/site';
+import { IS_PREVIEW, SITE } from '../config/site';
 import { SECTIONS, VISIBLE_SECTIONS } from '../config/sections';
-import { daysSince, formatDate, guideUrl, subjectUrl, placeUrl, isStale, isWritten } from '../lib/content';
+import { daysSince, formatDate, getOfferings, guideUrl, subjectUrl, placeUrl, isStale, isWritten } from '../lib/content';
+import { CHOICES, summarise } from '../lib/offerings';
+import { t } from '../i18n';
 
 export function getStaticPaths() {
   return IS_PREVIEW ? [{ params: { tracker: 'tracker' } }] : [];
@@ -45,6 +47,16 @@ for (const p of await getCollection('places')) {
 const order = { draft: 0, 'in-review': 1, published: 2 } as Record<string, number>;
 rows.sort((a, b) => order[a.status] - order[b.status] || b.issues.length - a.issues.length);
 
+const offerings = await getOfferings();
+const listWarnings = CHOICES.flatMap((choice) => {
+  const latest = summarise(offerings, choice)?.latest;
+  const name = t(`offerings.${choice}`);
+  if (!latest || latest.batch < SITE.currentBatch) {
+    return [`No ${name} list for the ${SITE.currentBatch} batch yet${latest ? ` (newest: ${latest.batch})` : ''}. Add it to content/offerings.yaml.`];
+  }
+  return latest.complete ? [] : [`The ${latest.batch} ${name} list is marked incomplete.`];
+});
+
 const total = rows.length;
 const count = (s: string) => rows.filter((r) => r.status === s).length;
 const sectionsWithNothing = VISIBLE_SECTIONS.filter((s) => !rows.some((r) => r.kind === s.title)).map((s) => s.title);
@@ -60,6 +72,7 @@ const sectionsWithNothing = VISIBLE_SECTIONS.filter((s) => !rows.some((r) => r.k
       <div><strong>{count('draft')}</strong><span>draft</span></div>
     </div>
     {sectionsWithNothing.length > 0 && <p class="warn">Sections with no pages yet: {sectionsWithNothing.join(', ')}</p>}
+    {listWarnings.map((warning) => <p class="warn">{warning}</p>)}
     <div class="table-wrap">
       <table>
         <thead><tr><th>Page</th><th>Type</th><th>Owner</th><th>Status</th><th>Checked</th><th>Needs</th></tr></thead>

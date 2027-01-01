@@ -1,0 +1,50 @@
+# Pick-one courses, and which of them each batch was offered. The lists change every year.
+#
+# Each block is one list, for one batch (the year that batch joined).
+# Every year, ADD a new block at the end. Don't edit or delete the old ones: the site
+# compares them to work out which courses are no longer offered.
+#
+# - Every block starts with "- id:" at the left edge.
+# - choice: humanities or creative-practices
+# - complete: false means "we only know part of this list", so nothing is marked as removed.
+# - A course needs a title. Add code, credits and ltp only if you know them; don't guess.
+# - A course gets its own page only when someone has something to write about it.
+
+- id: 2025-humanities
+  batch: 2025
+  semester: 2
+  choice: humanities
+  complete: false
+  source: "The editor remembers this one course from the 2025 batch's list. The rest of that list is unknown."
+  lastChecked: 2026-12-31
+  courses:
+    - title: "Language and Communication"
+
+- id: 2026-creative-practices
+  batch: 2026
+  semester: 1
+  choice: creative-practices
+  source: "Appendix of the product brief, as seen by the 2026 batch"
+  lastChecked: 2026-12-09
+  courses:
+    - { code: CP-111, title: "Music Instrumental", credits: 2.5, ltp: "0-1-3" }
+    - { code: CP-112, title: "Music Vocal", credits: 2.5, ltp: "0-1-3" }
+    - { code: CP-113, title: "Dance", credits: 2.5, ltp: "0-1-3" }
+    - { code: CP-121, title: "Painting", credits: 2.5, ltp: "0-1-3" }
+    - { code: CP-123, title: "Advertising Designing and Calligraphy", credits: 2.5, ltp: "0-1-3" }
+
+- id: 2026-humanities
+  batch: 2026
+  semester: 2
+  choice: humanities
+  source: "A 2026-batch student's list, not an official document"
+  lastChecked: 2026-12-23
+  courses:
+    - { code: HS-211, title: "Introduction to Elements of Literature", credits: 3, ltp: "3-0-0" }
+    - { code: HS-222, title: "English Syntax", credits: 3, ltp: "3-0-0" }
+    - { code: HS-231, title: "Development of Societies", credits: 3, ltp: "2-1-0" }
+    - { code: HS-241, title: "Introduction to Gandhian Philosophy", credits: 3, ltp: "2-1-0" }
+    - { code: HS-242, title: "Formal Logic", credits: 3, ltp: "3-0-0" }
+    - { code: HS-244, title: "Introduction to Sankhya and Yoga Philosophy", credits: 3, ltp: "3-0-0" }
+    - { code: HS-251, title: "History of Early Indian Civilization", credits: 3, ltp: "2-1-0" }
+    - { code: HS-285, title: "Introduction to Environmental Studies", credits: 3, ltp: "3-0-0" }

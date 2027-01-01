@@ -36,6 +36,7 @@ Run `npm run build` and `npm run check` before saying a content or code change i
   - `places/en/<place>.md`: map places
   - `events/<yyyy-mm-dd>-<name>.md`: one event per file
   - `experiences/en/<name>.md`: seniors' own experiences, shown only with `approved: true`
+  - `offerings.yaml`: pick-one courses (humanities, Creative Practices) offered to each batch. Add a block each year, never edit old ones; rules in `src/lib/offerings.ts`, steps in CONTRIBUTING.md
   - `academic-calendar.yaml`: official academic dates
 - **Schemas** live in `src/content.config.ts`. They are the rules every content file must follow. Change them only with a reason, and say so in the PR.
 - **Config**:

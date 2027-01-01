@@ -1,33 +1,80 @@
 ---
 /**
  * Subject explorer: listed subjects by semester, plus a search box that also finds
- * the unlisted ones (other branches, later years).
+ * the unlisted ones (other branches, later years). Pick-one courses come from
+ * content/offerings.yaml, so each year's list can differ without touching any page.
  */
 import Base from '../../layouts/Base.astro';
 import StageList from '../../components/StageList.astro';
-import { getSubjects, subjectUrl } from '../../lib/content';
+import { getOfferings, getSubjects, subjectUrl } from '../../lib/content';
+import { CHOICES, isPageFor, sameCourse, summarise, type ListedCourse } from '../../lib/offerings';
 import { sectionById } from '../../config/sections';
 import { SHOW_CONTRIBUTE } from '../../config/site';
 import { ELECTIVE_SLOTS } from '../../config/electives';
 import { t } from '../../i18n';
 
 const subjects = await getSubjects();
-const listed = subjects.filter((s) => s.data.listed);
-const semesters = [...new Set([1, 2, ...listed.map((s) => s.data.semester), ...Object.keys(ELECTIVE_SLOTS).map(Number)])].sort((a, b) => a - b);
-const metaFor = (s: (typeof subjects)[number]) =>
-  [
-    s.data.credits && t('subjects.credits').replace('{n}', String(s.data.credits)),
-    s.data.ltp && `L-T-P ${s.data.ltp}`,
-  ].filter(Boolean).join(' · ');
-const stages = semesters.map((sem) => ({
-  label: t('subjects.semester').replace('{n}', String(sem)),
-  pages: [
-    ...listed
-      .filter((s) => s.data.semester === sem)
-      .map((s) => ({ href: subjectUrl(s), title: `${s.data.code} ${s.data.title}`, meta: metaFor(s), status: s.data.status })),
-    ...(ELECTIVE_SLOTS[sem] ?? []).map((kind) => ({ title: t(`subjects.slot.${kind}`) })),
-  ],
-}));
+const offerings = await getOfferings();
+const semesterLabel = (n: number) => t('subjects.semester').replace('{n}', String(n));
+const metaFor = (c: { credits?: number; ltp?: string }) =>
+  [c.credits && t('subjects.credits').replace('{n}', String(c.credits)), c.ltp && `L-T-P ${c.ltp}`].filter(Boolean).join(' · ');
+
+// A course on any pick-one list is shown with its list, not with the compulsory ones.
+const onAList = (s: (typeof subjects)[number]) => offerings.some((o) => o.courses.some((c) => isPageFor(c, s.data)));
+const listed = subjects.filter((s) => s.data.listed && !onAList(s));
+const rowFor = (course: ListedCourse, extra?: string) => {
+  const page = subjects.find((s) => isPageFor(course, s.data));
+  return {
+    href: page && subjectUrl(page),
+    title: [course.code, course.title].filter(Boolean).join(' '),
+    meta: [metaFor(course), extra ?? (!page && t('offerings.noPage'))].filter(Boolean).join(' · '),
+    status: page?.data.status,
+  };
+};
+const choices = CHOICES.flatMap((choice) => {
+  const found = summarise(offerings, choice);
+  return found ? [{ choice, ...found }] : [];
+});
+
+const semesters = [...new Set([1, 2, ...listed.map((s) => s.data.semester), ...choices.map((c) => c.latest.semester), ...Object.keys(ELECTIVE_SLOTS).map(Number)])].sort((a, b) => a - b);
+// An elective slot is left out when that semester already shows its pick-one list.
+const slotsFor = (sem: number) =>
+  (ELECTIVE_SLOTS[sem] ?? []).filter((kind) => !choices.some((c) => c.choice === kind && c.latest.semester === sem));
+const stages = semesters.flatMap((sem) => [
+  {
+    label: semesterLabel(sem),
+    pages: [
+      ...listed
+        .filter((s) => s.data.semester === sem)
+        .map((s) => ({ href: subjectUrl(s), title: `${s.data.code} ${s.data.title}`, meta: metaFor(s.data), status: s.data.status })),
+      ...slotsFor(sem).map((kind) => ({ title: t(`subjects.slot.${kind}`) })),
+    ],
+  },
+  ...choices
+    .filter((c) => c.latest.semester === sem)
+    .map(({ choice, latest }) => ({
+      label: t('offerings.pickOne').replace('{n}', String(sem)),
+      title: t(`offerings.${choice}`),
+      blurb: [t('offerings.note').replace('{batch}', String(latest.batch)), !latest.complete && t('offerings.partial')].filter(Boolean).join(' '),
+      pages: latest.courses.map((course) => rowFor(course)),
+    })),
+]);
+const removed = choices
+  .filter((c) => c.removed.length > 0)
+  .map(({ choice, latest, removed }) => ({
+    label: t(`offerings.${choice}`),
+    pages: removed.map((r) =>
+      rowFor(r.course, t('offerings.removed').replace('{batch}', String(latest.batch)).replace('{last}', String(r.lastBatch))),
+    ),
+  }));
+
+// Courses that are only a name on a list, so search finds them too.
+const nameOnly = offerings
+  .flatMap((o) => o.courses.map((course) => ({ course, choice: o.choice, batch: o.batch })))
+  .sort((a, b) => b.batch - a.batch)
+  .filter(({ course }, i, all) => !subjects.some((s) => isPageFor(course, s.data)) && all.findIndex((x) => sameCourse(x.course, course)) === i);
+const searchText = (...words: (string | undefined)[]) =>
+  words.filter(Boolean).flatMap((w) => [w!, w!.replace('-', '')]).join(' ').toLowerCase();
 ---
 <Base title={t('subjects.title')} description="Course-by-course common mistakes at IIT (BHU), and how to avoid them.">
   <div class="blueprint">
@@ -44,11 +91,19 @@ const stages = semesters.map((sem) => ({
       <p id="subject-search-hint" class="small muted">{t('subjects.searchHint')}</p>
       <ul class="results" hidden>
         {subjects.map((s) => (
-          <li data-text={`${s.data.code} ${s.data.code.replace('-', '')} ${s.data.title} ${s.data.branch ?? ''}`.toLowerCase()}>
+          <li data-text={searchText(s.data.code, ...s.data.otherCodes, s.data.title, s.data.branch)}>
             <a href={subjectUrl(s)}>
               <strong>{s.data.code} {s.data.title}</strong>
-              <span class="small muted">{[s.data.branch, t('subjects.semester').replace('{n}', String(s.data.semester)), metaFor(s)].filter(Boolean).join(' · ')}</span>
+              <span class="small muted">{[s.data.branch, semesterLabel(s.data.semester), metaFor(s.data)].filter(Boolean).join(' · ')}</span>
             </a>
+          </li>
+        ))}
+        {nameOnly.map(({ course, choice, batch }) => (
+          <li data-text={searchText(course.code, course.title)}>
+            <span class="result">
+              <strong>{course.code} {course.title}</strong>
+              <span class="small muted">{[t(`offerings.${choice}`), t('experiences.batch').replace('{n}', String(batch)), t('offerings.noPage')].join(' · ')}</span>
+            </span>
           </li>
         ))}
       </ul>
@@ -57,6 +112,12 @@ const stages = semesters.map((sem) => ({
 
     <div class="browse">
       <StageList stages={stages} />
+      {removed.length > 0 && (
+        <section class="removed">
+          <h2>{t('offerings.removedTitle')}</h2>
+          <StageList stages={removed} />
+        </section>
+      )}
     </div>
     {SHOW_CONTRIBUTE && <p class="add" data-only="senior"><a class="btn" href="/contribute/">{t('experiences.add')}</a></p>}
   </div>
@@ -94,7 +155,8 @@ const stages = semesters.map((sem) => ({
   .search p { margin: var(--space-1) 0 var(--space-2); }
   .results { list-style: none; margin: 0; padding: 0 var(--space-3); background: var(--surface); border: var(--rule); border-radius: var(--radius); }
   .results li:not([hidden]) ~ li:not([hidden]) { border-top: var(--rule); } /* lines only between matches */
-  .results a { display: grid; gap: 0.15rem; padding: 0.7rem 0; color: var(--ink); text-decoration: none; line-height: 1.4; }
+  .results a, .results .result { display: grid; gap: 0.15rem; padding: 0.7rem 0; color: var(--ink); text-decoration: none; line-height: 1.4; }
   .results a:hover strong { text-decoration: underline; text-decoration-color: var(--accent); }
+  .removed { margin-top: var(--space-5); }
   .add { margin-top: var(--space-4); }
 </style>

@@ -11,7 +11,12 @@ import { splitId } from '../../lib/content';
 import { t } from '../../i18n';
 
 // code → file name, for every subject that already has a file (so an entry becomes an experience, not a new subject).
-const existing = Object.fromEntries((await getCollection('subjects')).map((s) => [s.data.code, splitId(s.id).slug]));
+// Old codes go in first, so a page's current code always wins.
+const subjects = await getCollection('subjects');
+const existing = Object.fromEntries([
+  ...subjects.flatMap((s) => s.data.otherCodes.map((code) => [code, splitId(s.id).slug])),
+  ...subjects.map((s) => [s.data.code, splitId(s.id).slug]),
+]);
 const words = Object.fromEntries(
   (['approve', 'reject', 'delete', 'confirmDelete', 'file', 'copy', 'copied', 'newSubject', 'experience', 'anonymous', 'failed', 'makeFile', 'covers', 'files', 'download', 'missingFiles', 'publishFile', 'filePdf', 'filePhoto', 'withdraw', 'removeHint', 'checkName', 'emailRemoved', 'changed'] as const)
     .map((key) => [key, t(`review.${key}`)]),

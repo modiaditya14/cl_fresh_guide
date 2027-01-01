@@ -60,6 +60,21 @@ One or two lines about the event.
 
 It then appears in the calendar, on the map page and in the "This week" block. Delete the `endDate` and `place` lines if they don't apply. If an event is called off, add `cancelled: true` instead of deleting the file. The phone calendar feed (`/events.ics`) only includes events with `status: published`.
 
+## Pick-one courses: the lists change every year
+
+Humanities electives and Creative Practices are chosen from a list, and the list differs from batch to batch. It lives in one file, `src/content/offerings.yaml`, separate from the subject pages.
+
+**Each time a new list comes out** (at semester registration):
+
+1. Add a new block at the end of the file. Copy an old one and change `id`, `batch`, `semester`, `source`, `lastChecked` and the courses.
+2. Don't edit or delete old blocks, and don't delete the page of a course that has gone. The site works out what is missing from the newest list, says so on the page, and keeps the seniors' advice.
+3. If you only know some of the list, add `complete: false`. Nothing is then marked as removed.
+4. If a course has a new code and already has a page, put the old code in the page's `otherCodes`, and change `code`. Don't rename the file: its name is the page's address, and seniors' experiences point to it.
+
+A course on the list doesn't need a page. Add one (a file in `src/content/subjects/en/`) only when someone has something to write; with the same `code`, the list links to it by itself.
+
+When a new batch joins, also change `currentBatch` in `src/config/site.ts`. The tracker then warns until that batch's lists are added.
+
 ## Seniors: sharing experiences
 
 Seniors from any branch don't need to edit files. They sign in on `/contribute/` and fill in a form, for an existing subject or a new one. They can attach their own notes or photos, and delete their own entries. The editor reads each entry, and checks each file, on `/review/` before it goes anywhere (see [SIGNIN_SETUP.md](SIGNIN_SETUP.md)).
