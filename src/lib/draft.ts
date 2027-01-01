@@ -7,7 +7,7 @@
 /** Every field kept, with the longest text it can hold. */
 export const DRAFT_LIMITS = {
   subject: 80, code: 12, title: 120, covers: 4000, mistakes: 4000, assessed: 4000, help: 4000,
-  semester: 10, credits: 10, batch: 10, branch: 60, name: 60,
+  semester: 10, credits: 10, batch: 10, branch: 60, name: 60, note: 300,
 } as const;
 
 export type DraftField = keyof typeof DRAFT_LIMITS;

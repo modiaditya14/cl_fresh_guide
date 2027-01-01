@@ -47,6 +47,8 @@ const STATE_COOKIE = 'fk_state';
 const ROLE_COOKIE = 'fk_role';
 /** The address of their Google picture, for the header. */
 const PICTURE_COOKIE = 'fk_pic';
+/** Only there for event editors, so the header can offer them "Add an event". */
+const EDITOR_COOKIE = 'fk_editor';
 // Signed out this long after the last visit. Each visit while signed in starts it again...
 const SESSION_SECONDS = 60 * DAY;
 // ...but never past this long after actually signing in with Google.
@@ -148,6 +150,7 @@ async function sessionCookies(env: Env, email: string, auth: number, picture: st
   return [
     cookie(SESSION_COOKIE, session, seconds),
     pageCookie(ROLE_COOKIE, roleOf(env, email), seconds),
+    pageCookie(EDITOR_COOKIE, isEventEditor(env, email) ? '1' : '', isEventEditor(env, email) ? seconds : 0),
     // Without a picture, this also removes one left by whoever signed in here before.
     pageCookie(PICTURE_COOKIE, picture, picture ? seconds : 0),
   ];
@@ -351,11 +354,16 @@ function checkSubmission(body: any): { data: Record<string, string | number> } |
     if (value.length > 4000) return { field };
     data[field] = value;
   }
-  if (!data.mistakes && !data.assessed && !data.help) return { field: 'mistakes' };
   // How many files the browser is about to send, so the editor can tell if one never arrived.
   const files = Number(body.files ?? 0);
   if (!Number.isInteger(files) || files < 0 || files > CONTRIBUTIONS.maxFiles) return { field: 'files' };
   data.files = files;
+  // A file is enough on its own; without one, something has to be written.
+  if (!files && !data.mistakes && !data.assessed && !data.help) return { field: 'mistakes' };
+  // The optional description of the files. Dropped if there are none.
+  const note = clean(body.note).replace(/\s+/g, ' ');
+  if (note.length > 300) return { field: 'note' };
+  data.note = files ? note : '';
   if (body.consent !== true) return { field: 'consent' };
   data.consent = CONTRIBUTIONS.consentVersion;
   return { data };
@@ -570,7 +578,7 @@ async function api(request: Request, url: URL, env: Env) {
   if (method === 'GET' && path === '/api/auth/login') return login(url, env);
   if (method === 'GET' && path === '/api/auth/callback') return callback(request, url, env);
   if (method === 'POST' && path === '/api/auth/logout') {
-    return json({ ok: true }, 200, [cookie(SESSION_COOKIE, '', 0), pageCookie(ROLE_COOKIE, '', 0), pageCookie(PICTURE_COOKIE, '', 0)]);
+    return json({ ok: true }, 200, [cookie(SESSION_COOKIE, '', 0), pageCookie(ROLE_COOKIE, '', 0), pageCookie(PICTURE_COOKIE, '', 0), pageCookie(EDITOR_COOKIE, '', 0)]);
   }
 
   const person = await signedIn(request, env);
@@ -578,7 +586,7 @@ async function api(request: Request, url: URL, env: Env) {
     if (!person) {
       // Takes away a leftover "signed in" marker, so pages stop showing a side.
       const left = readCookie(request, ROLE_COOKIE) !== undefined;
-      return json({ configured: true, signedIn: false }, 200, left ? [pageCookie(ROLE_COOKIE, '', 0), pageCookie(PICTURE_COOKIE, '', 0)] : []);
+      return json({ configured: true, signedIn: false }, 200, left ? [pageCookie(ROLE_COOKIE, '', 0), pageCookie(PICTURE_COOKIE, '', 0), pageCookie(EDITOR_COOKIE, '', 0)] : []);
     }
     const { email, admin, eventEditor, fresher, stale } = person;
     // Asking this is what renews the sign-in.

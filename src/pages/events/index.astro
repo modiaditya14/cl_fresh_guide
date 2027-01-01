@@ -1,12 +1,14 @@
 ---
 /** First-year calendar: club events + official academic dates, by month. */
 import Base from '../../layouts/Base.astro';
-import { getEvents, getPlaces, getAcademicDates, getGuidePages, eventUrl, guideUrl, isoDay, splitId } from '../../lib/content';
+import { getEvents, getPlaces, getAcademicDates, getGuidePages, eventUrl, guideUrl, isoDay, splitId, formatDate, TZ } from '../../lib/content';
 import { t } from '../../i18n';
 import { SHOW_EVENT_ADD } from '../../config/site';
 import { organiserKey, OFFICIAL } from '../../lib/eventFilter';
 
 const events = await getEvents();
+// When this list was made. The site is rebuilt whenever an event changes.
+const listedAt = formatDate(new Date(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TZ });
 const official = await getAcademicDates();
 const guidePages = (await getGuidePages()).filter((p) => p.data.section === 'events');
 // Places with a page, so an event can link to its spot on the map.
@@ -60,6 +62,12 @@ const weekdays = (start: string, end: string) =>
   </div>
   <div class="wrap cal">
     <div class="controls">
+      <p class="refresh">
+        <button type="button" class="btn" data-refresh hidden>{t('calendar.refresh')}</button>
+        <span class="small muted">{t('calendar.listedAt').replace('{when}', listedAt)}</span>
+      </p>
+      <p class="small" data-offline role="status" hidden>{t('calendar.offline')}</p>
+      <p class="small muted">{t('calendar.phoneRefresh')}</p>
       <p class="legend small">
         <span class="key"><span class="bar bar--event" aria-hidden="true"></span>Club or student event</span>
         <span class="key"><span class="bar bar--official" aria-hidden="true"></span>Official date (always check the source)</span>
@@ -178,6 +186,14 @@ const weekdays = (start: string, end: string) =>
     save();
   }));
   box.addEventListener('change', apply);
+  // Loads the page again, so a change made since it was opened shows. (An installed app has no reload button.)
+  const refresh = document.querySelector<HTMLButtonElement>('[data-refresh]')!;
+  refresh.hidden = false;
+  refresh.addEventListener('click', () => {
+    // Offline, a reload would only show the saved copy again, so say that.
+    document.querySelector<HTMLElement>('[data-offline]')!.hidden = navigator.onLine;
+    if (navigator.onLine) location.reload();
+  });
   // The choices only work with scripts on, so they start hidden.
   if (filter) filter.hidden = false;
   withHiddenKeys((saved) => { hidden = saved; apply(); });
@@ -203,6 +219,10 @@ const weekdays = (start: string, end: string) =>
   .choice { display: flex; gap: 0.6rem; align-items: center; min-height: var(--tap); cursor: pointer; }
   .choice input { flex: none; width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
   .filter-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 var(--space-3); }
+
+  .refresh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; }
+  .controls > p.small { margin: 0; }
+  .controls > p[hidden] { display: none; }
 
   .month { margin-top: var(--space-5); }
   .month h2 {

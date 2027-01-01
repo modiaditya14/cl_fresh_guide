@@ -68,6 +68,8 @@ const tools = [
         // "all" sees both sides, so their own pick stands.
         const role = (document.cookie.match(/(?:^|; )fk_role=(fresher|senior|all)(?:;|$)/) || [])[1];
         if (role) document.documentElement.dataset.role = role;
+        // Event editors also get "Add an event" while it's closed to everyone else.
+        if (/(?:^|; )fk_editor=1(?:;|$)/.test(document.cookie)) document.documentElement.dataset.editor = '';
         // Which visit to the site this is on this device: 1, 2, or 3 for any later one. A new visit
         // starts after 30 minutes without opening a page, so refreshing or moving around doesn't
         // use them up. From the third, the home pages leave out their introduction for someone
@@ -114,6 +116,18 @@ const tools = [
         </nav>
         <!-- Signed out: the sign-in button. Signed in: their Google picture, in the same place. -->
         <a class="header-signin" data-when="out" href="/api/auth/login?next=/" rel="nofollow">{t('account.signInShort')}</a>
+        <!-- Signed in (not freshers): the quick way to send something in. -->
+        <details class="add" data-when="in" data-only="senior" data-editor-only={SHOW_CONTRIBUTE || SHOW_EVENT_ADD ? undefined : ''}>
+          <summary aria-label={t('add.label')}>
+            <svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span class="add-word">{t('add.button')}</span>
+          </summary>
+          <div class="me-panel">
+            {SHOW_CONTRIBUTE && <a href="/contribute/">{t('experiences.add')}</a>}
+            {/* While sending events is switched off, only event editors can use the form. */}
+            <a href="/events/add/" data-editor-only={SHOW_EVENT_ADD ? undefined : ''}>{t('addEvent.cta')}</a>
+          </div>
+        </details>
         <details class="me" data-when="in">
           <summary class="icon-btn" aria-label={t('account.yours')}>
             <span class="me-face">
@@ -235,6 +249,8 @@ const tools = [
         const role = /(?:^|; )fk_role=(fresher|senior|all)(?:;|$)/.exec(document.cookie)?.[1];
         if (role) html.dataset.role = role;
         else delete html.dataset.role;
+        if (/(?:^|; )fk_editor=1(?:;|$)/.test(document.cookie)) html.dataset.editor = '';
+        else delete html.dataset.editor;
         const picture = document.querySelector<HTMLImageElement>('.me-picture');
         const address = /(?:^|; )fk_pic=(https:[^;]+)/.exec(document.cookie)?.[1];
         if (address) picture?.setAttribute('src', address);
@@ -307,10 +323,21 @@ const tools = [
     position: absolute; right: 0; top: calc(100% + 0.5rem); min-width: 10rem; padding: 0 1rem;
     background: var(--bg); border: var(--rule-firm); border-radius: var(--radius);
   }
-  .me-panel button {
-    width: 100%; min-height: var(--tap); padding: 0; cursor: pointer; white-space: nowrap;
-    font: 550 1rem/1.25 var(--font-body); color: var(--ink); text-align: left; background: none; border: 0;
+  .me-panel button, .me-panel a {
+    display: flex; align-items: center; width: 100%; min-height: var(--tap); padding: 0; cursor: pointer; white-space: nowrap;
+    font: 550 1rem/1.25 var(--font-body); color: var(--ink); text-align: left; text-decoration: none; background: none; border: 0;
   }
+
+  /* "+ Add", and under it what can be sent. On narrow phones just the plus. */
+  .add { position: relative; }
+  .add summary {
+    display: flex; align-items: center; justify-content: center; gap: 0.35rem; min-width: var(--tap); min-height: var(--tap);
+    padding: 0 0.6rem; list-style: none; cursor: pointer; white-space: nowrap;
+    font-weight: 650; font-size: 0.95rem; color: var(--on-accent); background: var(--accent); border-radius: var(--pill);
+  }
+  .add summary::-webkit-details-marker { display: none; }
+  .add-word { display: none; }
+  @media (min-width: 30rem) { .add-word { display: inline; } }
 
   .icon-btn {
     display: grid; place-items: center; width: var(--tap); height: var(--tap);

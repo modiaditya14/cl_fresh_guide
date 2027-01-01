@@ -781,4 +781,23 @@ await check('drafts: untouched ones go after 180 days', async () => {
   assert.equal((await readDraft(busy)).draft.mistakes, 'not yet');
 });
 
+await check('a file is enough without any writing, and its description is optional', async () => {
+  const sender = sessionOf(await signIn('fileonly@college.test'));
+  const bare = { ...entry, mistakes: '', files: 1 };
+  for (const [patch, note] of [[{}, ''], [{ note: '  Mid-sem   notes ' }, 'Mid-sem notes'], [{ note: 'x', files: 0, help: 'Ask around' }, '']]) {
+    const reply = await call('/api/submissions', { method: 'POST', cookie: sender, body: { ...bare, ...patch } });
+    assert.equal(reply.status, 201);
+    const saved = JSON.parse(sqlite.prepare('SELECT data FROM submissions WHERE id = ?').get((await reply.json()).id).data);
+    assert.equal(saved.note, note);
+  }
+  assert.equal((await call('/api/submissions', { method: 'POST', cookie: sender, body: { ...bare, note: 'n'.repeat(301) } })).status, 400);
+  assert.ok(submissionFile({ ...entry, code: 'MA-101', batch: 2025, mistakes: '', note: '<b>Notes</b>' }, 1, 'ma-101', '2027-01-01').content.includes('**About the files**\n\n&lt;b&gt;Notes'));
+});
+
+await check('only event editors get the marker that shows them "Add an event"', async () => {
+  const markerFor = async (email) => (await signIn(email)).headers.getSetCookie().find((c) => c.startsWith('fk_editor='));
+  assert.match(await markerFor('editor@example.test'), /^fk_editor=1; .*Max-Age=[1-9]/);
+  assert.match(await markerFor('plain@college.test'), /^fk_editor=; .*Max-Age=0/);
+});
+
 console.log(`\n${passed} checks passed`);

@@ -21,7 +21,7 @@ const words = Object.fromEntries(
   (['approve', 'reject', 'delete', 'confirmDelete', 'file', 'copy', 'copied', 'newSubject', 'experience', 'anonymous', 'failed', 'makeFile', 'covers', 'files', 'download', 'missingFiles', 'publishFile', 'filePdf', 'filePhoto', 'withdraw', 'removeHint', 'checkName', 'emailRemoved', 'changed'] as const)
     .map((key) => [key, t(`review.${key}`)]),
 );
-const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistakes'), assessed: t('contribute.assessed'), help: t('contribute.help') };
+const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistakes'), assessed: t('contribute.assessed'), help: t('contribute.help'), note: t('contribute.note') };
 ---
 <Base title={t('review.title')} noindex>
   <div class="wrap page-top">

@@ -125,7 +125,8 @@
 /* Signed in (<html data-role>, set in layouts/Base.astro): each side sees only its own things. */
 :root:not([data-role]) [data-when='in'],
 :root[data-role] [data-when='out'],
-:root[data-role='fresher'] [data-only='senior'] { display: none !important; }
+:root[data-role='fresher'] [data-only='senior'],
+:root:not([data-editor]) [data-editor-only] { display: none !important; }
 
 html {
   -webkit-text-size-adjust: 100%;

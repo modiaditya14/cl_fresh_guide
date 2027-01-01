@@ -20,7 +20,7 @@ const limits = (text: string) => text.replace('{count}', String(CONTRIBUTIONS.ma
 // Wording the script needs.
 const words = {
   ...Object.fromEntries(
-    (['covers', 'mistakes', 'assessed', 'help', 'discard', 'remove', 'fileTooBig', 'fileWrongType', 'fileTooMany', 'previewEmpty', 'send', 'sending', 'uploading', 'uploadFailed', 'uploadLimit'] as const)
+    (['covers', 'mistakes', 'assessed', 'help', 'note', 'pick', 'addNew', 'newSubject', 'discard', 'remove', 'fileTooBig', 'fileWrongType', 'fileTooMany', 'previewEmpty', 'send', 'sending', 'uploading', 'uploadFailed', 'uploadLimit'] as const)
       .map((key) => [key, limits(t(`contribute.${key}`))]),
   ),
   anonymous: t('experiences.anonymous'),
@@ -53,8 +53,8 @@ const words = {
       <h2 class="ask-title">{t('contribute.askTitle')}</h2>
       <ul>
         <li>{t('contribute.askSubject')}</li>
-        <li>{t('contribute.askWords')}</li>
         <li>{t('contribute.askFiles')} {limits(t('contribute.filesHint'))}</li>
+        <li>{t('contribute.askWords')}</li>
         <li>{t('contribute.askYou')}</li>
       </ul>
       <p><a class="btn btn--solid" data-signin href="/api/auth/login?next=/contribute/">{t('account.signIn')}</a></p>
@@ -80,15 +80,20 @@ const words = {
 
         <fieldset>
           <legend>{t('contribute.stepCourse')}</legend>
-          <label>{t('contribute.subject')}
-            <select name="subject" required>
-              <option value="">{t('contribute.choose')}</option>
-              {subjects.map((s) => (
-                <option value={splitId(s.id).slug} data-code={s.data.code} data-title={s.data.title} data-semester={s.data.semester}>{s.data.code} {s.data.title}</option>
-              ))}
-              <option value="new">{t('contribute.newSubject')}</option>
-            </select>
-          </label>
+          <div class="combo">
+            <label>{t('contribute.subject')}
+              <input id="subject-search" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="subject-list" autocomplete="off" placeholder={t('contribute.search')} required />
+            </label>
+            <ul id="subject-list" role="listbox" aria-label={t('contribute.subject')} hidden></ul>
+          </div>
+          {/* Holds the choice. The box above is what people see. */}
+          <select name="subject" hidden>
+            <option value="">{t('contribute.choose')}</option>
+            {subjects.map((s) => (
+              <option value={splitId(s.id).slug} data-code={s.data.code} data-title={s.data.title} data-semester={s.data.semester}>{s.data.code} {s.data.title}</option>
+            ))}
+            <option value="new">{t('contribute.newSubject')}</option>
+          </select>
 
           <fieldset data-new hidden disabled>
             <legend>{t('contribute.newSubjectDetails')}</legend>
@@ -102,6 +107,22 @@ const words = {
         </fieldset>
 
         <fieldset>
+          <legend>{t('contribute.stepFiles')}</legend>
+          <p class="small muted">{limits(t('contribute.filesHint'))}</p>
+          <label class="btn file-pick">{t('contribute.chooseFiles')}
+            <input type="file" data-pick multiple accept="application/pdf,image/jpeg,image/png,image/webp" />
+          </label>
+          <ul class="attached" data-attached></ul>
+          <p class="box box--warn" data-file-problem role="alert" hidden></p>
+          <div data-note hidden>
+            <label>{t('contribute.noteLabel')}
+              <input name="note" maxlength="300" />
+            </label>
+          </div>
+          <p class="small muted">{t('contribute.filesRules')}</p>
+        </fieldset>
+
+        <fieldset>
           <legend>{t('contribute.stepWords')}</legend>
           <p class="small muted">{t('contribute.oneOfThree')}</p>
           <p class="small muted">{t('contribute.draftNote')}</p>
@@ -111,17 +132,6 @@ const words = {
               <textarea name={a.id} rows="5" maxlength="4000"></textarea>
             </label>
           ))}
-        </fieldset>
-
-        <fieldset>
-          <legend>{t('contribute.stepFiles')}</legend>
-          <p class="small muted">{limits(t('contribute.filesHint'))}</p>
-          <label class="btn file-pick">{t('contribute.chooseFiles')}
-            <input type="file" data-pick multiple accept="application/pdf,image/jpeg,image/png,image/webp" />
-          </label>
-          <ul class="attached" data-attached></ul>
-          <p class="box box--warn" data-file-problem role="alert" hidden></p>
-          <p class="small muted">{t('contribute.filesRules')}</p>
         </fieldset>
 
         <fieldset>
@@ -176,10 +186,16 @@ const words = {
 
 <style>
   .ask-title { font-size: 1.1rem; margin-bottom: var(--space-2); }
+  .combo ul { list-style: none; margin: var(--space-1) 0 0; padding: 0; max-height: 18rem; overflow-y: auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s); }
+  .combo ul[hidden] { display: none; }
+  .combo :global(li) { margin: 0; padding: 0.6rem 0.75rem; min-height: var(--tap); cursor: pointer; }
+  .combo :global(li:hover), .combo :global(li[aria-selected='true']) { background: var(--accent-wash); }
 </style>
 
 <script>
   import { $, $$, loadAccount } from '../../lib/account';
+  import { fromEmail } from '../../lib/fromEmail';
+  import { matchesSubject } from '../../lib/subjectSearch';
   import { shrink, toBase64 } from '../../lib/image';
   import { CONTRIBUTIONS } from '../../config/contributions';
   import { DRAFT_FIELDS, DRAFT_KEY, DRAFT_TEXT, type DraftField, type DraftFields } from '../../lib/draft';
@@ -207,9 +223,9 @@ const words = {
   function preview() {
     const isNew = select.value === 'new';
     const subject = isNew ? `${value('code')} ${value('title')}`.trim() : select.value ? select.selectedOptions[0].text : '';
-    const written = (isNew ? ['covers', 'mistakes', 'assessed', 'help'] : ['mistakes', 'assessed', 'help']).filter(value);
+    const written = [...(isNew ? ['covers'] : []), 'mistakes', 'assessed', 'help', ...(attached.length ? ['note'] : [])].filter(value);
     const box = $('[data-preview]');
-    if (!subject && !written.length) return box.replaceChildren(make('p', words.previewEmpty, 'small muted'));
+    if (!subject && !written.length && !attached.length) return box.replaceChildren(make('p', words.previewEmpty, 'small muted'));
     const who = [value('name') || words.anonymous, value('branch'), value('batch') && words.batch.replace('{n}', value('batch'))]
       .filter(Boolean).join(' · ');
     box.replaceChildren(
@@ -219,11 +235,110 @@ const words = {
     );
   }
 
+  /* ---------- The subject box: type to search, or add one that isn't there ---------- */
+
+  const search = $<HTMLInputElement>('#subject-search');
+  const list = $('#subject-list');
+  let active = -1; // the highlighted line, for the arrow keys
+
+  const chosenLabel = () => (select.value ? select.selectedOptions[0].text : '');
+
+  /** Makes the box match the choice. */
+  function syncSubject() {
+    // Never wipe what someone is in the middle of typing.
+    if (select.value || document.activeElement !== search) search.value = chosenLabel();
+    search.setCustomValidity(select.value ? '' : words.pick);
+  }
+
+  function closeList() {
+    list.hidden = true;
+    active = -1;
+    search.setAttribute('aria-expanded', 'false');
+    search.removeAttribute('aria-activedescendant');
+  }
+
+  function setSubject(next: string) {
+    select.value = next;
+    // As if picked by hand, so the draft is saved too.
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    select.dispatchEvent(new Event('change'));
+  }
+
+  function choose(next: string) {
+    const typedText = search.value.trim();
+    // Adding a subject: start it off with what was typed, as its code or its name.
+    if (next === 'new' && typedText && typedText !== chosenLabel()) {
+      const box = form.elements.namedItem(/^[a-z]{2,5}[\s-]?\d{3}[a-z]?$/i.test(typedText) ? 'code' : 'title') as HTMLInputElement;
+      if (!box.value) box.value = typedText;
+    }
+    setSubject(next);
+    closeList();
+  }
+
+  function highlight() {
+    [...list.children].forEach((item, i) => item.setAttribute('aria-selected', String(i === active)));
+    const item = list.children[active];
+    if (!item) return search.removeAttribute('aria-activedescendant');
+    search.setAttribute('aria-activedescendant', item.id);
+    item.scrollIntoView({ block: 'nearest' });
+  }
+
+  function openList(query: string) {
+    const found = [...select.options].filter((o) => o.dataset.code && matchesSubject(query, o.dataset.code, o.dataset.title!));
+    const add = query.trim() ? words.addNew.replace('{query}', query.trim()) : words.newSubject;
+    list.replaceChildren(...[...found.map((o) => [o.value, o.text]), ['new', add]].map(([next, text], i) => {
+      const item = make('li', text);
+      item.id = `subject-option-${i}`;
+      item.setAttribute('role', 'option');
+      item.addEventListener('click', () => choose(next));
+      return item;
+    }));
+    list.hidden = false;
+    search.setAttribute('aria-expanded', 'true');
+    active = query.trim() && found.length ? 0 : -1;
+    highlight();
+  }
+
+  // Everything is listed on opening; only new typing narrows it.
+  const showAll = () => {
+    openList(search.value === chosenLabel() ? '' : search.value);
+    search.select();
+  };
+  search.addEventListener('focus', showAll);
+  search.addEventListener('click', () => { if (list.hidden) showAll(); });
+  search.addEventListener('input', () => {
+    if (select.value) setSubject('');
+    openList(search.value);
+  });
+  search.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (list.hidden) return showAll();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      active = (Math.max(active, step > 0 ? -1 : 0) + step + list.children.length) % list.children.length;
+      highlight();
+    } else if (event.key === 'Enter' && !list.hidden) {
+      event.preventDefault(); // choosing a subject must not send the form
+      (list.children[active] as HTMLElement | undefined)?.click();
+    } else if (event.key === 'Escape') closeList();
+  });
+  // Tapping a line must not take the focus away before the tap counts.
+  list.addEventListener('mousedown', (event) => event.preventDefault());
+  search.addEventListener('blur', () => {
+    closeList();
+    // A code or a full name typed out counts as choosing it.
+    const text = search.value.trim().toLowerCase();
+    const exact = !select.value && text && [...select.options].find((o) => [o.text, o.dataset.code, o.dataset.title].some((v) => v?.toLowerCase() === text));
+    if (exact) setSubject(exact.value);
+    else if (select.value) search.value = chosenLabel();
+  });
+
   // A disabled fieldset is skipped by the browser's "please fill this in" check.
   const showNewFields = () => {
     const isNew = select.value === 'new';
     newFields.hidden = !isNew;
     newFields.disabled = !isNew;
+    syncSubject();
     preview();
   };
   select.addEventListener('change', showNewFields);
@@ -315,6 +430,14 @@ const words = {
     push();
   }
 
+  // The year and branch in the signed-in email, for the boxes under "About you".
+  let fromAddress = { batch: '', branch: '' };
+  /** Fills empty boxes only. The branch is optional and shown to readers, so a draft that left it out stays that way. */
+  function fillAboutYou(draft: DraftFields | null) {
+    if (!field('batch').value) field('batch').value = fromAddress.batch;
+    if (!draft && !field('branch').value) field('branch').value = fromAddress.branch;
+  }
+
   /** Puts a draft into the form, or empties those fields for a cleared one. */
   function show(fields: DraftFields | null) {
     for (const name of DRAFT_FIELDS) {
@@ -324,6 +447,7 @@ const words = {
     }
     // A draft keeps its own subject, so what was written about one course can't slip under another.
     if (!select.value && known) select.value = wanted!;
+    fillAboutYou(fields);
     hasText = !!fields;
     restoredNote.hidden = !fields;
     showNewFields();
@@ -393,6 +517,8 @@ const words = {
       return item;
     }));
     $('[data-preview-files]').hidden = !attached.length;
+    $('[data-note]').hidden = !attached.length;
+    preview();
   }
 
   picker.addEventListener('change', async () => {
@@ -490,7 +616,8 @@ const words = {
       data.semester = option.dataset.semester;
     }
     delete data.subject;
-    if (![data.mistakes, data.assessed, data.help].some((v) => String(v ?? '').trim())) return showProblem('invalid');
+    // A file is enough on its own; without one, something has to be written.
+    if (!attached.length && ![data.mistakes, data.assessed, data.help].some((v) => String(v ?? '').trim())) return showProblem('invalid');
 
     sendButton.disabled = true;
     sendButton.textContent = words.sending;
@@ -566,6 +693,11 @@ const words = {
     if (me.fresher || me.open === false) {
       form.hidden = true;
       $(me.fresher ? '[data-fresher]' : '[data-closed]').hidden = false;
-    } else loadDraft(me.email!);
+    } else {
+      fromAddress = fromEmail(me.email!);
+      fillAboutYou(null);
+      preview();
+      loadDraft(me.email!);
+    }
   });
 </script>

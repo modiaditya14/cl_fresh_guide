@@ -374,4 +374,23 @@ check('a new code is still the same course, and a shared name is not the same pa
   assert.equal(courseStatus(offerings, page('HID-999', 'Formal Logic')), undefined);
 });
 
+// ---- what an institute email says ----
+
+const { fromEmail } = await import(new URL('src/lib/fromEmail.ts', root));
+const now = new Date('2027-01-01');
+
+check('the year comes from every batch email, the branch only from listed codes', () => {
+  for (const [email, batch, branch] of [
+    ['a.b.cse25@college.test', '2025', 'CSE'], ['A.EEE26+tag@college.test', '2026', 'EEE'], ['a.mat24@college.test', '2024', 'MnC'],
+    ['a.zzz25@college.test', '2025', ''], ['a.constructor25@college.test', '2025', ''], ['a25@college.test', '2025', ''],
+    ['a.cse2005@college.test', '', ''], ['a.cse99@college.test', '', ''], ['a.cse25x@college.test', '', ''], ['a@college.test', '', ''],
+  ]) assert.deepEqual(fromEmail(email, now), { batch, branch }, email);
+});
+
+const { matchesSubject } = await import(new URL('src/lib/subjectSearch.ts', root));
+check('a subject is found by part of its name or by its code, however the code is typed', () => {
+  for (const query of ['', 'csc101', 'CSC-101', 'csc 101', 'data struct', 'struct data']) assert.ok(matchesSubject(query, 'CSC-101', 'Data Structures'), query);
+  for (const query of ['csc102', 'data mining']) assert.ok(!matchesSubject(query, 'CSC-101', 'Data Structures'), query);
+});
+
 console.log(`\n${checks} checks passed`);

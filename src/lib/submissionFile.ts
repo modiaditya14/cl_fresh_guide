@@ -17,6 +17,8 @@ export interface Submission {
   mistakes?: string;
   assessed?: string;
   help?: string;
+  /** What the sender said about their files. */
+  note?: string;
 }
 
 /**
@@ -69,6 +71,7 @@ export function submissionFile(s: Submission, id: number, existing: string | und
       ['Mistakes, and how to avoid them', s.mistakes],
       ['How it was assessed', s.assessed],
       ['Where to get help', s.help],
+      ['About the files', s.note],
     ].filter(([, text]) => text);
     return {
       kind: 'experience' as const,
@@ -120,6 +123,7 @@ export function submissionFile(s: Submission, id: number, existing: string | und
       '',
       section('Where to get help', s.help, 'where to get help'),
       '',
+      ...(s.note ? [`**About the files**\n\n${safeMarkdown(s.note)}`, ''] : []),
     ].join('\n'),
   };
 }

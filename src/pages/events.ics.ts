@@ -17,6 +17,8 @@ export const GET: APIRoute = async () => {
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${SITE.shortName}//Calendar//EN`, 'CALSCALE:GREGORIAN',
     `X-WR-CALNAME:${esc(SITE.name)}`, 'X-WR-TIMEZONE:Asia/Kolkata',
+    // Asks the calendar app to look again every hour. Some ignore it, Google Calendar's schedule included.
+    'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H',
   ];
   for (const e of events) {
     const d = e.data;
