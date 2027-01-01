@@ -170,6 +170,8 @@ These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and th
 - [x] Map: add a search bar to find places
 - [ ] Events: a list of events, each linked to its place, shown in both the calendar and the map (reference: the Kashiyatra website). Built 26 Dec; still to compare with the Kashiyatra site, and add real events
 - [ ] Events: let clubs add them with little effort (built 30 Dec, switched off; my part below)
+- [ ] **Idea (not decided, 31 Dec):** ask seniors to send mail, and have the site read the mailbox over IMAP. Could be a second way in, next to the `/events/add/` paste page and the `/contribute/` form. Open questions: which mailbox, who may send (institute emails only?), and how to keep names and phone numbers private, as with pasted messages. Nothing is built.
+- [ ] **Idea (not decided, 31 Dec):** a Meta Business API and bot, so clubs or volunteers can send messages to a bot that drafts events for the editor to approve. This is the WhatsApp backup in the brief (section 5). Open questions: whether Meta's approval and costs are worth it, and whether the bot should replace the `/events/add/` paste page or sit beside it. Nothing is built.
 
 ### Club events: the plan
 
