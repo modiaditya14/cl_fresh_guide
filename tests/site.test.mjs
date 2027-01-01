@@ -47,6 +47,7 @@ const { markFlags, hideGaps, hideTodos } = await import(new URL('src/lib/flags.t
 const { searchPlaces } = await import(new URL('src/lib/placeSearch.ts', root));
 const { parseTimetable, timetableTerm } = await import(new URL('src/lib/timetable.ts', root));
 const { summarise, courseStatus } = await import(new URL('src/lib/offerings.ts', root));
+const { pdfBody, pdfHref, spreadPins, mapBox, inBox } = await import(new URL('src/lib/pdf.ts', root));
 
 let checks = 0;
 const check = (name, fn) => {
@@ -391,6 +392,46 @@ const { matchesSubject } = await import(new URL('src/lib/subjectSearch.ts', root
 check('a subject is found by part of its name or by its code, however the code is typed', () => {
   for (const query of ['', 'csc101', 'CSC-101', 'csc 101', 'data struct', 'struct data']) assert.ok(matchesSubject(query, 'CSC-101', 'Data Structures'), query);
   for (const query of ['csc102', 'data mining']) assert.ok(!matchesSubject(query, 'CSC-101', 'Data Structures'), query);
+});
+
+// ---- the PDF ----
+
+const pdfLinks = {
+  chapters: new Map([['/academics/attendance/', 'attendance']]),
+  siteUrl: 'https://example.test',
+  pins: new Map([['/places/lt-1/', 4]]),
+};
+
+check('PDF links stay inside the PDF where they can, and go to the site where they cannot', () => {
+  assert.equal(pdfHref('/academics/attendance/', 'mess', pdfLinks), '#c-attendance');
+  assert.equal(pdfHref('/academics/attendance/#the-rule', 'mess', pdfLinks), '#c-attendance--the-rule');
+  assert.equal(pdfHref('#fees', 'mess', pdfLinks), '#c-mess--fees');
+  assert.equal(pdfHref('/map/', 'mess', pdfLinks), '#campus-map');
+  assert.equal(pdfHref('/subjects/cso-101/', 'mess', pdfLinks), 'https://example.test/subjects/cso-101/');
+  assert.equal(pdfHref('https://iitbhu.ac.in/x', 'mess', pdfLinks), 'https://iitbhu.ac.in/x');
+  assert.equal(pdfHref('mailto:a@b.c', 'mess', pdfLinks), 'mailto:a@b.c');
+});
+
+check('PDF pages get their own heading anchors and the map number after a place', () => {
+  const html = pdfBody('<h2 id="fees">Fees</h2><p><a href="/places/lt-1/">LT-1</a></p>', 'mess', pdfLinks);
+  assert.equal(html, '<h2 id="c-mess--fees">Fees</h2><p><span class="nowrap"><a href="https://example.test/places/lt-1/">LT-1</a><sup class="pin-ref">4</sup></span></p>');
+});
+
+check('map pins that would overlap are pushed apart and stay on the map', () => {
+  const pins = spreadPins([{ x: 50, y: 50 }, { x: 50, y: 50 }, { x: 52, y: 50 }, { x: 1, y: 1 }], 10, 100, 100);
+  for (let i = 0; i < pins.length; i++) {
+    assert.ok(pins[i].x >= 5 && pins[i].x <= 95 && pins[i].y >= 5 && pins[i].y <= 95, `pin ${i} left the map`);
+    for (let j = i + 1; j < pins.length; j++) assert.ok(Math.hypot(pins[i].x - pins[j].x, pins[i].y - pins[j].y) > 9.9, `pins ${i} and ${j} overlap`);
+  }
+});
+
+check('a map box holds all its places and has the shape asked for', () => {
+  const places = [{ lat: 25.26, lng: 82.98 }, { lat: 25.27, lng: 82.99 }];
+  const box = mapBox(places, 50, 1.25);
+  assert.ok(places.every((p) => inBox(p, box)));
+  const metres = walk.distanceMetres({ lat: box.minLat, lng: box.minLng }, { lat: box.minLat, lng: box.maxLng });
+  const tall = walk.distanceMetres({ lat: box.minLat, lng: box.minLng }, { lat: box.maxLat, lng: box.minLng });
+  assert.ok(Math.abs(metres / tall - 1.25) < 0.01, `shape is ${metres / tall}`);
 });
 
 console.log(`\n${checks} checks passed`);

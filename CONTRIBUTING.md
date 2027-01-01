@@ -112,3 +112,20 @@ The CR uploads one file for the whole batch, and it shows up on the map page for
 3. On GitHub, open the `src/content` folder, choose **Add file → Upload files**, and upload it over the old `timetable.csv`. No GitHub access? Send the file to whoever runs the site.
 
 If something in the file is wrong, the site keeps showing the old timetable, and the build error gives the row to fix. Don't put names or phone numbers in the file, because anyone can see it.
+
+## The PDF edition
+
+The PDF is made from the same files as the website, so there's nothing extra to write.
+
+```sh
+npm run pdf
+```
+
+It saves `pdf/FreshKit-guide.pdf`. The first time on a computer, run `npx playwright install chromium` once.
+
+- **What goes in:** the first-week guide pages, a campus map and a QR code to the site. Subject pages, place pages and events stay on the website.
+- **Printing:** the pages are A6, the same shape as A4. In the print box choose 2 or 4 pages per sheet.
+- **Add the later pages:** put `'month-1'` or `'year'` in the list in `src/config/pdf.ts`.
+- **Leave a page out:** add `inPdf: false` to the lines at the top of that page.
+- **Read it through** before sending it to anyone. Parts marked "missing" or "unconfirmed" show in the PDF just as they do on the site.
+- The file isn't saved to GitHub, and the site has no download button yet.

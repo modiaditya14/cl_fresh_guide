@@ -1,5 +1,8 @@
 # build output
 dist/
+# the PDF (npm run pdf) and the build it is printed from
+/pdf/
+/.pdf-build/
 # generated types
 .astro/
 

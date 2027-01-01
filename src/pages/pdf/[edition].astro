@@ -1,0 +1,165 @@
+---
+/**
+ * The whole PDF as one web page, built from the same files as the site.
+ * `npm run pdf` (scripts/make-pdf.mjs) prints it to pdf/. It is only built for
+ * that command and in `npm run dev` (http://localhost:4321/pdf/guide/), never for the live site.
+ *
+ * What's in it, in order: a cover, two campus maps (first, so they face each other
+ * in a printed booklet), contents, the guide pages for the stages in config/pdf.ts
+ * (unless a page says `inPdf: false`) and a back page with a QR code.
+ */
+import '../../styles/global.css';
+import '../../styles/pdf.css';
+import { getImage } from 'astro:assets';
+import { render } from 'astro:content';
+import QRCode from 'qrcode';
+import PdfCampus from '../../components/PdfCampus.astro';
+import PdfChapter from '../../components/PdfChapter.astro';
+import PdfMap from '../../components/PdfMap.astro';
+import campusPhoto from '../../assets/campus-front.jpg';
+import { SITE } from '../../config/site';
+import { PDF_STAGES } from '../../config/pdf';
+import { HIDDEN_SECTIONS, LECTURE_THEATRES, TIMELINE, sectionById } from '../../config/sections';
+import { formatDate, getGuidePages, getPlaces, guideUrl, placeUrl, splitId } from '../../lib/content';
+import { chapterId, inBox, mapBox, type PdfLinks } from '../../lib/pdf';
+import { t } from '../../i18n';
+
+export function getStaticPaths() {
+  const wanted = import.meta.env.PUBLIC_PDF === 'true' || import.meta.env.DEV;
+  return wanted ? [{ params: { edition: 'guide' } }] : [];
+}
+
+/* ---- Which pages, in the order of the first-year timeline ---- */
+const guide = (await getGuidePages()).filter((p) => p.data.inPdf && !HIDDEN_SECTIONS.includes(p.data.section));
+const stages = TIMELINE
+  .filter((stage) => PDF_STAGES.includes(stage.id))
+  .map((stage) => ({ ...stage, pages: guide.filter((p) => p.data.timeline === stage.id) }))
+  .filter((stage) => stage.pages.length > 0);
+const chapters = await Promise.all(
+  stages.flatMap((s) => s.pages).map(async (page) => ({ page, Content: (await render(page)).Content })),
+);
+
+/* ---- The two maps: the whole campus, and a closer one of the teaching area ---- */
+const places = (await getPlaces()).map((p) => ({
+  slug: splitId(p.id).slug,
+  title: p.data.title,
+  category: p.data.category,
+  path: placeUrl(p),
+  url: new URL(placeUrl(p), SITE.url).href,
+  lat: p.data.lat,
+  lng: p.data.lng,
+}));
+const teaching = places.filter((p) => p.category === 'academic' || LECTURE_THEATRES.includes(p.slug));
+const near = mapBox(teaching, 60, 1.25);
+const far = mapBox(places, 90, 1);
+// Each map's places are numbered in name order, so a name is quick to find in the key.
+const byName = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title);
+const outside = places.filter((p) => !inBox(p, near)).sort(byName).map((p, i) => ({ ...p, n: i + 1 }));
+const inside = places.filter((p) => inBox(p, near)).sort(byName).map((p, i) => ({ ...p, n: outside.length + i + 1 }));
+
+const links: PdfLinks = {
+  chapters: new Map(chapters.map(({ page }) => [guideUrl(page), splitId(page.id).slug])),
+  siteUrl: SITE.url,
+  pins: new Map([...outside, ...inside].map((p) => [p.path, p.n])),
+};
+
+/* ---- Cover and back page ---- */
+const photo = await getImage({ src: campusPhoto, width: 1100, format: 'jpg', quality: 72 });
+const qr = await QRCode.toString(SITE.url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
+const siteName = new URL(SITE.url).host;
+const unchecked = chapters.some(({ page }) => page.data.reviewedBy.length === 0);
+// Today's date in India, not in UTC, which is still "yesterday" early in the morning.
+const madeOn = formatDate(new Date(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const title = `${SITE.name}: ${t('pdf.title')}`;
+const footer = `${SITE.name} · ${t('pdf.edition')} ${SITE.edition}`;
+// Each chapter's pages carry its section's name at the top.
+const runningHeads = chapters
+  .map(({ page }) => `@page ${chapterId(splitId(page.id).slug)} { @top-right { content: ${JSON.stringify(sectionById(page.data.section)!.title)}; } }`)
+  .join('\n');
+const stopOf = (id: string) => chapters.findIndex(({ page }) => page.id === id) + 1;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title}</title>
+    <style is:inline set:html={`@page { @bottom-left { content: ${JSON.stringify(footer)}; } }\n${runningHeads}`} />
+  </head>
+  <body class="pdf">
+    <section class="pdf-part cover" data-part="cover">
+      <img src={photo.src} alt={t('home.photoAlt')} width={photo.attributes.width} height={photo.attributes.height} />
+      <div class="cover-text">
+        <PdfCampus />
+        <p class="cover-brand">Fresh<em>Kit</em></p>
+        <h1>{t('pdf.title')}</h1>
+        <p class="cover-sub">{t('pdf.subtitle')}</p>
+        <p class="cover-edition">{t('pdf.edition')} {SITE.edition}</p>
+        {unchecked && <p class="cover-draft">{t('pdf.draft')}</p>}
+        <p class="cover-small">{t('footer.independent')}</p>
+        <p class="cover-small">{t('home.photoCredit')}</p>
+      </div>
+    </section>
+
+    <section class="pdf-part map-page" id="campus-map" data-part="campus-map">
+      <h2 class="page-title">{t('pdf.map')}</h2>
+      <PdfMap box={far} places={outside} detail={near} detailLabel={t('pdf.seeNext')} />
+    </section>
+    <section class="pdf-part map-page" data-part="teaching-map">
+      <h2 class="page-title">{t('pdf.mapNear')}</h2>
+      <PdfMap box={near} places={inside} />
+      <p class="map-note">{t('pdf.mapNote')} <a href={new URL('/map/', SITE.url).href}>{siteName}/map</a></p>
+    </section>
+
+    <section class="pdf-part contents" data-part="contents">
+      <h2 class="page-title">{t('pdf.contents')}</h2>
+      <ul class="stops stops--extra">
+        <li><a href="#campus-map"><span class="stop"></span><span class="name">{t('pdf.map')}</span><span class="num" data-page-of="campus-map">00</span></a></li>
+      </ul>
+      {stages.map((stage) => (
+        <Fragment>
+          <p class="stage">{stage.title}</p>
+          <ol class="stops">
+            {stage.pages.map((p) => {
+              const id = chapterId(splitId(p.id).slug);
+              return (
+                <li>
+                  <a href={`#${id}`}>
+                    <span class="stop">{stopOf(p.id)}</span>
+                    <span class="name">{p.data.title}<small>{sectionById(p.data.section)!.title}</small></span>
+                    <span class="num" data-page-of={id}>00</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
+        </Fragment>
+      ))}
+      <ul class="stops stops--extra">
+        <li><a href="#keep-going"><span class="stop"></span><span class="name">{t('pdf.backTitle')}</span><span class="num" data-page-of="keep-going">00</span></a></li>
+      </ul>
+      <div class="legend-box">
+        <p><strong>{t('pdf.howToRead')}</strong></p>
+        <p><span class="flag flag-unconfirmed">{t('flag.unconfirmed')}</span> {t('flag.unconfirmedTitle')}.</p>
+        <p><span class="flag flag-gap">{t('flag.missing')}</span> {t('pdf.missingMeans')}</p>
+        <p>{t('pdf.linksMean')}</p>
+      </div>
+    </section>
+
+    {chapters.map(({ page, Content }) => (
+      <PdfChapter page={page} links={links} stop={stopOf(page.id)} stops={chapters.length}><Content /></PdfChapter>
+    ))}
+
+    <section class="pdf-part back" id="keep-going" data-part="keep-going">
+      <PdfCampus />
+      <h2 class="page-title">{t('pdf.backTitle')}</h2>
+      <p>{t('pdf.backBody')}</p>
+      <div class="qr" set:html={qr} />
+      <p class="back-url"><a href={SITE.url}>{siteName}</a></p>
+      <p>{t('pdf.mistake')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+      <p class="back-small back-end">{t('pdf.madeOn').replace('{date}', madeOn)}</p>
+      <p class="back-small">{t('footer.independent')} {t('footer.madeBy')}. {t('pdf.mapCredit')}</p>
+    </section>
+  </body>
+</html>

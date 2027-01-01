@@ -1,6 +1,6 @@
 # Freshers Guide '27 — Product Brief
 
-*v0.15 · 1 Jan 2027 · v0.14 plus subject outlines for all eight semesters, the signed-in header and home page, and a new Part 2 on the technology · Written to be handed to Claude Code*
+*v0.16 · 1 Jan 2027 · v0.15 plus the first PDF · Written to be handed to Claude Code*
 
 **How to read this:** Part 1 (sections 1–14) holds the product, content, design and process decisions. Part 2 (sections 15–25) explains the technology and the reasons for it, and must stay within the requirements in section 11. Items marked *(provisional)* are proposed defaults that are not yet confirmed.
 
@@ -95,6 +95,7 @@ The map matters more than offline access. *(Updated: the website became installa
 - An automatic export of the website, which is the source of truth.
 - Mobile-friendly, about 30–40 pages, with a QR code to the live site.
 - *(Provisional)* Contains the evergreen sections plus a static map image and a glossary, no events calendar, labelled "Edition 2027".
+- **First version (31 Dec 2026):** the first-week guide pages and a campus map only, about 26 small (A6) pages; first-month and rest-of-year pages, subjects and the glossary are left for later. The site has no download button yet. *(1 Jan 2027: light throughout so it prints well, with the two maps first.)*
 
 ## 8. Design, access and privacy
 

@@ -1,0 +1,7 @@
+---
+/** The campus building outlines, faint, as decoration on the PDF's navy panels. */
+import { readFileSync } from 'node:fs';
+
+const outline = /<path d="([^"]+)"/.exec(readFileSync('public/campus-footprints.svg', 'utf8'))![1];
+---
+<svg class="campus-art" viewBox="0 0 1000 1250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d={outline} /></svg>

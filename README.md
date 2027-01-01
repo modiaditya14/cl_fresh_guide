@@ -16,6 +16,7 @@ npm install
 npm run dev            # http://localhost:4321 (drafts visible)
 npm run build          # live-site build: published pages only
 npm run build:preview  # preview build: drafts visible, plus /tracker/
+npm run pdf            # the PDF edition, saved to pdf/ (see CONTRIBUTING.md)
 ```
 
 ## Where things live
