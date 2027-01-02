@@ -1,0 +1,25 @@
+---
+/**
+ * Small print under a form: a line or two always showing, with the rest folded underneath.
+ * Used for the privacy notes on /contribute/ and /events/add/.
+ */
+interface Props {
+  short: string;
+  /** The words that open the rest. */
+  more: string;
+}
+const { short, more } = Astro.props;
+---
+<div class="fine">
+  <p>{short}</p>
+  <details>
+    <summary>{more}</summary>
+    <slot />
+  </details>
+</div>
+
+<style>
+  .fine { font-size: 0.8rem; line-height: 1.5; color: var(--muted); max-width: 40rem; margin-block: var(--space-3); }
+  .fine p, .fine :global(p) { margin-block: 0 var(--space-2); }
+  summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; gap: 0.5rem; text-decoration: underline; text-underline-offset: 0.2em; }
+</style>

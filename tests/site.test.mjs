@@ -388,6 +388,15 @@ check('the year comes from every batch email, the branch only from listed codes'
   ]) assert.deepEqual(fromEmail(email, now), { batch, branch }, email);
 });
 
+const { semestersDone, pastFirst } = await import(new URL('src/lib/semesters.ts', root));
+check('a batch has finished one semester each December and May, and those come first', () => {
+  for (const [date, done] of [['2026-08-01', 0], ['2026-12-01', 1], ['2027-01-02', 1], ['2027-05-01', 2], ['2027-12-01', 3], ['2035-01-01', 8]]) {
+    assert.equal(semestersDone(2026, new Date(date)), done, date);
+  }
+  assert.deepEqual(pastFirst([1, 2, 3, 4, 5], 3), [3, 2, 1, 4, 5]);
+  assert.deepEqual(pastFirst([2, 1], 0), [1, 2]);
+});
+
 const { matchesSubject } = await import(new URL('src/lib/subjectSearch.ts', root));
 check('a subject is found by part of its name or by its code, however the code is typed', () => {
   for (const query of ['', 'csc101', 'CSC-101', 'csc 101', 'data struct', 'struct data']) assert.ok(matchesSubject(query, 'CSC-101', 'Data Structures'), query);
