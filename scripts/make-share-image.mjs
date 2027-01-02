@@ -12,33 +12,42 @@ import { chromium } from 'playwright';
 
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const font = readFileSync(
-  createRequire(import.meta.url).resolve('@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2'),
+  createRequire(import.meta.url).resolve('@fontsource-variable/instrument-sans/files/instrument-sans-latin-standard-normal.woff2'),
 ).toString('base64');
 const words = JSON.parse(readFileSync(at('src/i18n/en.json'), 'utf8'));
-const dataUrl = (path) => `data:image/svg+xml;base64,${readFileSync(at(path)).toString('base64')}`;
+// The logo is the favicon, recoloured to the dark theme.
+const logo = readFileSync(at('public/favicon.svg'), 'utf8')
+  .replaceAll('#12395f', '#11264a')
+  .replaceAll('#e9f0f8', '#e4f0fc')
+  .replaceAll('#f7a080', '#ec917a');
+// The rings from the top right corner of the site.
+const rings = [140, 230, 320, 410, 500, 590].map((r) => `<circle r="${r}"/>`).join('')
+  + Array.from({ length: 12 }, (_, i) => {
+    const [x, y] = [Math.cos((i * Math.PI) / 6), Math.sin((i * Math.PI) / 6)];
+    return `<line x1="${x * 140}" y1="${y * 140}" x2="${x * 590}" y2="${y * 590}"/>`;
+  }).join('');
 
 // The colours are the dark theme's, from src/styles/global.css.
 const page = `<!doctype html><meta charset="utf-8"><style>
-  @font-face { font-family: Sans; src: url(data:font/woff2;base64,${font}) format('woff2'); font-weight: 400 700; }
+  @font-face { font-family: Sans; src: url(data:font/woff2;base64,${font}) format('woff2'); font-weight: 400 700; font-stretch: 75% 100%; }
   * { margin: 0; box-sizing: border-box; }
-  body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #112b4a; color: #e9f0f8; font-family: Sans; padding: 72px 80px; }
-  .plan { position: absolute; inset: 0; background: #33557b; opacity: .55;
-    -webkit-mask: url(${dataUrl('public/campus-footprints.svg')}) right -260px center / 900px auto no-repeat; }
+  body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #091a33; color: #e4f0fc; font-family: Sans; padding: 72px 80px; }
+  .ruler { position: absolute; left: 0; right: 0; top: 0; height: 18px; opacity: .25; background: repeating-linear-gradient(90deg, #e4f0fc 0 2px, transparent 2px 24px); }
+  .rings { position: absolute; right: -600px; top: -420px; width: 1200px; height: 1200px; fill: none; stroke: #e4f0fc; stroke-width: 2; opacity: .09; }
   .in { position: relative; height: 100%; display: flex; flex-direction: column; }
-  .brand { display: flex; align-items: center; gap: 22px; font-size: 52px; font-weight: 700; letter-spacing: -0.035em; }
-  .brand img { width: 84px; height: 84px; }
-  .brand em { font-style: normal; color: #f7a080; }
-  h1 { margin-top: 62px; max-width: 860px; font-size: 82px; line-height: 1.08; letter-spacing: -0.03em; font-weight: 700; }
-  p { margin-top: auto; font-size: 30px; color: #b0c3d8; }
-  .credit { position: absolute; right: 16px; bottom: 10px; font-size: 14px; color: #b0c3d8; }
+  .brand { display: flex; align-items: center; gap: 22px; font-size: 58px; font-weight: 700; font-stretch: 80%; }
+  .brand svg { width: 84px; height: 84px; }
+  .brand em { font-style: normal; color: #ec917a; }
+  h1 { margin-top: 62px; max-width: 880px; font-size: 100px; line-height: 1.06; font-weight: 700; font-stretch: 80%; }
+  p { margin-top: auto; font-size: 30px; color: #9fb9d6; }
 </style>
-<div class="plan"></div>
+<div class="ruler"></div>
+<svg class="rings" viewBox="-600 -600 1200 1200">${rings}</svg>
 <div class="in">
-  <div class="brand"><img src="${dataUrl('public/favicon.svg')}" alt=""><span>Fresh<em>Kit</em></span></div>
+  <div class="brand">${logo}<span>Fresh<em>Kit</em></span></div>
   <h1>${words['home.title']}</h1>
   <p>${words['share.line']}</p>
-</div>
-<span class="credit">${words['home.planCredit']} contributors</span>`;
+</div>`;
 
 const browser = await chromium.launch();
 try {

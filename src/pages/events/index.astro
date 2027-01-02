@@ -135,7 +135,7 @@ const weekdays = (start: string, end: string) =>
                 <span class="small muted">
                   <i class:list={['dot', `dot--${r.kind}`]} aria-hidden="true"></i>
                   {r.kind === 'event' ? [r.time, r.where, r.org].filter(Boolean).join(' · ') : <>Official · <a href={r.source} rel="noopener">source</a></>}
-                  {r.cancelled && ' · Cancelled'}
+                  {r.cancelled && <span class="cancelled-word"> · Cancelled</span>}
                   {r.mapSlug && <> · <a class="i-map" href={`/map/#${r.mapSlug}`}>{t('map.eventsShowOnMap')}<span class="visually-hidden">: {r.title}</span></a></>}
                 </span>
               </span>

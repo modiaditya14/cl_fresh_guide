@@ -295,9 +295,10 @@ check('everything shows unless the reader has hidden it, even if storage is dama
 });
 
 check('hiding a group hides its clubs, "official only" keeps official dates, and open events always show', () => {
-  // No club is listed yet, so every club is in "other".
-  assert.equal(clubGroup('Robotics Club'), 'other');
-  const robo = { org: organiserKey('Robotics Club'), group: 'other' };
+  // A listed club has its group; one that isn't listed is in "other".
+  assert.equal(clubGroup(' robotics  CLUB'), 'technical');
+  assert.equal(clubGroup('Chess Society'), 'other');
+  const robo = { org: organiserKey('Chess Society'), group: 'other' };
   assert.equal(isHidden(new Set(), robo), false);
   assert.equal(isHidden(new Set([groupKey('other')]), robo), true);
   assert.equal(isHidden(new Set([groupKey('sports')]), robo), false);
@@ -308,8 +309,8 @@ check('hiding a group hides its clubs, "official only" keeps official dates, and
   assert.equal(isHidden(new Set([robo.org, ...ALL_GROUP_KEYS]), { ...robo, open: '' }), false);
   assert.equal(isHidden(new Set([robo.org]), { ...robo, open: true }), false);
   assert.equal(isHidden(new Set([robo.org]), { ...robo, open: false }), true);
-  assert.deepEqual(filterData(' Robotics  Club', true), { 'data-org': 'robotics club', 'data-group': 'other', 'data-open': '' });
-  assert.ok(!('data-open' in filterData('Robotics Club')));
+  assert.deepEqual(filterData(' Chess  Society', true), { 'data-org': 'chess society', 'data-group': 'other', 'data-open': '' });
+  assert.ok(!('data-open' in filterData('Chess Society')));
 });
 
 // ---- the reader's branch on the map ----

@@ -53,7 +53,7 @@ const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t(
             <span class="tag tag--solid me-now" hidden></span>
             {e.draft && <span class="tag tag--draft">{t('status.draft')}</span>}
           </span>
-          <span class="small muted">{[e.days, e.time, e.venue].join(' · ')}{e.cancelled && ` · ${t('map.cancelled')}`}</span>
+          <span class="small muted">{[e.days, e.time, e.venue].join(' · ')}{e.cancelled && <span class="cancelled-word"> · {t('map.cancelled')}</span>}</span>
           {e.note && <span class="small me-note">{e.note}</span>}
         </span>
         {e.place && <a class="me-show" href={e.place.url} data-showplace={e.place.slug}>{t('map.eventsShowOnMap')}<span class="visually-hidden">: {e.title}</span></a>}

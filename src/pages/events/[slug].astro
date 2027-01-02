@@ -38,7 +38,7 @@ const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefine
       <nav class="back"><a class="i-cal" href="/events/">← Calendar</a></nav>
       <p class="tags">
         {props.entry.data.status !== 'published' && <span class="tag tag--draft">Draft</span>}
-        {props.entry.data.cancelled && <span class="tag tag--solid">Cancelled</span>}
+        {props.entry.data.cancelled && <span class="tag tag--danger">Cancelled</span>}
       </p>
       <h1 class="with-icon"><Icon name="events" />{props.entry.data.title}</h1>
       {props.entry.data.liveNote && <p class="live">{props.entry.data.liveNote}</p>}

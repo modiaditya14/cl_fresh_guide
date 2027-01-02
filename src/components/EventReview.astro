@@ -5,7 +5,7 @@
  */
 import { getEvents, getPlaces, isoDay } from '../lib/content';
 import { t } from '../i18n';
-import { CLUBS } from '../config/clubs';
+import { CLUB_GROUPS } from '../config/clubs';
 import type { Slot } from '../lib/clash';
 
 const places = (await getPlaces()).map((p) => ({ id: p.id, title: p.data.title }));
@@ -15,12 +15,17 @@ const onSite: Slot[] = (await getEvents()).map((e) => ({
   startTime: e.data.startTime, ...(e.data.endTime && { endTime: e.data.endTime }),
   venue: e.data.venue, ...(e.data.place && { place: e.data.place.id }), organiser: e.data.organiser, cancelled: e.data.cancelled,
 }));
+// Wording for the "Organised by" dropdown (lib/organiser.ts).
+const organiserWords = {
+  choose: t('organiser.choose'), independent: t('organiser.independent'), other: t('organiser.other'), name: t('organiser.name'),
+  ...Object.fromEntries(CLUB_GROUPS.map((group) => [group, t(`clubs.group.${group}`)])),
+};
 const words = Object.fromEntries(
   (['approve', 'reject', 'delete', 'confirmDelete', 'sent', 'noMessage', 'posterAlt', 'title', 'date', 'endDate', 'startTime', 'endTime', 'venue', 'place', 'noPlace', 'organiser', 'cancelled', 'updates', 'newEvent', 'sameDay', 'clashRoom', 'clashTime', 'openToAll', 'published', 'failed', 'errorGithub', 'errorNoGithub', 'errorGone', 'errorInvalid', 'emailRemoved'] as const)
     .map((key) => [key, t(`eventReview.${key}`)]),
 );
 ---
-<section class="event-review" data-event-review hidden data-words={JSON.stringify(words)} data-places={JSON.stringify(places)} data-onsite={JSON.stringify(onSite)} aria-labelledby="er-h">
+<section class="event-review" data-event-review hidden data-words={JSON.stringify(words)} data-places={JSON.stringify(places)} data-onsite={JSON.stringify(onSite)} data-organiser-words={JSON.stringify(organiserWords)} aria-labelledby="er-h">
   <h2 id="er-h">{t('eventReview.heading')}</h2>
   <p class="tabs">
     <button type="button" class="btn" data-event-status="pending" aria-pressed="true">{t('review.pending')}</button>
@@ -30,14 +35,13 @@ const words = Object.fromEntries(
   <p class="muted" data-event-empty hidden>{t('review.empty')}</p>
   <p class="box box--warn" data-event-failed role="alert" hidden>{t('review.failed')}</p>
   <ul class="entries" data-event-entries></ul>
-  {/* The clubs listed in src/config/clubs.ts, offered in "Organised by". Empty until that list is filled. */}
-  <datalist id="review-club-names">{CLUBS.map((c) => <option value={c.name} />)}</datalist>
 </section>
 
 <script>
   import { $, $$ } from '../lib/account';
   import type { EventFields } from '../lib/eventFile';
   import { findClashes, sameVenue, type Slot } from '../lib/clash';
+  import { organiserPicker } from '../lib/organiser';
 
   interface Sent {
     id: number; email: string; created_at: number; status: string; message: string; poster: boolean;
@@ -132,20 +136,21 @@ const words = Object.fromEntries(
     venue.maxLength = 80;
     const place = select('place', [['', words.noPlace], ...places.map((p): [string, string] => [p.id, p.title])]);
     const organiser = input('organiser');
-    organiser.required = true;
     organiser.maxLength = 80;
-    organiser.setAttribute('list', 'review-club-names');
     const openToAll = input('openToAll', 'checkbox');
     const openLabel = make('label', '', 'check');
     openLabel.append(openToAll, make('span', words.openToAll));
     const cancelled = input('cancelled', 'checkbox');
-    const cancelledLabel = make('label', '', 'check');
+    const cancelledLabel = make('label', '', 'check check--danger');
     cancelledLabel.append(cancelled, make('span', words.cancelled));
     const warning = make('p', '', 'box box--warn');
     warning.setAttribute('role', 'status');
     const problem = make('p', '', 'box box--warn');
     problem.setAttribute('role', 'alert');
     problem.hidden = true;
+
+    const organiserLabel = fieldLabel(words.organiser, organiser);
+    const showOrganiser = organiserPicker(organiser, JSON.parse(root.dataset.organiserWords!), true);
 
     // Starts from the event being changed, if any, with whatever the sender typed on top.
     function fill() {
@@ -158,6 +163,7 @@ const words = Object.fromEntries(
       venue.value = sent.data.venue || old?.venue || '';
       place.value = old?.place ?? '';
       organiser.value = sent.data.club || old?.organiser || '';
+      showOrganiser();
       cancelled.checked = !!old?.cancelled;
       openToAll.checked = !!sent.data.open || !!old?.openToAll;
       check();
@@ -242,7 +248,7 @@ const words = Object.fromEntries(
       fieldLabel(words.endTime, endTime),
       fieldLabel(words.venue, venue),
       fieldLabel(words.place, place),
-      fieldLabel(words.organiser, organiser),
+      organiserLabel,
       openLabel,
       cancelledLabel,
       warning,
