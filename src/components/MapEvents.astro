@@ -59,7 +59,7 @@ const placesWithPages = Object.fromEntries(places.map((p) => [p.id, splitId(p.id
             <span class="tag tag--solid me-now" hidden></span>
             {e.draft && <span class="tag tag--draft">{t('status.draft')}</span>}
           </span>
-          <span class="small muted">{[e.days, e.time, e.venue].join(' · ')}{e.cancelled && ` · ${t('map.cancelled')}`}</span>
+          <span class="small muted">{[e.days, e.time, e.venue].join(' · ')}{e.cancelled && <span class="cancelled-word"> · {t('map.cancelled')}</span>}</span>
           {e.note && <span class="small me-note">{e.note}</span>}
         </span>
         {e.place && <a class="me-show" href={e.place.url} data-showplace={e.place.slug}>{t('map.eventsShowOnMap')}<span class="visually-hidden">: {e.title}</span></a>}
@@ -141,7 +141,9 @@ const placesWithPages = Object.fromEntries(places.map((p) => [p.id, splitId(p.id
       now.hidden = true;
       title.append(link, now);
       const days = e.endDate ? `${dayLabel(start)} – ${dayLabel(end)}` : dayLabel(start);
-      body.append(title, make('span', `${[days, timeRange(e), e.venue].join(' · ')}${e.cancelled ? ` · ${text.cancelled}` : ''}`, 'small muted'));
+      const facts = make('span', [days, timeRange(e), e.venue].join(' · '), 'small muted');
+      if (e.cancelled) facts.append(make('span', ` · ${text.cancelled}`, 'cancelled-word'));
+      body.append(title, facts);
       if (e.liveNote) body.append(make('span', e.liveNote, 'small me-note'));
       li.append(body);
       const slug = e.place && placesWithPages[e.place];

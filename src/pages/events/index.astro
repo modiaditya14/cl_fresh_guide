@@ -134,7 +134,7 @@ const placesWithPages = Object.fromEntries(placeSlugs);
                 <span class="small muted">
                   <i class:list={['dot', `dot--${r.kind}`]} aria-hidden="true"></i>
                   {r.kind === 'event' ? [r.time, r.where, r.org].filter(Boolean).join(' · ') : <>Official · <a href={r.source} rel="noopener">source</a></>}
-                  {r.cancelled && ' · Cancelled'}
+                  {r.cancelled && <span class="cancelled-word"> · Cancelled</span>}
                   {r.mapSlug && <> · <a class="i-map" href={`/map/#${r.mapSlug}`}>{t('map.eventsShowOnMap')}<span class="visually-hidden">: {r.title}</span></a></>}
                 </span>
               </span>
@@ -300,7 +300,7 @@ const placesWithPages = Object.fromEntries(placeSlugs);
     if (e.openToAll) flags.append(make('span', liveText.openToAll, 'tag'));
     const facts = make('span', '', 'small muted');
     facts.append(make('i', '', 'dot dot--event'), [timeRange(e), e.venue, e.organiser].join(' · '));
-    if (e.cancelled) facts.append(` · ${liveText.cancelled}`);
+    if (e.cancelled) facts.append(make('span', ` · ${liveText.cancelled}`, 'cancelled-word'));
     const slug = e.place && placesWithPages[e.place];
     if (slug) {
       const map = make('a', liveText.showOnMap, 'i-map') as HTMLAnchorElement;

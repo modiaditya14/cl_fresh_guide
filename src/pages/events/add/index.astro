@@ -9,7 +9,7 @@ import EventPrivacy from '../../../components/EventPrivacy.astro';
 import { t } from '../../../i18n';
 import { getEvents, getAcademicDates, isoDay } from '../../../lib/content';
 import LiveEventsData from '../../../components/LiveEventsData.astro';
-import { CLUBS } from '../../../config/clubs';
+import { CLUB_GROUPS } from '../../../config/clubs';
 import type { Slot } from '../../../lib/clash';
 
 // Wording the script needs.
@@ -18,6 +18,12 @@ const words = Object.fromEntries(
     'clashNone', 'clashRoom', 'clashTime', 'clashDay', 'clashExam', 'clashWaiting', 'freeTimes', 'noFreeTimes'] as const)
     .map((key) => [key, t(`addEvent.${key}`)]),
 );
+
+// Wording for the "Organised by" dropdown (lib/organiser.ts).
+const organiserWords = {
+  choose: t('organiser.choose'), independent: t('organiser.independent'), other: t('organiser.other'), name: t('organiser.name'),
+  ...Object.fromEntries(CLUB_GROUPS.map((group) => [group, t(`clubs.group.${group}`)])),
+};
 
 // For the clash check: event files from a week back, and the official exam dates. Events from the
 // database come from the newest list on the phone (src/lib/liveEvents.ts).
@@ -90,9 +96,7 @@ const exams = (await getAcademicDates())
           <label>{t('addEvent.time')}<input name="time" type="time" /></label>
           <label>{t('addEvent.endTime')}<input name="endTime" type="time" /></label>
           <label>{t('addEvent.venue')}<input name="venue" maxlength="80" /></label>
-          <label>{t('addEvent.club')}<input name="club" maxlength="80" list="club-names" /></label>
-          {/* The clubs listed in src/config/clubs.ts, offered as you type. Empty until that list is filled. */}
-          <datalist id="club-names">{CLUBS.map((c) => <option value={c.name} />)}</datalist>
+          <label>{t('addEvent.club')}<input name="club" maxlength="80" data-organiser-words={JSON.stringify(organiserWords)} /></label>
           <label class="check"><input type="checkbox" name="open" /> <span>{t('addEvent.openToAll')}<span class="hint">{t('addEvent.openToAllHint')}</span></span></label>
         </fieldset>
 
@@ -140,6 +144,7 @@ const exams = (await getAcademicDates())
   import { EVENT_SUBMISSIONS } from '../../../config/events';
   import { findClashes, freeStarts, type Slot } from '../../../lib/clash';
   import { withLiveEvents } from '../../../lib/liveEvents';
+  import { organiserPicker } from '../../../lib/organiser';
 
   const words: Record<string, string> = JSON.parse($('[data-words]').dataset.words!);
   const form = $<HTMLFormElement>('[data-form]');
@@ -157,6 +162,9 @@ const exams = (await getAcademicDates())
   const showProblem = (name?: string) => {
     $$('[data-problem]').forEach((el) => (el.hidden = el.dataset.problem !== name));
   };
+
+  const clubInput = form.elements.namedItem('club') as HTMLInputElement;
+  const showClub = organiserPicker(clubInput, JSON.parse(clubInput.dataset.organiserWords!));
 
   /* ---------- The poster ---------- */
 
@@ -243,10 +251,10 @@ const exams = (await getAcademicDates())
   });
 
   $('[data-again]').addEventListener('click', () => {
-    const club = form.elements.namedItem('club') as HTMLInputElement;
-    const kept = club.value;
+    const kept = clubInput.value;
     form.reset();
-    club.value = kept;
+    clubInput.value = kept;
+    showClub();
     image = '';
     showPoster();
     checkClashes();

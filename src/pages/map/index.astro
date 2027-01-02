@@ -148,11 +148,11 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
                 <span class="pe-label">{ui['map.eventsHere']}</span>
                 <span class="pe-count" data-count-text={ui['map.eventsCount']}></span>
               </summary>
-              <ul class="pe-list">
+              <ul class="pe-list" data-cancelled={ui['map.cancelled']}>
                 {p.events.map((ev) => (
                   <li data-start={ev.start} data-end={ev.end} data-live={ev.live ? '' : undefined} data-file={ev.file || undefined} {...filterData(ev.organiser, ev.open)} class:list={{ cancelled: ev.cancelled }}>
                     <a href={ev.url}>{ev.title}</a>
-                    <span class="small muted">{ev.when}{ev.cancelled && ` · ${ui['map.cancelled']}`}</span>
+                    <span class="small muted">{ev.when}{ev.cancelled && <span class="cancelled-word"> · {ui['map.cancelled']}</span>}</span>
                   </li>
                 ))}
               </ul>
@@ -240,6 +240,12 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
         const when = document.createElement('span');
         when.className = 'small muted';
         when.textContent = ev.when;
+        if (ev.cancelled) {
+          const mark = document.createElement('span');
+          mark.className = 'cancelled-word';
+          mark.textContent = ` · ${list.dataset.cancelled}`;
+          when.append(mark);
+        }
         li.append(link, when);
         const after = [...list.children].find((other) => (other as HTMLElement).dataset.start! > ev.start);
         list.insertBefore(scopeLike(li, list), after ?? null);
@@ -591,8 +597,13 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
           const evLink = document.createElement('a');
           evLink.href = ev.url;
           evLink.textContent = ev.title;
-          const tags = [isToday(ev.start, ev.end, week) && text.today, ev.cancelled && text.cancelled].filter(Boolean);
-          item.append(evLink, `, ${ev.when}${tags.length ? ` (${tags.join(', ')})` : ''}`);
+          item.append(evLink, `, ${ev.when}${isToday(ev.start, ev.end, week) ? ` (${text.today})` : ''}`);
+          if (ev.cancelled) {
+            const mark = document.createElement('span');
+            mark.className = 'cancelled-word';
+            mark.textContent = ` (${text.cancelled})`;
+            item.append(mark);
+          }
           list.append(item);
           rows.push({ event: ev, item, on: !ev.cancelled, today: isToday(ev.start, ev.end, week) });
         }

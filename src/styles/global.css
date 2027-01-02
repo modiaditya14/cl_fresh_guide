@@ -38,6 +38,11 @@
   --line-strong: #7794b5;   /* firmer rules: section breaks, dashed route */
   --accent: #a83812;        /* the one accent: links, highlights, today */
   --on-accent: #ffffff;     /* text that sits ON an accent fill */
+  --danger: #b3261e;        /* cancelled, and nothing else */
+  --on-danger: #ffffff;
+  /* The marks inside a ticked box (see "Tick boxes" below). */
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 10.5 3.5 3.5 7.5-8'/%3E%3C/svg%3E");
+  --tick-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M5 10h10'/%3E%3C/svg%3E");
   --walk-line: var(--accent); /* dotted walking line on the street map (map page) */
   /* A pale tint of the accent, for marked-up text. Derived, not a new colour. */
   --accent-wash: color-mix(in srgb, var(--accent) 10%, var(--surface));
@@ -114,6 +119,10 @@
   --line-strong: #4a73a8;
   --accent: #ec917a;
   --on-accent: #220b05;     /* the accent is light here, so text on it is dark */
+  --danger: #ff6464;
+  --on-danger: #2b0505;
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23220b05' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 10.5 3.5 3.5 7.5-8'/%3E%3C/svg%3E");
+  --tick-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23220b05' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M5 10h10'/%3E%3C/svg%3E");
   --walk-line: #8c1a00;     /* looks wrong on purpose: the dark street map flips its colours, and this comes out pale coral */
   --accent-wash: color-mix(in srgb, var(--accent) 13%, var(--bg));
   --select-fill: color-mix(in srgb, var(--ink) 13%, var(--bg));
@@ -321,6 +330,24 @@ hr { border: 0; border-top: var(--rule); margin: var(--space-5) 0; }
 }
 .btn.i-map::before, .btn.i-cal::before, .btn.i-subj::before { margin-right: 0; } /* .btn spaces its own parts */
 
+/* Tick boxes, everywhere: the site's own colours instead of the browser's grey. */
+input[type='checkbox'] {
+  -webkit-appearance: none; appearance: none; flex: none; width: 1.25rem; height: 1.25rem; margin: 0; cursor: pointer;
+  background: var(--bg) center / 100% no-repeat; border: 1.5px solid var(--line-strong); border-radius: var(--radius-xs);
+}
+input[type='checkbox']:checked, input[type='checkbox']:indeterminate { background-color: var(--accent); border-color: var(--accent); background-image: var(--tick); }
+input[type='checkbox']:indeterminate { background-image: var(--tick-dash); }
+input[type='checkbox']:disabled { opacity: 0.5; cursor: default; }
+/* Windows high-contrast mode drops backgrounds, so hand the box back to the browser there. */
+@media (forced-colors: active) { input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; } }
+
+/* Cancelled: the word in red, wherever an event says it, and the editor's tick box for it. */
+.cancelled-word { color: var(--danger); font-weight: 650; }
+.tag.tag--danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+.check--danger { color: var(--danger); }
+.check--danger input[type='checkbox'] { border-color: var(--danger); }
+.check--danger input[type='checkbox']:checked { background-color: var(--danger); border-color: var(--danger); }
+
 /* The site's own icons (components/Icon.astro). */
 .ico { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ico-dot { fill: var(--dot, currentColor); stroke: none; }
@@ -494,7 +521,7 @@ button.link { font: inherit; color: var(--accent); background: none; border: 0; 
 .form .hint { font-weight: 400; font-size: var(--text-sm); color: var(--muted); }
 .form label.check { display: flex; align-items: flex-start; gap: var(--space-2); font-weight: 400; }
 .check input { width: 1.25rem; height: 1.25rem; margin-top: 0.25rem; accent-color: var(--accent); flex: none; }
-.form input:not([type='checkbox']), .form select, .form textarea, .file textarea, .search input {
+.form input:not([type='checkbox']), .form select, .form textarea, .file textarea, .search input, .find input {
   font: 400 1rem/1.5 var(--font-body); color: var(--ink); background: var(--surface);
   border: 1px solid var(--line-strong); border-radius: var(--radius-s); padding: 0.6rem 0.75rem; min-height: var(--tap); width: 100%;
 }

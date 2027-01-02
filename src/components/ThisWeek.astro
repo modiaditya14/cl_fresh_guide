@@ -49,7 +49,7 @@ const items: Item[] = [
         <span class="tw-date"><time datetime={i.start}>{i.start.slice(8)}</time><span>{new Date(i.start).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' })}</span></span>
         <span class="tw-body">
           {i.href ? <a href={i.href}>{i.title}</a> : <strong>{i.title}</strong>}
-          <span class="small muted"><i class:list={['dot', `dot--${i.kind}`]} aria-hidden="true"></i>{[i.when, i.where].filter(Boolean).join(' · ')}{i.cancelled && ' · Cancelled'}</span>
+          <span class="small muted"><i class:list={['dot', `dot--${i.kind}`]} aria-hidden="true"></i>{[i.when, i.where].filter(Boolean).join(' · ')}{i.cancelled && <span class="cancelled-word"> · Cancelled</span>}</span>
           {i.note && <span class="small live-note">{i.note}</span>}
         </span>
       </li>
@@ -91,7 +91,13 @@ const items: Item[] = [
     facts.className = 'small muted';
     const dot = document.createElement('i');
     dot.className = 'dot dot--event';
-    facts.append(dot, [e.startTime, e.venue].join(' · '), e.cancelled ? ' · Cancelled' : '');
+    facts.append(dot, [e.startTime, e.venue].join(' · '));
+    if (e.cancelled) {
+      const mark = document.createElement('span');
+      mark.className = 'cancelled-word';
+      mark.textContent = ' · Cancelled';
+      facts.append(mark);
+    }
     body.append(link, facts);
     if (e.liveNote) {
       const note = document.createElement('span');

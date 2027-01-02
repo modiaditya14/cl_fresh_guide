@@ -8,15 +8,16 @@
  * Text lives in src/i18n/en.json.
  */
 import { t } from '../i18n';
+import Icon from './Icon.astro';
 ---
 <div class="pwa-update" hidden role="status">
   <span>{t('pwa.updated')}</span>
   <button type="button" class="pwa-reload">{t('pwa.reload')}</button>
 </div>
 <p class="pwa-install-row" hidden>
-  <button type="button" class="pwa-install-btn">{t('pwa.install')}</button>
+  <button type="button" class="pwa-install-btn"><Icon name="install" size={20} />{t('pwa.install')}</button>
 </p>
-<p class="pwa-ios muted small" hidden>{t('pwa.iosHint')}</p>
+<p class="pwa-ios muted small" hidden><Icon name="install" size={16} /> {t('pwa.iosHint')}</p>
 
 <script>
   type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> };
@@ -78,11 +79,13 @@ import { t } from '../i18n';
 
 <style>
   .pwa-install-row { margin: var(--space-2) 0 0; }
+  .pwa-install-btn { display: inline-flex; align-items: center; gap: 0.5rem; }
   .pwa-install-btn, .pwa-reload {
     font: inherit; font-weight: 600; min-height: var(--tap); padding: 0 1rem;
     border-radius: var(--pill); border: 1px solid var(--accent); background: var(--accent); color: var(--bg); cursor: pointer;
   }
   .pwa-ios { margin: var(--space-2) 0 0; }
+  .pwa-ios :global(.ico) { display: inline-block; vertical-align: -0.15em; }
   .pwa-update {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
     display: flex; gap: 1rem; align-items: center; justify-content: center; flex-wrap: wrap;

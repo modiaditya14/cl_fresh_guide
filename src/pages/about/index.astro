@@ -4,6 +4,12 @@ import Base from '../../layouts/Base.astro';
 import { SITE, SHOW_CONTRIBUTE } from '../../config/site';
 import { t } from '../../i18n';
 import Icon from '../../components/Icon.astro';
+
+// YouTube videos shown on this page: the part of the address after "youtu.be/", and a caption from en.json.
+const VIDEOS = [
+  { id: 'BbysS3-yY2o', title: 'about.videoTour' },
+  { id: 'uxuUIn72CKo', title: 'about.videoClubs' },
+] as const;
 ---
 <Base title={t('nav.about')} description={t('about.intro')}>
   <div class="blueprint">
@@ -14,6 +20,14 @@ import Icon from '../../components/Icon.astro';
   </div>
   <div class="wrap">
     <div class="prose">
+      <h2>{t('about.videosTitle')}</h2>
+      {VIDEOS.map((v) => (
+        <figure class="video">
+          {/* Loaded only when scrolled near, and from YouTube's no-cookie address. */}
+          <iframe src={`https://www.youtube-nocookie.com/embed/${v.id}`} title={t(v.title)} loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          <figcaption class="small muted">{t(v.title)} · <a href={`https://youtu.be/${v.id}`} rel="noopener">{t('about.videoLink')}</a></figcaption>
+        </figure>
+      ))}
       <h2>{t('about.trustTitle')}</h2>
       <p>{t('about.trust')}</p>
       <div data-only="senior">
@@ -24,3 +38,10 @@ import Icon from '../../components/Icon.astro';
     </div>
   </div>
 </Base>
+
+<style>
+  .video { margin: 0 0 var(--space-4); }
+  .video iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: var(--radius); background: var(--surface); }
+  .video figcaption { margin-top: var(--space-2); }
+  @media print { .video iframe { display: none; } }
+</style>
