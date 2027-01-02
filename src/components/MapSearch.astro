@@ -24,6 +24,7 @@ const text = { none: t('map.searchNone'), count: t('map.searchCount'), event: t(
 <script>
   import { searchPlaces, type SearchPlace } from '../lib/placeSearch';
   import { weekWindow } from '../lib/week';
+  import { withBranch } from '../lib/branch';
 
   const box = document.getElementById('map-search');
   if (box) {
@@ -33,10 +34,12 @@ const text = { none: t('map.searchNone'), count: t('map.searchCount'), event: t(
     const status = document.getElementById('map-search-status')!;
     const list = document.getElementById('map-search-results')!;
     const today = weekWindow().today;
+    // The reader's branch: its places come first.
+    let branch = '';
 
     const search = () => {
       const query = input.value.trim();
-      const found = searchPlaces(places, query, today);
+      const found = searchPlaces(places, query, today, branch);
       list.replaceChildren();
 
       for (const { place, event } of found) {
@@ -71,6 +74,10 @@ const text = { none: t('map.searchNone'), count: t('map.searchCount'), event: t(
     // The words stay in the box: focusing it again brings the results back.
     list.addEventListener('click', () => { list.hidden = true; status.textContent = ''; });
     input.addEventListener('focus', search);
+    withBranch((chosen) => {
+      branch = chosen;
+      if (!list.hidden) search();
+    });
 
     box.hidden = false;
   }

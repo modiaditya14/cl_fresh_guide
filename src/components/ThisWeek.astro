@@ -10,7 +10,7 @@
 import { getEvents, getAcademicDates, eventUrl, isoDay } from '../lib/content';
 import { t } from '../i18n';
 import Icon from './Icon.astro';
-import { organiserKey, OFFICIAL } from '../lib/eventFilter';
+import { filterData, officialData } from '../lib/eventFilter';
 
 interface Props { place?: string; heading?: string; limit?: number; row?: boolean }
 const { place, heading = t('events.thisWeek'), limit = 8, row = false } = Astro.props;
@@ -19,14 +19,14 @@ const cutoff = new Date(Date.now() - 2 * 86_400_000);
 const events = (await getEvents()).filter((e) => (e.data.endDate ?? e.data.date) >= cutoff && (!place || e.data.place?.id === place));
 const academic = place ? [] : (await getAcademicDates()).filter((d) => (d.data.endDate ?? d.data.date) >= cutoff);
 
-type Item = { start: string; end: string; title: string; href?: string; when: string; where?: string; kind: 'event' | 'official'; org: string; cancelled?: boolean; note?: string };
+type Item = { start: string; end: string; title: string; href?: string; when: string; where?: string; kind: 'event' | 'official'; filter: Record<string, string | undefined>; cancelled?: boolean; note?: string };
 const items: Item[] = [
   ...events.map((e) => ({
     start: isoDay(e.data.date), end: isoDay(e.data.endDate ?? e.data.date), title: e.data.title, href: eventUrl(e),
-    when: e.data.startTime, where: e.data.venue, kind: 'event' as const, org: organiserKey(e.data.organiser), cancelled: e.data.cancelled, note: e.data.liveNote,
+    when: e.data.startTime, where: e.data.venue, kind: 'event' as const, filter: filterData(e.data.organiser, e.data.openToAll), cancelled: e.data.cancelled, note: e.data.liveNote,
   })),
   ...academic.map((d) => ({
-    start: isoDay(d.data.date), end: isoDay(d.data.endDate ?? d.data.date), title: d.data.title, when: 'Official', kind: 'official' as const, org: OFFICIAL,
+    start: isoDay(d.data.date), end: isoDay(d.data.endDate ?? d.data.date), title: d.data.title, when: 'Official', kind: 'official' as const, filter: officialData,
   })),
 ].sort((a, b) => a.start.localeCompare(b.start) || a.when.localeCompare(b.when));
 ---
@@ -42,7 +42,7 @@ const items: Item[] = [
   </div>
   <ul class="tw-list">
     {items.map((i) => (
-      <li data-start={i.start} data-end={i.end} data-org={i.org} class:list={[i.kind, { cancelled: i.cancelled }]}>
+      <li data-start={i.start} data-end={i.end} {...i.filter} class:list={[i.kind, { cancelled: i.cancelled }]}>
         <span class="tw-date"><time datetime={i.start}>{i.start.slice(8)}</time><span>{new Date(i.start).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' })}</span></span>
         <span class="tw-body">
           {i.href ? <a href={i.href}>{i.title}</a> : <strong>{i.title}</strong>}
@@ -56,7 +56,7 @@ const items: Item[] = [
 
 <script>
   import { weekWindow, isThisWeek, isToday } from '../lib/week';
-  import { withHiddenKeys } from '../lib/eventFilter';
+  import { withHiddenKeys, isHidden } from '../lib/eventFilter';
 
   // Show only items overlapping [today, today + 7 days], in India time.
   const week = weekWindow();
@@ -65,7 +65,7 @@ const items: Item[] = [
     const items = [...box.querySelectorAll<HTMLElement>('li[data-start]')];
     // This can run again after the reader changes their choice, so start clean.
     items.forEach((li) => { li.hidden = true; li.classList.remove('today', 'wide-only'); });
-    const wanted = items.filter((li) => !hidden.has(li.dataset.org!));
+    const wanted = items.filter((li) => !isHidden(hidden, li.dataset));
     let shown = 0;
     wanted.forEach((li) => {
       const start = li.dataset.start!, end = li.dataset.end!;
@@ -89,7 +89,7 @@ const items: Item[] = [
     box.querySelector<HTMLElement>('.tw-empty')!.hidden = shown > 0;
     box.querySelector<HTMLElement>('.tw-next')!.hidden = upcoming === 0;
     // Say so when something coming up is left out, so a quiet week isn't a puzzle.
-    box.querySelector<HTMLElement>('.tw-filtered')!.hidden = !items.some((li) => hidden.has(li.dataset.org!) && li.dataset.end! >= week.today);
+    box.querySelector<HTMLElement>('.tw-filtered')!.hidden = !items.some((li) => isHidden(hidden, li.dataset) && li.dataset.end! >= week.today);
   }));
 </script>
 

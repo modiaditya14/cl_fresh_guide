@@ -273,7 +273,7 @@ check('the timetable can name its semester, and the site file reads', () => {
 
 // ---- choosing which events to see ----
 
-const { OFFICIAL, organiserKey, hiddenKeys, saveHiddenKeys } = await import(new URL('src/lib/eventFilter.ts', root));
+const { OFFICIAL, organiserKey, hiddenKeys, saveHiddenKeys, isHidden, groupKey, clubGroup, filterData, ALL_GROUP_KEYS } = await import(new URL('src/lib/eventFilter.ts', root));
 
 check('one club is one choice however its name is spaced, and can never pose as the official dates', () => {
   assert.equal(organiserKey('  Dance   Club '), organiserKey('dance club'));
@@ -292,6 +292,77 @@ check('everything shows unless the reader has hidden it, even if storage is dama
   assert.deepEqual([...hiddenKeys()], []);
   saveHiddenKeys(new Set(['x']));
   delete globalThis.localStorage;
+});
+
+check('hiding a group hides its clubs, "official only" keeps official dates, and open events always show', () => {
+  // No club is listed yet, so every club is in "other".
+  assert.equal(clubGroup('Robotics Club'), 'other');
+  const robo = { org: organiserKey('Robotics Club'), group: 'other' };
+  assert.equal(isHidden(new Set(), robo), false);
+  assert.equal(isHidden(new Set([groupKey('other')]), robo), true);
+  assert.equal(isHidden(new Set([groupKey('sports')]), robo), false);
+  assert.equal(isHidden(new Set([robo.org]), robo), true);
+  assert.equal(isHidden(new Set(ALL_GROUP_KEYS), { org: OFFICIAL }), false);
+  assert.equal(isHidden(new Set([OFFICIAL]), { org: OFFICIAL }), true);
+  // "Open to all", from an element's dataset ('') or an object (true).
+  assert.equal(isHidden(new Set([robo.org, ...ALL_GROUP_KEYS]), { ...robo, open: '' }), false);
+  assert.equal(isHidden(new Set([robo.org]), { ...robo, open: true }), false);
+  assert.equal(isHidden(new Set([robo.org]), { ...robo, open: false }), true);
+  assert.deepEqual(filterData(' Robotics  Club', true), { 'data-org': 'robotics club', 'data-group': 'other', 'data-open': '' });
+  assert.ok(!('data-open' in filterData('Robotics Club')));
+});
+
+// ---- the reader's branch on the map ----
+
+const { isMine, isOthers } = await import(new URL('src/lib/branch.ts', root));
+
+check("a branch's places come first in search; places for everyone are nobody's and never left out", () => {
+  const lab = (slug, branches) => ({ slug, title: `${slug} lab`, url: '', group: 'Labs', summary: '', events: [], branches });
+  const labs = [lab('civil', ['CIV']), lab('computer', ['CSE', 'MnC']), lab('common', [])];
+  const order = (branch) => searchPlaces(labs, 'lab', today, branch).map((r) => r.place.slug);
+  assert.deepEqual(order(''), ['civil', 'common', 'computer']);
+  assert.deepEqual(order('CSE'), ['computer', 'civil', 'common']);
+  assert.deepEqual(order('MnC')[0], 'computer');
+  assert.deepEqual([isMine(['CSE'], 'CSE'), isMine([], 'CSE'), isMine(['CSE'], '')], [true, false, false]);
+  assert.deepEqual([isOthers(['CIV'], 'CSE'), isOthers([], 'CSE'), isOthers(['CIV'], ''), isOthers(['CSE'], 'CSE')], [true, false, false, false]);
+});
+
+// ---- the clash check ----
+
+const { findClashes, freeStarts, sameVenue } = await import(new URL('src/lib/clash.ts', root));
+
+check('a clash is the same time; the same place makes it a room clash; cancelled events never count', () => {
+  const quiz = { title: 'Quiz', date: '2027-02-05', startTime: '18:00', endTime: '20:00', venue: 'LT1' };
+  const talk = { title: 'Talk', date: '2027-02-05', startTime: '19:30', venue: 'Swatantrata Bhavan' };
+  const late = { title: 'Late', date: '2027-02-05', startTime: '20:00', venue: 'LT1' };
+  const gone = { ...quiz, title: 'Gone', cancelled: true };
+  const found = findClashes({ title: 'New', date: '2027-02-05', startTime: '18:30', venue: 'lt-1' }, [talk, quiz, late, gone]);
+  // No end time: taken as 2 hours, so 18:30 to 20:30 meets all three.
+  assert.deepEqual(found.map((c) => [c.kind, c.other.title]), [['room', 'Quiz'], ['room', 'Late'], ['time', 'Talk']]);
+  // Ending exactly when another starts is not a clash.
+  assert.deepEqual(findClashes({ title: 'Early', date: '2027-02-05', startTime: '16:00', endTime: '18:00', venue: 'LT1' }, [quiz]), []);
+  assert.deepEqual(findClashes({ title: 'Other day', date: '2027-02-06', startTime: '18:00', venue: 'LT1' }, [quiz]), []);
+});
+
+check('no start time means the whole day; fests over several days clash on every day', () => {
+  const fest = { title: 'Fest', date: '2027-02-10', endDate: '2027-02-12', startTime: '10:00', venue: 'Rajputana Ground' };
+  assert.deepEqual(findClashes({ title: 'x', date: '2027-02-11', startTime: '18:00', venue: 'LT1' }, [fest]).map((c) => c.kind), ['time']);
+  assert.deepEqual(findClashes({ title: 'x', date: '2027-02-11', venue: 'LT1' }, [fest]).map((c) => c.kind), ['day']);
+  assert.deepEqual(findClashes({ title: 'x', date: '2027-02-13', startTime: '18:00' }, [fest]), []);
+});
+
+check('the same map place is the same venue, whatever it is called', () => {
+  assert.ok(sameVenue({ venue: 'SB', place: 'en/swatantrata-bhavan' }, { venue: 'Swatantrata Bhawan', place: 'en/swatantrata-bhavan' }));
+  assert.ok(!sameVenue({ venue: 'LT1', place: 'en/lt-1' }, { venue: 'LT1', place: 'en/lt-2' }));
+  assert.ok(sameVenue({ venue: 'Swatantrata  Bhavan.' }, { venue: 'swatantrata-bhavan' }));
+  assert.ok(!sameVenue({ venue: '' }, { venue: '' }));
+});
+
+check('free start times skip whatever is on, and a whole-day event leaves nothing free', () => {
+  const quiz = { title: 'Quiz', date: '2027-02-05', startTime: '18:00', endTime: '20:00', venue: 'LT1' };
+  assert.deepEqual(freeStarts('2027-02-05', [quiz], { from: '17:00', to: '22:00', step: 60, minutes: 60 }), ['17:00', '20:00', '21:00']);
+  assert.deepEqual(freeStarts('2027-02-05', [{ title: 'All day', date: '2027-02-05' }]), []);
+  assert.equal(freeStarts('2027-02-06', [quiz]).length, 7);
 });
 
 // ---- things shared to the app from another app ----

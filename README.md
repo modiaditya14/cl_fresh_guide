@@ -32,6 +32,8 @@ npm run pdf            # the PDF edition, saved to pdf/ (see CONTRIBUTING.md)
 | Class timetable (the CR's file) | `src/content/timetable.csv` |
 | Events (one file each) | `src/content/events/<yyyy-mm-dd>-<name>.md` |
 | Official academic dates | `src/content/academic-calendar.yaml` |
+| Clubs and their groups (calendar filter) | `src/config/clubs.ts` |
+| Branches (map's "Your branch") | `src/config/branches.ts` |
 | The rules each file must follow | `src/content.config.ts` |
 | Sections and timeline | `src/config/sections.ts` |
 | Launch switches (indexing, feedback form, analytics) | `src/config/site.ts` |

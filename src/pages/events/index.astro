@@ -5,7 +5,8 @@ import { getEvents, getPlaces, getAcademicDates, getGuidePages, eventUrl, guideU
 import { t } from '../../i18n';
 import Icon from '../../components/Icon.astro';
 import { SHOW_EVENT_ADD } from '../../config/site';
-import { organiserKey, OFFICIAL } from '../../lib/eventFilter';
+import { organiserKey, OFFICIAL, filterData, officialData, clubGroup, groupKey } from '../../lib/eventFilter';
+import { CLUB_GROUPS } from '../../config/clubs';
 
 const events = await getEvents();
 // When this list was made. The site is rebuilt whenever an event changes.
@@ -15,11 +16,11 @@ const guidePages = (await getGuidePages()).filter((p) => p.data.section === 'eve
 // Places with a page, so an event can link to its spot on the map.
 const placeSlugs = new Map((await getPlaces()).map((p) => [p.id, splitId(p.id).slug]));
 
-type Row = { start: string; end: string; title: string; href?: string; time?: string; where?: string; org?: string; kind: 'event' | 'official'; officialKind?: string; source?: string; cancelled?: boolean; draft?: boolean; mapSlug?: string };
+type Row = { start: string; end: string; title: string; href?: string; time?: string; where?: string; org?: string; openToAll?: boolean; kind: 'event' | 'official'; officialKind?: string; source?: string; cancelled?: boolean; draft?: boolean; mapSlug?: string };
 const unsorted: Row[] = [
   ...events.map((e): Row => ({
     start: isoDay(e.data.date), end: isoDay(e.data.endDate ?? e.data.date), title: e.data.title, href: eventUrl(e),
-    time: e.data.endTime ? `${e.data.startTime}–${e.data.endTime}` : e.data.startTime, where: e.data.venue, org: e.data.organiser,
+    time: e.data.endTime ? `${e.data.startTime}–${e.data.endTime}` : e.data.startTime, where: e.data.venue, org: e.data.organiser, openToAll: e.data.openToAll,
     kind: 'event' as const, cancelled: e.data.cancelled, draft: e.data.status !== 'published',
     mapSlug: placeSlugs.get(e.data.place?.id ?? ''),
   })),
@@ -30,12 +31,17 @@ const unsorted: Row[] = [
 ];
 const rows = unsorted.sort((a, b) => a.start.localeCompare(b.start) || (a.time ?? '').localeCompare(b.time ?? ''));
 
-// One choice per club that has an event here, plus the official dates. A to Z.
+// One choice per club that has an event here, grouped as in src/config/clubs.ts (A to Z in each
+// group), plus the official dates.
 const clubs = new Map(events.map((e) => [organiserKey(e.data.organiser), e.data.organiser.trim()]));
-const choices = [
-  ...[...clubs].sort((a, b) => a[1].localeCompare(b[1])),
-  ...(official.length ? [[OFFICIAL, t('filter.official')]] : []),
-];
+const groups = CLUB_GROUPS
+  .map((id) => {
+    const label = t(`clubs.group.${id}`);
+    const members = [...clubs].filter(([, name]) => clubGroup(name) === id).sort((a, b) => a[1].localeCompare(b[1]));
+    return { id, key: groupKey(id), label, all: t('filter.groupAll').replace('{group}', label.toLowerCase()), members };
+  })
+  .filter((g) => g.members.length > 0);
+const hasChoices = clubs.size > 0 || official.length > 0;
 
 const months = new Map<string, Row[]>();
 for (const r of rows) {
@@ -74,15 +80,31 @@ const weekdays = (start: string, end: string) =>
         <span class="key"><i class="dot dot--official" aria-hidden="true"></i>Official date (always check the source)</span>
       </p>
       <label class="show-past"><input type="checkbox" id="show-past" /> Show past dates</label>
-      {choices.length > 0 && (
+      {hasChoices && (
         <details class="filter" hidden>
           <summary>{t('filter.title')} <span class="filter-count small muted" data-text={t('filter.count')}></span></summary>
-          <fieldset>
-            <legend class="small muted">{t('filter.hint')}</legend>
-            {choices.map(([key, label]) => (
-              <label class="choice"><input type="checkbox" value={key} checked /> {label}</label>
-            ))}
-          </fieldset>
+          <p class="small muted filter-hint">{t('filter.hint')}</p>
+          <p class="quick" role="group" aria-label={t('filter.quick')}>
+            <button type="button" class="btn" data-quick="all" aria-pressed="false">{t('filter.everything')}</button>
+            {official.length > 0 && <button type="button" class="btn" data-quick="official" aria-pressed="false">{t('filter.officialOnly')}</button>}
+            {clubs.size > 0 && <button type="button" class="btn" data-quick="clubs" aria-pressed="false">{t('filter.clubsOnly')}</button>}
+          </p>
+          {official.length > 0 && (
+            <label class="choice choice--official"><input type="checkbox" class="club-choice" value={OFFICIAL} checked /> {t('filter.official')}</label>
+          )}
+          {groups.map((g) => (
+            <fieldset class="club-group">
+              <legend>
+                <label class="choice choice--group"><input type="checkbox" class="group-choice" value={g.key} data-group={g.id} checked /> {g.all}</label>
+              </legend>
+              <div class="group-clubs">
+                {g.members.map(([key, name]) => (
+                  <label class="choice"><input type="checkbox" class="club-choice" value={key} data-group={g.id} checked /> {name}</label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          <p class="small muted filter-hint">{t('filter.openNote')}</p>
           <p class="filter-actions">
             <button type="button" class="btn" data-all="show">{t('filter.showAll')}</button>
             <button type="button" class="btn" data-all="hide">{t('filter.hideAll')}</button>
@@ -98,7 +120,7 @@ const weekdays = (start: string, end: string) =>
         <h2>{monthLabel(key)}</h2>
         <ol class="rows">
           {list.map((r) => (
-            <li class:list={['row', r.kind, { cancelled: r.cancelled }]} data-start={r.start} data-end={r.end} data-org={r.kind === 'official' ? OFFICIAL : organiserKey(r.org!)}>
+            <li class:list={['row', r.kind, { cancelled: r.cancelled }]} data-start={r.start} data-end={r.end} {...(r.kind === 'official' ? officialData : filterData(r.org!, r.openToAll))}>
               <span class="when">
                 <span class="when-day">{dayNumbers(r.start, r.end)}</span>
                 <span class="when-wk">{weekdays(r.start, r.end)}</span>
@@ -107,6 +129,7 @@ const weekdays = (start: string, end: string) =>
                 {r.href ? <a href={r.href}>{r.title}</a> : <strong>{r.title}</strong>}
                 <span class="flags">
                   <span class="tag tag--solid now" hidden></span>
+                  {r.openToAll && <span class="tag">{t('events.openToAll')}</span>}
                   {r.draft && <span class="tag tag--draft">Draft</span>}
                 </span>
                 <span class="small muted">
@@ -140,7 +163,7 @@ const weekdays = (start: string, end: string) =>
 
 <script>
   import { weekWindow, isThisWeek, isToday } from '../../lib/week';
-  import { withHiddenKeys, saveHiddenKeys } from '../../lib/eventFilter';
+  import { withHiddenKeys, saveHiddenKeys, isHidden, groupKey, ALL_GROUP_KEYS, OFFICIAL } from '../../lib/eventFilter';
 
   const week = weekWindow();
   const box = document.getElementById('show-past') as HTMLInputElement;
@@ -155,14 +178,19 @@ const weekdays = (start: string, end: string) =>
   });
 
   const filter = document.querySelector<HTMLDetailsElement>('.filter');
-  const choices = [...document.querySelectorAll<HTMLInputElement>('.choice input')];
+  // One per club, plus the official dates.
+  const choices = [...document.querySelectorAll<HTMLInputElement>('.club-choice')];
+  // One per group of clubs.
+  const groupChoices = [...document.querySelectorAll<HTMLInputElement>('.group-choice')];
+  const quick = [...document.querySelectorAll<HTMLButtonElement>('[data-quick]')];
+  const clubsIn = (group: string) => choices.filter((c) => c.dataset.group === group);
   let hidden = new Set<string>();
 
   const apply = () => {
     let filteredOut = 0;
     rows.forEach((r) => {
       const past = !box.checked && r.dataset.end! < week.today;
-      const off = hidden.has(r.dataset.org!);
+      const off = isHidden(hidden, r.dataset);
       r.hidden = past || off;
       if (off && !past) filteredOut++;
     });
@@ -170,21 +198,57 @@ const weekdays = (start: string, end: string) =>
     // Only when the reader's own choice is why the page is empty.
     document.querySelector<HTMLElement>('.all-hidden')!.hidden = filteredOut === 0 || !!document.querySelector('.row:not([hidden])');
 
-    choices.forEach((c) => (c.checked = !hidden.has(c.value)));
+    choices.forEach((c) => (c.checked = !isHidden(hidden, { org: c.value, group: c.dataset.group })));
+    groupChoices.forEach((g) => {
+      const members = clubsIn(g.dataset.group!);
+      g.checked = members.every((c) => c.checked);
+      // Some ticked, some not: the box shows a dash.
+      g.indeterminate = !g.checked && members.some((c) => c.checked);
+    });
     const count = filter?.querySelector<HTMLElement>('.filter-count');
     const off = choices.filter((c) => !c.checked).length;
     if (count) count.textContent = off ? count.dataset.text!.replace('{n}', String(off)) : '';
+
+    const officialOn = !hidden.has(OFFICIAL);
+    const clubsOn = choices.filter((c) => c.value !== OFFICIAL);
+    const state = off === 0 ? 'all'
+      : officialOn && clubsOn.every((c) => !c.checked) ? 'official'
+      : !officialOn && clubsOn.every((c) => c.checked) ? 'clubs' : '';
+    quick.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quick === state)));
   };
   const save = () => { saveHiddenKeys(hidden); apply(); };
 
   choices.forEach((c) => c.addEventListener('change', () => {
-    if (c.checked) hidden.delete(c.value); else hidden.add(c.value);
+    const group = c.dataset.group;
+    if (!c.checked) hidden.add(c.value);
+    else {
+      hidden.delete(c.value);
+      // Ticking one club in a hidden group: show that club, keep the rest of the group hidden.
+      if (group && hidden.has(groupKey(group))) {
+        hidden.delete(groupKey(group));
+        clubsIn(group).filter((o) => o !== c).forEach((o) => hidden.add(o.value));
+      }
+    }
+    save();
+  }));
+  groupChoices.forEach((g) => g.addEventListener('change', () => {
+    const group = g.dataset.group!;
+    // Either way, the group's own clubs follow the group box.
+    clubsIn(group).forEach((c) => hidden.delete(c.value));
+    if (g.checked) hidden.delete(groupKey(group));
+    else hidden.add(groupKey(group));
+    save();
+  }));
+  quick.forEach((b) => b.addEventListener('click', () => {
+    // Hiding whole groups also hides clubs that appear later in them.
+    if (b.dataset.quick === 'all') hidden = new Set();
+    else if (b.dataset.quick === 'official') hidden = new Set(ALL_GROUP_KEYS);
+    else hidden = new Set([OFFICIAL]);
     save();
   }));
   filter?.querySelectorAll<HTMLButtonElement>('[data-all]').forEach((b) => b.addEventListener('click', () => {
     // "Show all" also forgets clubs that have no event listed right now.
-    if (b.dataset.all === 'show') hidden.clear();
-    else choices.forEach((c) => hidden.add(c.value));
+    hidden = b.dataset.all === 'show' ? new Set() : new Set([...ALL_GROUP_KEYS, OFFICIAL]);
     save();
   }));
   box.addEventListener('change', apply);
@@ -213,8 +277,13 @@ const weekdays = (start: string, end: string) =>
   .filter { border: var(--rule); border-radius: var(--radius); background: var(--surface); padding: 0 var(--space-3); }
   .filter[hidden], .all-hidden[hidden] { display: none; }
   .filter summary { min-height: var(--tap); padding: 0.6rem 0; cursor: pointer; font-weight: 600; }
-  .filter fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0 var(--space-3); }
-  .filter legend { padding: 0; margin-bottom: var(--space-1); }
+  .filter-hint { margin: 0 0 var(--space-2); }
+  .quick { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-2); }
+  .quick .btn[aria-pressed='true'] { background: var(--accent-wash); border-color: var(--ink); }
+  .club-group { border: 0; border-top: var(--rule); margin: var(--space-2) 0 0; padding: var(--space-1) 0 0; }
+  .club-group legend { padding: 0; float: left; width: 100%; }
+  .choice--group { font-weight: 650; }
+  .group-clubs { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0 var(--space-3); padding-left: var(--space-4); }
   .choice { display: flex; gap: 0.6rem; align-items: center; min-height: var(--tap); cursor: pointer; }
   .choice input { flex: none; width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
   .filter-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 var(--space-3); }
