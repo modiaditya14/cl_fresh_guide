@@ -7,7 +7,7 @@ import { CONTRIBUTIONS } from './contributions';
 export const SITE: {
   name: string; shortName: string; tagline: string; edition: string; url: string;
   indexable: boolean; feedbackFormUrl: string; goatcounterCode: string; staleAfterDays: number;
-  mapView: 'osm' | '3d'; showDrafts: boolean; contactEmail: string; currentBatch: number;
+  mapView: 'auto' | 'osm' | '3d'; showDrafts: boolean; contactEmail: string; currentBatch: number;
 } = {
   /** Working title. The public name is decided by Phase 2. */
   name: 'FreshKit',
@@ -41,10 +41,12 @@ export const SITE: {
   staleAfterDays: 180,
 
   /**
-   * Campus map look. 'osm': the normal OpenStreetMap street map (flat).
+   * Campus map look when the page opens. 'osm': the normal OpenStreetMap street map (flat).
    * '3d': our own tilted view with 3D building shapes and no street map.
+   * 'auto': 3D on a computer with a good connection, flat on phones and slow data.
+   * The "3D view" button on the map switches either way.
    */
-  mapView: 'osm',
+  mapView: 'auto',
 
   /**
    * true: the live build also shows draft and in-review pages.

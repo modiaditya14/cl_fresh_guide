@@ -53,8 +53,8 @@ const words = {
       <h2 class="ask-title">{t('contribute.askTitle')}</h2>
       <ul>
         <li>{t('contribute.askSubject')}</li>
-        <li>{t('contribute.askFiles')} {limits(t('contribute.filesHint'))}</li>
         <li>{t('contribute.askWords')}</li>
+        <li>{t('contribute.askFiles')} {limits(t('contribute.filesHint'))}</li>
         <li>{t('contribute.askYou')}</li>
       </ul>
       <p><a class="btn btn--solid" data-signin href="/api/auth/login?next=/contribute/">{t('account.signIn')}</a></p>
@@ -76,6 +76,10 @@ const words = {
           <span role="status">{t('contribute.restored')}</span>
           <button type="button" class="link" data-discard>{t('contribute.discard')}</button>
         </p>
+        <div class="mode" role="group" aria-label={t('contribute.mode')}>
+          <button type="button" class="btn" data-mode="quick" aria-pressed="true">{t('contribute.modeQuick')}</button>
+          <button type="button" class="btn" data-mode="full" aria-pressed="false">{t('contribute.modeFull')}</button>
+        </div>
         <p class="box">{t('contribute.rules')}</p>
 
         <fieldset>
@@ -101,12 +105,12 @@ const words = {
             <label>{t('contribute.code')}<input name="code" required maxlength="12" placeholder="EE-201" autocomplete="off" /></label>
             <label>{t('contribute.name')}<input name="title" required minlength="3" maxlength="120" /></label>
             <label>{t('contribute.semester')}<input name="semester" type="number" required min="1" max="10" inputmode="numeric" /></label>
-            <label>{t('contribute.credits')}<input name="credits" type="number" min="0.5" max="30" step="0.5" inputmode="decimal" /></label>
-            <label>{t('contribute.covers')}<textarea name="covers" rows="4" maxlength="4000"></textarea></label>
+            <label data-extra>{t('contribute.credits')}<input name="credits" type="number" min="0.5" max="30" step="0.5" inputmode="decimal" /></label>
+            <label data-extra>{t('contribute.covers')}<textarea name="covers" rows="4" maxlength="4000"></textarea></label>
           </fieldset>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-extra>
           <legend>{t('contribute.stepFiles')}</legend>
           <p class="small muted">{limits(t('contribute.filesHint'))}</p>
           <label class="btn file-pick">{t('contribute.chooseFiles')}
@@ -123,22 +127,24 @@ const words = {
         </fieldset>
 
         <fieldset>
-          <legend>{t('contribute.stepWords')}</legend>
-          <p class="small muted">{t('contribute.oneOfThree')}</p>
+          <legend data-full-only>{t('contribute.stepWords')}</legend>
+          <p class="small muted" data-full-only>{t('contribute.oneOfThree')}</p>
           <p class="small muted">{t('contribute.draftNote')}</p>
-          {areas.map((a) => (
-            <label>{a.label}
-              <span class="hint">{a.hint}</span>
+          {/* The quick version is the first box alone, asked for as one tip. It is saved and shown as "mistakes". */}
+          {areas.map((a, i) => (
+            <label data-extra={i > 0 ? '' : undefined}>
+              {i === 0 ? <Fragment><span data-full-only>{a.label}</span><span data-quick-only>{t('contribute.tip')}</span></Fragment> : a.label}
+              {i === 0 ? <Fragment><span class="hint" data-full-only>{a.hint}</span><span class="hint" data-quick-only>{t('contribute.tipHint')}</span></Fragment> : <span class="hint">{a.hint}</span>}
               <textarea name={a.id} rows="5" maxlength="4000"></textarea>
             </label>
           ))}
         </fieldset>
 
-        <fieldset>
+        <fieldset data-about>
           <legend>{t('contribute.stepYou')}</legend>
           <label>{t('contribute.batch')}<input name="batch" type="number" required min="2000" max="2100" placeholder="2025" inputmode="numeric" /></label>
-          <label>{t('contribute.branch')}<input name="branch" maxlength="60" /></label>
-          <label>{t('contribute.credit')}
+          <label data-extra>{t('contribute.branch')}<input name="branch" maxlength="60" /></label>
+          <label data-extra>{t('contribute.credit')}
             <span class="hint">{t('contribute.creditHint')}</span>
             <input name="name" maxlength="60" autocomplete="off" />
           </label>
@@ -150,6 +156,7 @@ const words = {
             <p class="preview-label">{t('contribute.preview')}</p>
             <div data-preview></div>
             <p class="small muted" data-preview-files hidden>{t('contribute.previewFiles')}</p>
+            <p class="small muted" data-quick-only>{t('contribute.quickChange')}</p>
           </div>
 
           <label class="check"><input type="checkbox" name="consent" required /> <span>{t('contribute.consent')}</span></label>
@@ -186,6 +193,9 @@ const words = {
 
 <style>
   .ask-title { font-size: 1.1rem; margin-bottom: var(--space-2); }
+  .mode { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
+  .mode .btn[aria-pressed='true'] { background: var(--select-fill); border-color: var(--ink); }
+  form[data-quick] :is([data-full-only], .quick-hidden), form:not([data-quick]) [data-quick-only] { display: none; }
   .combo ul { list-style: none; margin: var(--space-1) 0 0; padding: 0; max-height: 18rem; overflow-y: auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s); }
   .combo ul[hidden] { display: none; }
   .combo :global(li) { margin: 0; padding: 0.6rem 0.75rem; min-height: var(--tap); cursor: pointer; }
@@ -217,6 +227,24 @@ const words = {
     if (className) element.className = className;
     return element;
   };
+
+  /* ---------- Quick (the course and one tip) or the full form ---------- */
+
+  let quick = true;
+  /**
+   * In the quick version, the extra parts are hidden only while they are empty, so nothing is
+   * ever sent that the person can't see. The year stays on show until it has been filled in.
+   */
+  function showMode() {
+    form.toggleAttribute('data-quick', quick);
+    $$('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'quick') === quick)));
+    const empty = (part: Element) =>
+      [...part.querySelectorAll<HTMLInputElement>('input:not([type="file"]), textarea')].every((box) => !box.value.trim());
+    $$('[data-extra]').forEach((part) => part.classList.toggle('quick-hidden', empty(part) && !(attached.length && part.contains(picker))));
+    const about = $('[data-about]');
+    const batch = form.elements.namedItem('batch') as HTMLInputElement;
+    about.classList.toggle('quick-hidden', !!batch.value && empty($('[name="name"]')!.closest('label')!) && document.activeElement !== batch);
+  }
 
   /* ---------- Preview ---------- */
 
@@ -339,8 +367,13 @@ const words = {
     newFields.hidden = !isNew;
     newFields.disabled = !isNew;
     syncSubject();
+    showMode();
     preview();
   };
+  $$('[data-mode]').forEach((button) => button.addEventListener('click', () => {
+    quick = button.dataset.mode === 'quick';
+    showMode();
+  }));
   select.addEventListener('change', showNewFields);
   form.addEventListener('input', (event) => {
     preview();
@@ -518,6 +551,7 @@ const words = {
     }));
     $('[data-preview-files]').hidden = !attached.length;
     $('[data-note]').hidden = !attached.length;
+    showMode();
     preview();
   }
 
@@ -696,6 +730,7 @@ const words = {
     } else {
       fromAddress = fromEmail(me.email!);
       fillAboutYou(null);
+      showMode();
       preview();
       loadDraft(me.email!);
     }

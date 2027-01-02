@@ -62,6 +62,8 @@ const popupText = {
   intro2d: ui['map.intro'],
   intro3d: ui['map.intro3d'],
 };
+// 'auto' starts flat, and the script below turns 3D on for a computer with a good connection.
+const starts3d = SITE.mapView === '3d';
 // Buildings that get the accent colour in the 3D view: the ones with a place pin inside them.
 const pinnedBuildings = buildingsWithPins(pins);
 // The list below, in this order. Empty groups are left out.
@@ -75,21 +77,27 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   <div class="blueprint">
     <div class="wrap page-top">
       <h1>{ui['map.title']}</h1>
-      <p class="lede" id="map-intro">{SITE.mapView === '3d' ? ui['map.intro3d'] : ui['map.intro']}</p>
+      <p class="lede" id="map-intro">{starts3d ? ui['map.intro3d'] : ui['map.intro']}</p>
     </div>
   </div>
   <div class="wrap">
     <MapSearch places={searchPlaces} />
     <div class="map-wrap">
-      <div id="campus-map" class="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} data-buildings={JSON.stringify(pinnedBuildings)} data-view={SITE.mapView} role="region" aria-label={ui['map.title']}></div>
+      <div id="campus-map" class="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} data-buildings={JSON.stringify(pinnedBuildings)} data-view={starts3d ? '3d' : 'osm'} data-auto={SITE.mapView === 'auto' ? '' : undefined} role="region" aria-label={ui['map.title']}></div>
       {/* Stays hidden until the script has started the map: without JavaScript it would do nothing. */}
-      <button type="button" id="view-toggle" class="view-toggle" aria-pressed={SITE.mapView === '3d' ? 'true' : 'false'} hidden>{ui['map.view3d']}</button>
+      <button type="button" id="view-toggle" class="view-toggle" aria-pressed={starts3d ? 'true' : 'false'} hidden>{ui['map.view3d']}</button>
     </div>
     <p class="legend small">
       <span class="key"><span class="legend-pin legend-pin--ok" aria-hidden="true"></span>Checked on campus</span>
       <span class="key"><span class="legend-pin legend-pin--unchecked" aria-hidden="true"></span>Not checked yet</span>
       <span class="key" id="legend-events" hidden><span class="legend-events" aria-hidden="true"></span>{ui['map.legendEvents']}</span>
-      <span class="key" id="legend-building" hidden={SITE.mapView !== '3d'}><span class="legend-building" aria-hidden="true"></span>{ui['map.legendBuilding']}</span>
+      <span class="key" id="legend-building" hidden={!starts3d}><span class="legend-building" aria-hidden="true"></span>{ui['map.legendBuilding']}</span>
+    </p>
+
+    <p class="download">
+      {/* Without JavaScript this saves the SVG as it is; the script below saves a PNG, which phone galleries can open. */}
+      <a class="btn i-map" href="/map/campus-map.svg" download="FreshKit-campus-map.svg" data-map-download>{ui['map.download']}</a>
+      <span class="small muted">{ui['map.downloadNote']}</span>
     </p>
 
     <MapEvents />
@@ -157,6 +165,50 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
     count.textContent = count.dataset.countText!.replace('{n}', String(upcoming));
   }));
 
+  /**
+   * A computer (mouse or trackpad, wide window) that isn't on a slow or data-saving connection.
+   * Only Chrome-based browsers report the connection; on the others a computer is enough.
+   */
+  function goodComputer() {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 56rem)').matches) return false;
+    const net = (navigator as { connection?: { saveData?: boolean; effectiveType?: string; downlink?: number } }).connection;
+    return !net || (!net.saveData && (net.effectiveType ?? '4g') === '4g' && (net.downlink ?? 10) >= 2);
+  }
+
+  // "Download the map": draw the SVG onto a canvas and save that as a PNG.
+  // If anything goes wrong, the link saves the SVG instead.
+  const download = document.querySelector<HTMLAnchorElement>('[data-map-download]');
+  download?.addEventListener('click', async (e) => {
+    if (download.dataset.png) return; // the second, made-up click below: let it through
+    e.preventDefault();
+    const svgAddress = download.getAttribute('href')!;
+    const svgName = download.download;
+    try {
+      const image = new Image();
+      image.src = svgAddress;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      canvas.getContext('2d')!.drawImage(image, 0, 0);
+      const png = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
+      if (!png) throw new Error('no picture');
+      download.href = URL.createObjectURL(png);
+      download.download = svgName.replace('.svg', '.png');
+    } catch (error) {
+      // Keep the SVG.
+    }
+    download.dataset.png = 'true';
+    download.click();
+    delete download.dataset.png;
+    if (download.href.startsWith('blob:')) {
+      const blob = download.href;
+      setTimeout(() => URL.revokeObjectURL(blob), 60_000);
+    }
+    download.setAttribute('href', svgAddress);
+    download.download = svgName;
+  });
+
   const el = document.getElementById('campus-map');
   if (el) {
     const pins = JSON.parse(el.dataset.pins || '[]') as Array<{
@@ -170,7 +222,7 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
 
     // The look the page starts in is set by `mapView` in src/config/site.ts.
     // The "3D view" button below switches it, so this can change while the page is open.
-    let is3d = el.dataset.view === '3d';
+    let is3d = el.dataset.view === '3d' || (el.dataset.auto !== undefined && goodComputer());
     const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // 'osm': the standard OpenStreetMap street map, loaded as picture tiles.
@@ -386,6 +438,7 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
       if (intro) intro.textContent = is3d ? text.intro3d : text.intro2d;
       if (legendBuilding) legendBuilding.hidden = !is3d;
     };
+    showView(); // the page is built flat; this catches up when 3D was chosen above
     if (toggle) {
       toggle.hidden = false;
       toggle.addEventListener('click', () => {
@@ -546,6 +599,7 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   /* On: filled, so it is clear the map is tilted. The state is not shown by colour alone: the legend and the tilt show it too. */
   .view-toggle[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .view-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .download { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-5); }
   .list-title { margin-top: var(--space-5); }
   .place-group { margin-top: var(--space-4); }
   .group-title { margin: 0 0 var(--space-2); font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }

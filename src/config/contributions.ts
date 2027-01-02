@@ -7,6 +7,11 @@ export const CONTRIBUTIONS = {
    * server refuses new entries. Admins (ADMIN_EMAILS) can still send test entries.
    */
   open: true,
+  /**
+   * The courses the seniors' page asks for first, by page file name. Each drops off that list
+   * once it has a senior's experience.
+   */
+  firstWanted: ['cso-101', 'ma-101', 'phy-101', 'me-104'],
   /** Most files one entry can carry. */
   maxFiles: 3,
   /** Largest file, in bytes. The database can't hold much more than this in one go. */

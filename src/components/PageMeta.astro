@@ -1,7 +1,7 @@
 ---
 /** The facts about a page: status, my-take tag, last checked, owner. Sits in the left rail of content pages. */
 import { t } from '../i18n';
-import { formatDate, isStale, type Status } from '../lib/content';
+import { formatDate, isStale, isWritten, type Status } from '../lib/content';
 
 interface Props {
   owner: string;
@@ -12,6 +12,8 @@ interface Props {
 }
 const { owner, lastChecked, status, reviewedBy = [], opinion = false } = Astro.props;
 const stale = isStale(lastChecked);
+// Only a person's name is worth showing: "editor" or a TODO reads like an unfinished page.
+const keptBy = isWritten(owner) && !['editor', 'events-editor'].includes(owner) ? owner : '';
 // "Dec 2026": month and year is enough for readers; the full date is in the tooltip.
 const monthYear = lastChecked.toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 ---
@@ -22,7 +24,7 @@ const monthYear = lastChecked.toLocaleDateString('en-IN', { month: 'short', year
   </p>
   <dl>
     <div><dt>{t('page.lastChecked')}</dt><dd><time datetime={lastChecked.toISOString().slice(0, 10)} title={formatDate(lastChecked)}>{monthYear}</time></dd></div>
-    {owner && <div><dt>{t('page.owner')}</dt><dd>{owner}</dd></div>}
+    {keptBy && <div><dt>{t('page.owner')}</dt><dd>{keptBy}</dd></div>}
     {reviewedBy.length > 0 && <div><dt>{t('page.reviewedBy')}</dt><dd>{reviewedBy.join(', ')}</dd></div>}
   </dl>
   {opinion && <p class="opinion-note small">{t('page.opinionNote')}</p>}
