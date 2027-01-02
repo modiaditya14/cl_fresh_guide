@@ -6,11 +6,17 @@
  * tells the map to draw the route by sending out a "walkchange" message (the map page's script
  * listens for it). If there's no street route we trust, it falls back to a straight dotted line.
  * It needs JavaScript, so it stays hidden until its script runs.
+ *
+ * From and To are search boxes: type part of a name (spelling mistakes are forgiven, as in the
+ * map's search), or tap the box to see every place. The reader's branch's places come first
+ * (src/lib/branch.ts). The hidden <select>s underneath hold the choice.
  */
 import { getPlaces, splitId } from '../lib/content';
 import { t } from '../i18n';
 
-const places = (await getPlaces()).map((p) => ({ slug: splitId(p.id).slug, title: p.data.title, lat: p.data.lat, lng: p.data.lng, verified: p.data.pinVerified }));
+const places = (await getPlaces()).map((p) => ({ slug: splitId(p.id).slug, title: p.data.title, lat: p.data.lat, lng: p.data.lng, verified: p.data.pinVerified, branches: p.data.branches as string[] }));
+// For the search boxes: each place's name and branches, in the same order as the lists.
+const names = places.map(({ slug, title, branches }) => ({ slug, title, branches }));
 const points = Object.fromEntries(places.map(({ slug, lat, lng, verified }) => [slug, { lat, lng, verified }]));
 
 // Wording, passed to the browser script (keeps English out of the script).
@@ -39,17 +45,24 @@ const text = {
   turn_left: t('walk.turn.left'),
   turn_right: t('walk.turn.right'),
   turn_back: t('walk.turn.back'),
+  noMatch: t('walk.noMatch'),
+  mine: t('walk.mine'),
+  myLocation: t('walk.myLocation'),
 };
 const openRoute = t('walk.openRoute');
 const stepsTitle = t('walk.stepsTitle');
 ---
-<section id="walk" class="walk no-print" aria-labelledby="walk-h" data-points={JSON.stringify(points)} data-text={JSON.stringify(text)} hidden>
+<section id="walk" class="walk no-print" aria-labelledby="walk-h" data-points={JSON.stringify(points)} data-names={JSON.stringify(names)} data-text={JSON.stringify(text)} hidden>
   <h2 id="walk-h">{t('walk.title')}</h2>
   <div class="walk-form">
     <div class="walk-field">
-      <label for="walk-from">{t('walk.from')}</label>
-      <!-- autocomplete="off": start empty after a reload, so we never ask for the location by surprise -->
-      <select id="walk-from" autocomplete="off">
+      <label for="walk-from-input">{t('walk.from')}</label>
+      <div class="walk-combo">
+        <input id="walk-from-input" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="walk-from-list" autocomplete="off" enterkeyhint="go" placeholder={t('walk.searchPlaceholder')} />
+        <ul id="walk-from-list" class="walk-options" role="listbox" aria-label={t('walk.from')} hidden></ul>
+      </div>
+      <!-- Holds the choice. autocomplete="off": start empty after a reload, so we never ask for the location by surprise -->
+      <select id="walk-from" autocomplete="off" hidden aria-hidden="true" tabindex="-1">
         <option value="">{t('walk.choose')}</option>
         <option value="my-location">{t('walk.myLocation')}</option>
         {places.map((p) => <option value={p.slug}>{p.title}</option>)}
@@ -59,8 +72,12 @@ const stepsTitle = t('walk.stepsTitle');
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 4v15M4 15l4 4 4-4M16 20V5M12 9l4-4 4 4" /></svg>
     </button>
     <div class="walk-field">
-      <label for="walk-to">{t('walk.to')}</label>
-      <select id="walk-to" autocomplete="off">
+      <label for="walk-to-input">{t('walk.to')}</label>
+      <div class="walk-combo">
+        <input id="walk-to-input" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="walk-to-list" autocomplete="off" enterkeyhint="go" placeholder={t('walk.searchPlaceholder')} />
+        <ul id="walk-to-list" class="walk-options" role="listbox" aria-label={t('walk.to')} hidden></ul>
+      </div>
+      <select id="walk-to" autocomplete="off" hidden aria-hidden="true" tabindex="-1">
         <option value="">{t('walk.choose')}</option>
         {places.map((p) => <option value={p.slug}>{p.title}</option>)}
       </select>
@@ -84,6 +101,9 @@ const stepsTitle = t('walk.stepsTitle');
 <script>
   import { CAMPUS_CENTRE, FAR_FROM_CAMPUS_METRES, distanceMetres, walkMetres, walkMinutes, roundDistance, mapsRouteUrl, type Point } from '../lib/walk';
   import { buildStreets, findRoute, type Route, type Streets } from '../lib/route';
+  import { searchPlaces, type SearchPlace } from '../lib/placeSearch';
+  import { weekWindow } from '../lib/week';
+  import { withBranch } from '../lib/branch';
 
   const MY_LOCATION = 'my-location';
   const panel = document.getElementById('walk');
@@ -111,8 +131,110 @@ const stepsTitle = t('walk.stepsTitle');
     // The map may finish loading after a choice was made, so tell it again when it asks.
     document.addEventListener('mapready', tellMap);
 
+    /* ---------- The From and To search boxes ---------- */
+
+    const names = JSON.parse(panel.dataset.names || '[]') as Array<{ slug: string; title: string; branches: string[] }>;
+    const searchable: SearchPlace[] = names.map((n) => ({ ...n, url: '', group: '', summary: '', events: [] }));
+    const today = weekWindow().today;
+    let branch = '';
+    const titleOf = (select: HTMLSelectElement) => (select.value ? select.options[select.selectedIndex]?.text ?? '' : '');
+
+    /** One search box, filling in its hidden <select>. */
+    function combo(select: HTMLSelectElement, withMe: boolean) {
+      const input = document.getElementById(`${select.id}-input`) as HTMLInputElement;
+      const list = document.getElementById(`${select.id}-list`)!;
+      let active = -1;
+      let options: Array<{ value: string; label: string; mine: boolean }> = [];
+
+      const close = () => {
+        list.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        active = -1;
+      };
+      const highlight = (index: number) => {
+        active = index;
+        list.querySelectorAll('li').forEach((li, i) => li.setAttribute('aria-selected', String(i === index)));
+        if (index >= 0) {
+          input.setAttribute('aria-activedescendant', `${select.id}-opt-${index}`);
+          list.children[index]?.scrollIntoView({ block: 'nearest' });
+        } else input.removeAttribute('aria-activedescendant');
+      };
+      const pick = (value: string) => {
+        close();
+        select.value = value;
+        input.value = titleOf(select);
+        select.dispatchEvent(new Event('change'));
+      };
+      const mineFirst = (a: { mine: boolean }, b: { mine: boolean }) => Number(b.mine) - Number(a.mine);
+
+      // Empty box: every place, the reader's branch first. Typed: the best matches.
+      const open = () => {
+        const query = input.value.trim();
+        const found = query && query !== titleOf(select)
+          ? searchPlaces(searchable, query, today, branch).map(({ place }) => place)
+          : [...searchable].sort((a, b) => mineFirst({ mine: !!a.branches?.includes(branch) }, { mine: !!b.branches?.includes(branch) }));
+        options = found.map((p) => ({ value: p.slug, label: p.title, mine: !!branch && !!p.branches?.includes(branch) }));
+        const wantsMe = withMe && (!query || query === titleOf(select) || text.myLocation.toLowerCase().includes(query.toLowerCase()));
+        if (wantsMe) options.unshift({ value: MY_LOCATION, label: text.myLocation, mine: false });
+
+        list.replaceChildren();
+        options.forEach((o, i) => {
+          const item = document.createElement('li');
+          item.id = `${select.id}-opt-${i}`;
+          item.setAttribute('role', 'option');
+          item.setAttribute('aria-selected', 'false');
+          item.textContent = o.label;
+          if (o.mine) {
+            item.classList.add('is-mine');
+            const tag = document.createElement('small');
+            tag.textContent = text.mine;
+            item.append(tag);
+          }
+          // mousedown, not click: it must win over the box losing focus.
+          item.addEventListener('mousedown', (e) => { e.preventDefault(); pick(o.value); });
+          list.append(item);
+        });
+        if (!options.length) {
+          const none = document.createElement('li');
+          none.className = 'walk-none';
+          none.textContent = text.noMatch;
+          list.append(none);
+        }
+        list.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        highlight(-1);
+      };
+
+      input.addEventListener('focus', () => { input.select(); open(); });
+      input.addEventListener('input', open);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (list.hidden) open();
+          const step = e.key === 'ArrowDown' ? 1 : -1;
+          if (options.length) highlight((active + step + options.length) % options.length);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const chosen = options[active >= 0 ? active : 0];
+          if (chosen) pick(chosen.value);
+        } else if (e.key === 'Escape') {
+          input.value = titleOf(select);
+          close();
+        }
+      });
+      // Leaving the box without picking puts back what was chosen before.
+      input.addEventListener('blur', () => {
+        input.value = titleOf(select);
+        close();
+      });
+      // Says again what is chosen, after a swap or when "My location" fails.
+      return () => { if (document.activeElement !== input) input.value = titleOf(select); };
+    }
+
     // A plain message, with no line on the map.
     const showMessage = (message: string) => {
+      syncBoxes();
       answer.textContent = '';
       note.textContent = message;
       warning.textContent = '';
@@ -208,6 +330,7 @@ const stepsTitle = t('walk.stepsTitle');
     };
 
     const update = () => {
+      syncBoxes();
       latest++;
       // "My location" is only in the From list, so it can't be swapped into To.
       swap.disabled = from.value === MY_LOCATION;
@@ -216,6 +339,10 @@ const stepsTitle = t('walk.stepsTitle');
       else if (from.value === to.value) showMessage(text.samePlace);
       else showWalk(points[from.value], false, points[from.value].verified);
     };
+
+    const syncers = [combo(from, true), combo(to, false)];
+    function syncBoxes() { syncers.forEach((sync) => sync()); }
+    withBranch((chosen) => (branch = chosen));
 
     from.addEventListener('change', update);
     to.addEventListener('change', update);
@@ -243,6 +370,24 @@ const stepsTitle = t('walk.stepsTitle');
   }
 
   .walk-field label { display: block; margin-bottom: var(--space-2); font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .walk-combo { position: relative; }
+  .walk-field input {
+    width: 100%; min-height: 3rem; padding: 0 0.75rem; font: 600 1rem/1.2 var(--font-body);
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  }
+  .walk-field input:hover { border-color: var(--ink); }
+  .walk-options {
+    position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 0.25rem); max-height: 17rem; overflow-y: auto;
+    list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  }
+  .walk-options[hidden] { display: none; }
+  /* The rows are made by the script, so these rules have to be :global. */
+  .walk-options :global(li) { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--tap); padding: 0.35rem 0.75rem; cursor: pointer; font-weight: 600; }
+  .walk-options :global(li + li) { border-top: var(--rule); }
+  .walk-options :global(li[aria-selected='true']), .walk-options :global(li:hover) { background: var(--accent-wash); }
+  .walk-options :global(li.is-mine)::before { content: ''; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--c-map); order: -1; }
+  .walk-options :global(li small) { margin-left: auto; font-weight: 400; color: var(--muted); }
+  .walk-options :global(.walk-none) { cursor: default; font-weight: 400; color: var(--muted); }
   .walk-field select {
     width: 100%; min-height: 3rem; padding: 0 0.75rem; font: 600 1rem/1.2 var(--font-body); text-overflow: ellipsis;
     color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s);
@@ -251,7 +396,7 @@ const stepsTitle = t('walk.stepsTitle');
     width: 3rem; height: 3rem; display: grid; place-items: center; padding: 0; cursor: pointer;
     color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s);
   }
-  .walk-field select:hover, .walk-swap:hover { border-color: var(--ink); }
+  .walk-swap:hover { border-color: var(--ink); }
   .walk-swap:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
   .walk-swap svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* Side by side, the arrows point left and right instead of up and down. */

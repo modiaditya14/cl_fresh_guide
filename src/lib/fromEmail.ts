@@ -3,26 +3,13 @@
  * Only used to fill in boxes on /contribute/, which the person can change.
  */
 
+import { BRANCHES as LIST } from '../config/branches';
+
 /**
  * The letters just before the two year digits, and what to write in the branch box for them.
- * A code that isn't listed fills in no branch.
+ * A code that isn't listed fills in no branch. The list is in src/config/branches.ts.
  */
-const BRANCHES: Record<string, string> = {
-  cse: 'CSE', // Computer Science
-  ece: 'ECE', // Electronics
-  eee: 'EEE', // Electrical and Electronics
-  mec: 'MEC', // Mechanical
-  civ: 'CIV', // Civil
-  che: 'CHE', // Chemical
-  met: 'MET', // Metallurgy
-  min: 'MIN', // Mining
-  cer: 'CER', // Ceramic
-  phy: 'PHY', // Physics
-  mat: 'MnC', // Mathematics and Computing
-  apd: 'APD', // Architecture, Planning and Design
-  phe: 'PHE', // Pharmaceutical Engineering
-  // Biochemical is left out until someone confirms the code its emails use.
-};
+const BRANCHES: Record<string, string> = Object.fromEntries(LIST.map((b) => [b.email, b.code]));
 
 /** Each is '' when the address doesn't say. */
 export function fromEmail(email: string, today = new Date()) {

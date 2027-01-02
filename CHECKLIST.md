@@ -169,6 +169,12 @@ These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and th
 
 - [ ] **Before switching club events on:** show approved events straight from the database, instead of the server saving a file to GitHub. Today the server needs a GitHub key that can change the whole site, and `main` publishes by itself. The cost: event pages would then need the server and database to be working, and the event pages and calendar feed need rebuilding
 
+- [x] Clash check for clubs on `/events/add/`, and a wider clash warning for editors on `/review/` (built 2 Jan 2027)
+- [x] Calendar filters: official dates only, club events only, groups of clubs, and "Open to all" events that always show (built 2 Jan 2027)
+- [x] Map: "Your branch" highlighting, today's event count on pins, and search boxes for From and To (built 2 Jan 2027)
+- [ ] Fill in the club list and each club's group in `src/config/clubs.ts`. Until then every club is under "Other clubs and teams"
+- [ ] Add `branches:` to the places that matter to one branch only (departments, labs). Until one place has it, the map shows no "Your branch" choice
+
 ### Other
 
 - [x] Map: add a search bar to find places

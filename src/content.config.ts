@@ -15,6 +15,7 @@
  *   src/content/academic-calendar.yaml         official dates
  */
 import { defineCollection, reference } from 'astro:content';
+import { BRANCH_CODES } from './config/branches';
 import { glob, file } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { SECTION_IDS, TIMELINE_IDS, PLACE_CATEGORIES } from './config/sections';
@@ -163,6 +164,12 @@ const places = defineCollection({
         drawingAlt: z.string().optional(),
         /** Credit for photos/drawings, e.g. "Photo: A. Senior (with consent)" */
         credits: z.string().optional(),
+        /**
+         * The branches this place matters to, as codes from src/config/branches.ts: `[CSE, MnC]`.
+         * Leave it out for places every first-year uses (the library, hostels, the health centre).
+         * Readers who choose a branch on /map/ see its places highlighted and first in directions.
+         */
+        branches: z.array(z.enum(BRANCH_CODES)).default([]),
       })
       .superRefine((d, ctx) => {
         requireReviewWhenPublished(d, ctx);
@@ -193,6 +200,11 @@ const events = defineCollection({
        */
       place: reference('places').optional(),
       organiser: z.string().min(2),
+      /**
+       * The club wants everyone to see it, whatever they chose to hide on the calendar
+       * (src/lib/eventFilter.ts). Keep it for events truly meant for every first-year.
+       */
+      openToAll: z.boolean().default(false),
       /** Group fest events together for recaps, e.g. "technex-2027". */
       fest: z.string().optional(),
       link: z.url().optional(),

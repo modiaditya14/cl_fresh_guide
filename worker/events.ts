@@ -83,9 +83,13 @@ async function send(request: Request, env: EventEnv, who: Who) {
   if (!message && !image) return bad('message');
 
   // What the sender typed to help. The editor can change any of it.
-  const hints = { date: clean(body.date), time: clean(body.time), venue: clean(body.venue), club: clean(body.club) };
+  const hints = {
+    date: clean(body.date), time: clean(body.time), endTime: clean(body.endTime), venue: clean(body.venue), club: clean(body.club),
+    open: body.open === true,
+  };
   if (hints.date && !isDay(hints.date)) return bad('date');
   if (hints.time && !isTime(hints.time)) return bad('time');
+  if (hints.endTime && !isTime(hints.endTime)) return bad('endTime');
   if (hints.venue.length > 80) return bad('venue');
   if (hints.club.length > 80) return bad('club');
   if (body.consent !== true) return bad('consent');
@@ -121,6 +125,32 @@ async function removeMine(env: EventEnv, who: Who, id: number) {
   const gone = await db.prepare("DELETE FROM events WHERE id = ? AND email IN (?, ?, ?) AND status IN ('pending', 'rejected') RETURNING id")
     .bind(id, ...who.owner).first();
   return gone ? json({ ok: true }) : json({ error: 'not-found' }, 404);
+}
+
+/* ---------- The clash check ---------- */
+
+/**
+ * Events still waiting for an editor on one day, for the clash check on /events/add/.
+ * Only what the sender typed about when and where, and the club: never the message, the poster or
+ * who sent it. Published events aren't here: the page already has them.
+ */
+async function busy(url: URL, env: EventEnv) {
+  const day = url.searchParams.get('date') ?? '';
+  if (!isDay(day)) return json({ error: 'invalid' }, 400);
+  const db = await table(env);
+  const { results } = await db.prepare(
+    `SELECT json_extract(data, '$.time') AS time, json_extract(data, '$.endTime') AS endTime,
+            json_extract(data, '$.venue') AS venue, json_extract(data, '$.club') AS club
+     FROM events WHERE status IN ('pending', 'publishing') AND json_extract(data, '$.date') = ? LIMIT ?`,
+  ).bind(day, LIST).all<{ time: string | null; endTime: string | null; venue: string | null; club: string | null }>();
+  return json({
+    events: results.map((r) => ({
+      time: r.time && isTime(r.time) ? r.time : '',
+      endTime: r.endTime && isTime(r.endTime) ? r.endTime : '',
+      venue: r.venue ?? '',
+      club: r.club ?? '',
+    })),
+  });
 }
 
 /* ---------- The event editor ---------- */
@@ -258,6 +288,8 @@ export async function eventsApi(request: Request, url: URL, env: EventEnv, who: 
   const method = request.method;
 
   if (method === 'POST' && path === '/api/events') return send(request, env, who);
+  // Anyone who may send events, so clubs can see what else is planned that day.
+  if (method === 'GET' && path === '/api/events/busy') return who.mayAdd || who.editor ? busy(url, env) : json({ error: 'closed' }, 403);
   // Seeing and deleting your own works even while events are closed.
   if (method === 'GET' && path === '/api/events/mine') return mine(env, who);
   const remove = /^\/api\/events\/mine\/(\d+)\/delete$/.exec(path);

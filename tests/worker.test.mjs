@@ -582,6 +582,30 @@ await check('events: your own list shows status; only waiting or rejected ones c
   assert.equal((await as(sender, `/api/events/mine/${a}/delete`, 'POST')).status, 200);
   assert.equal(rowOf(a), undefined);
 });
+await check('events: "open to all" is kept only when it is a real yes', async () => {
+  assert.equal(checkEvent({ ...fields, openToAll: true }).event.openToAll, true);
+  assert.equal(checkEvent({ ...fields, openToAll: 'true' }).event.openToAll, undefined);
+  assert.match(eventMarkdown(checkEvent({ ...fields, openToAll: true }).event), /\nstatus: published\nopenToAll: true\n---/);
+  assert.ok(!eventMarkdown(checkEvent(fields).event).includes('openToAll'));
+});
+await check('events: the clash check shows other clubs only when, where and who, for one day', async () => {
+  const sender = sessionOf(await signInTo('quiz@college.test'));
+  const id = await newEvent({ message: 'Quiz night, call 98765 43210', date: '2027-03-03', time: '18:00', endTime: '20:00', venue: 'LT2', club: 'Quiz Club', open: true }, sender);
+  assert.equal(JSON.parse(rowOf(id).data).open, true);
+  assert.equal(JSON.parse(rowOf(id).data).endTime, '20:00');
+  const reply = await as(club, '/api/events/busy?date=2027-03-03');
+  assert.equal(reply.status, 200);
+  const text = await reply.text();
+  assert.deepEqual(JSON.parse(text).events, [{ time: '18:00', endTime: '20:00', venue: 'LT2', club: 'Quiz Club' }]);
+  for (const secret of ['quiz@', '98765', 'Quiz night']) assert.ok(!text.includes(secret), secret);
+  assert.deepEqual((await (await as(club, '/api/events/busy?date=2027-03-04')).json()).events, []);
+  assert.equal((await as(club, '/api/events/busy?date=tomorrow')).status, 400);
+  assert.equal((await as('', '/api/events/busy?date=2027-03-03')).status, 401);
+  assert.equal((await sendEvent({ endTime: '25:00' })).status, 400);
+  // Once decided, it is no longer waiting.
+  await judge(id, { action: 'reject' });
+  assert.deepEqual((await (await as(club, '/api/events/busy?date=2027-03-03')).json()).events, []);
+});
 await check('events: switched off, only event editors can send; ten a day each', async () => {
   EVENT_SUBMISSIONS.open = false;
   assert.equal((await sendEvent()).status, 403);
@@ -655,6 +679,7 @@ await check('freshers cannot send entries, files or events', async () => {
   assert.equal((await call('/api/submissions', { method: 'POST', cookie: fresher, body: entry })).status, 403);
   assert.equal((await put(1, pdf, fresher)).status, 403);
   assert.equal((await as(fresher, '/api/events', 'POST', note)).status, 403);
+  assert.equal((await as(fresher, '/api/events/busy?date=2027-03-03')).status, 403);
 });
 await check('after the first semester, the newest batch can share and sees both sides', async () => {
   const before = skew;

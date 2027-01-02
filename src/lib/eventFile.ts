@@ -17,6 +17,8 @@ export interface EventFields {
   /** A map place: "en/" plus the place's file name. */
   place?: string;
   organiser: string;
+  /** Shown to every reader, whatever clubs they chose to hide. */
+  openToAll?: boolean;
   cancelled?: boolean;
 }
 
@@ -64,6 +66,7 @@ export function checkEvent(raw: any): { event: EventFields } | { field: string }
       venue,
       ...(place && { place }),
       organiser,
+      ...(raw.openToAll === true && { openToAll: true }),
       ...(raw.cancelled === true && { cancelled: true }),
     },
   };
@@ -83,6 +86,7 @@ export function eventMarkdown(event: EventFields) {
     ...order.filter((key) => event[key]).map((key) => `${key}: ${JSON.stringify(event[key])}`),
     // Published, because the editor's approval is the check.
     'status: published',
+    ...(event.openToAll ? ['openToAll: true'] : []),
     ...(event.cancelled ? ['cancelled: true'] : []),
     '---',
     '',

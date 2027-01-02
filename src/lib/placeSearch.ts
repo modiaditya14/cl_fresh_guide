@@ -13,6 +13,8 @@ export interface SearchPlace {
   group: string;
   summary: string;
   events: Array<{ title: string; organiser: string; end: string }>;
+  /** The branches the place matters to (src/lib/branch.ts). Empty or missing: everyone's. */
+  branches?: string[];
 }
 
 /** `event` is set when the place was found through one of its events. */
@@ -94,8 +96,11 @@ const fuzzyMatch = (place: SearchPlace, typed: string[], today: string) => {
   return found.score < Infinity ? found : null;
 };
 
-/** The places to list for what was typed, best first. `today` is a date like "2027-01-31". */
-export function searchPlaces(places: SearchPlace[], input: string, today: string): SearchResult[] {
+/**
+ * The places to list for what was typed, best first. `today` is a date like "2027-01-31".
+ * With `branch` (a code like "CSE"), that branch's places come first among equally good matches.
+ */
+export function searchPlaces(places: SearchPlace[], input: string, today: string, branch = ''): SearchResult[] {
   const query = plain(input);
   if (!query) return [];
   const words = input.split(/\s+/).map(plain).filter((w) => w.length > 1);
@@ -112,8 +117,9 @@ export function searchPlaces(places: SearchPlace[], input: string, today: string
       return match ? [{ place, score: match.score, event: match.event }] : [];
     });
   }
+  const mine = (p: SearchPlace) => (branch && p.branches?.includes(branch) ? 0 : 1);
   return found
-    .sort((a, b) => a.score - b.score || a.place.title.localeCompare(b.place.title))
+    .sort((a, b) => a.score - b.score || mine(a.place) - mine(b.place) || a.place.title.localeCompare(b.place.title))
     .slice(0, MOST_RESULTS)
     .map(({ place, event }) => ({ place, event }));
 }

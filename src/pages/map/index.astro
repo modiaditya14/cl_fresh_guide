@@ -12,7 +12,8 @@ import WalkPanel from '../../components/WalkPanel.astro';
 import Timetable from '../../components/Timetable.astro';
 import MapSearch from '../../components/MapSearch.astro';
 import MapEvents from '../../components/MapEvents.astro';
-import { organiserKey } from '../../lib/eventFilter';
+import { organiserKey, clubGroup, filterData } from '../../lib/eventFilter';
+import { BRANCHES } from '../../config/branches';
 import { buildingsWithPins } from '../../lib/buildings';
 import { LECTURE_THEATRES } from '../../config/sections';
 
@@ -35,12 +36,16 @@ const pins = places.map((p) => {
     lng: p.data.lng,
     verified: p.data.pinVerified,
     url: placeUrl(p),
+    // Empty: a place for everyone. See src/lib/branch.ts.
+    branches: p.data.branches as string[],
     events: events
       .filter((e) => e.data.place?.id === placeId)
       .map((e) => ({
         title: e.data.title,
         organiser: e.data.organiser,
         org: organiserKey(e.data.organiser),
+        group: clubGroup(e.data.organiser),
+        open: e.data.openToAll,
         url: eventUrl(e),
         start: isoDay(e.data.date),
         end: isoDay(e.data.endDate ?? e.data.date),
@@ -59,6 +64,9 @@ const popupText = {
   openInMaps: ui['map.openInMaps'],
   myLocation: ui['walk.myLocation'],
   hasEvents: ui['map.legendEvents'],
+  todayCount: ui['map.todayCount'],
+  mine: ui['map.legendMine'],
+  faded: ui['map.faded'],
   intro2d: ui['map.intro'],
   intro3d: ui['map.intro3d'],
 };
@@ -71,7 +79,9 @@ const GROUP_ORDER = ['lecture', 'academic', 'hostel', 'food', 'sports', 'health'
 const listGroups = GROUP_ORDER
   .map((id) => ({ id, label: ui[`map.group.${id}` as keyof typeof ui], pins: pins.filter((p) => p.group === id) }))
   .filter((g) => g.pins.length > 0);
-const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug, title: p.title, url: p.url, group: g.label, summary: p.summary, events: p.events })));
+// The "Your branch" choice shows only once some place lists its branches.
+const branchesInUse = pins.some((p) => p.branches.length > 0);
+const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug, title: p.title, url: p.url, group: g.label, summary: p.summary, events: p.events, branches: p.branches })));
 ---
 <Base title={ui['map.title']}>
   <div class="blueprint">
@@ -82,6 +92,16 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   </div>
   <div class="wrap">
     <MapSearch places={searchPlaces} />
+    {branchesInUse && (
+      <div class="branch-pick no-print" data-branch-pick hidden>
+        <label for="branch-choice">{ui['map.branchLabel']}</label>
+        <select id="branch-choice" autocomplete="off">
+          <option value="">{ui['map.branchAll']}</option>
+          {BRANCHES.map((b) => <option value={b.code}>{b.name}</option>)}
+        </select>
+        <p class="small muted">{ui['map.branchHint']}</p>
+      </div>
+    )}
     <div class="map-wrap">
       <div id="campus-map" class="campus-map" data-pins={JSON.stringify(pins)} data-text={JSON.stringify(popupText)} data-buildings={JSON.stringify(pinnedBuildings)} data-view={starts3d ? '3d' : 'osm'} data-auto={SITE.mapView === 'auto' ? '' : undefined} role="region" aria-label={ui['map.title']}></div>
       {/* Stays hidden until the script has started the map: without JavaScript it would do nothing. */}
@@ -90,6 +110,8 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
     <p class="legend small">
       <span class="key"><span class="legend-pin legend-pin--ok" aria-hidden="true"></span>Checked on campus</span>
       <span class="key"><span class="legend-pin legend-pin--unchecked" aria-hidden="true"></span>Not checked yet</span>
+      <span class="key" id="legend-mine" hidden><span class="legend-pin legend-pin--mine" aria-hidden="true"></span>{ui['map.legendMine']}</span>
+      <span class="key" id="legend-today" hidden><span class="legend-today" aria-hidden="true">1</span>{ui['map.legendToday']}</span>
       <span class="key" id="legend-events" hidden><span class="legend-events" aria-hidden="true"></span>{ui['map.legendEvents']}</span>
       <span class="key" id="legend-building" hidden={!starts3d}><span class="legend-building" aria-hidden="true"></span>{ui['map.legendBuilding']}</span>
     </p>
@@ -111,8 +133,8 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
         <h3 class="group-title" id={`group-${g.id}`}>{g.label}</h3>
         <ul class="grid places">
       {g.pins.map((p) => (
-        <li class="place-item">
-          <a class="place-link" href={p.url}><h3>{p.title}</h3>{p.summary && <p>{p.summary}</p>}</a>
+        <li class="place-item" data-branches={p.branches.join(' ')}>
+          <a class="place-link" href={p.url}><h3>{p.title}</h3>{p.summary && <p>{p.summary}</p>}<span class="tag mine-tag" hidden>{ui['map.legendMine']}</span></a>
           {/* Second level: events at this building stay folded away until asked for. Only places that have events get one. */}
           {p.events.length > 0 && (
             <details class="place-events" data-place-events>
@@ -122,7 +144,7 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
               </summary>
               <ul class="pe-list">
                 {p.events.map((ev) => (
-                  <li data-start={ev.start} data-end={ev.end} data-org={ev.org} class:list={{ cancelled: ev.cancelled }}>
+                  <li data-start={ev.start} data-end={ev.end} {...filterData(ev.organiser, ev.open)} class:list={{ cancelled: ev.cancelled }}>
                     <a href={ev.url}>{ev.title}</a>
                     <span class="small muted">{ev.when}{ev.cancelled && ` · ${ui['map.cancelled']}`}</span>
                   </li>
@@ -149,21 +171,49 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   maplibregl.setWorkerUrl(workerUrl);
   import { weekWindow, isThisWeek, isToday } from '../../lib/week';
   import { CAMPUS_CENTRE, mapsDirectionsUrl, type Point } from '../../lib/walk';
-  import { withHiddenKeys } from '../../lib/eventFilter';
+  import { withHiddenKeys, isHidden } from '../../lib/eventFilter';
+  import { withBranch, saveBranch, isMine, isOthers } from '../../lib/branch';
+
+  // The reader's choices: clubs they hid on the calendar, and their branch.
+  let hiddenNow = new Set<string>();
+  let branchNow = '';
 
   // Events dropdowns in the list of places: hide events that are over, count the rest.
   // (Done in the reader's browser so the list stays right between rebuilds, like "This week".)
+  // With a branch chosen, its places are marked, and places only for other branches are left out
+  // unless something is on there.
   const todayIso = weekWindow().today;
-  withHiddenKeys((hidden) => document.querySelectorAll<HTMLDetailsElement>('[data-place-events]').forEach((box) => {
-    let upcoming = 0;
-    box.querySelectorAll<HTMLElement>('.pe-list li').forEach((li) => {
-      li.hidden = li.dataset.end! < todayIso || hidden.has(li.dataset.org!);
-      if (!li.hidden) upcoming++;
+  const refreshList = () => {
+    document.querySelectorAll<HTMLElement>('.place-item').forEach((item) => {
+      const box = item.querySelector<HTMLDetailsElement>('[data-place-events]');
+      let upcoming = 0;
+      box?.querySelectorAll<HTMLElement>('.pe-list li').forEach((li) => {
+        li.hidden = li.dataset.end! < todayIso || isHidden(hiddenNow, li.dataset);
+        if (!li.hidden) upcoming++;
+      });
+      if (box) {
+        box.hidden = upcoming === 0;
+        const count = box.querySelector<HTMLElement>('.pe-count')!;
+        count.textContent = count.dataset.countText!.replace('{n}', String(upcoming));
+      }
+      const branches = (item.dataset.branches ?? '').split(' ').filter(Boolean);
+      item.querySelector<HTMLElement>('.mine-tag')!.hidden = !isMine(branches, branchNow);
+      item.hidden = isOthers(branches, branchNow) && upcoming === 0;
     });
-    box.hidden = upcoming === 0;
-    const count = box.querySelector<HTMLElement>('.pe-count')!;
-    count.textContent = count.dataset.countText!.replace('{n}', String(upcoming));
-  }));
+    document.querySelectorAll<HTMLElement>('.place-group').forEach((g) => (g.hidden = !g.querySelector('.place-item:not([hidden])')));
+  };
+  withHiddenKeys((hidden) => { hiddenNow = hidden; refreshList(); });
+  withBranch((branch) => { branchNow = branch; refreshList(); });
+
+  // "Your branch": shown only when some place lists its branches (see src/lib/branch.ts).
+  const branchPick = document.querySelector<HTMLElement>('[data-branch-pick]');
+  if (branchPick) {
+    const choice = branchPick.querySelector('select')!;
+    // A guess from the sign-in shows here too, but isn't saved until the reader picks something.
+    withBranch((branch) => (choice.value = branch));
+    choice.addEventListener('change', () => saveBranch(choice.value));
+    branchPick.hidden = false;
+  }
 
   /**
    * A computer (mouse or trackpad, wide window) that isn't on a slow or data-saving connection.
@@ -212,10 +262,10 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   const el = document.getElementById('campus-map');
   if (el) {
     const pins = JSON.parse(el.dataset.pins || '[]') as Array<{
-      slug: string; title: string; summary: string; lat: number; lng: number; verified: boolean; url: string;
-      events: Array<{ title: string; org: string; url: string; start: string; end: string; when: string; cancelled: boolean }>;
+      slug: string; title: string; summary: string; lat: number; lng: number; verified: boolean; url: string; branches: string[];
+      events: Array<{ title: string; org: string; group: string; open: boolean; url: string; start: string; end: string; when: string; cancelled: boolean }>;
     }>;
-    const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled' | 'openInMaps' | 'myLocation' | 'hasEvents' | 'intro2d' | 'intro3d', string>;
+    const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled' | 'openInMaps' | 'myLocation' | 'hasEvents' | 'todayCount' | 'mine' | 'faded' | 'intro2d' | 'intro3d', string>;
     // Ids of the buildings that have a pin inside them (worked out when the site is built).
     const pinnedBuildings = JSON.parse(el.dataset.buildings || '[]') as number[];
     const week = weekWindow();
@@ -465,8 +515,9 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
 
     // Each place's marker by its file name, so search, the events list and /map/#name can open it.
     const markers = new Map<string, maplibregl.Marker>();
-    // One per pin: redoes its event list and dot for the reader's current choice of clubs.
-    const pinFilters: Array<(hidden: Set<string>) => boolean> = [];
+    // One per pin: redoes its event list, dot, count and colour for the reader's current choices.
+    // Each says what it shows: [events this week, events today, one of the reader's places].
+    const pinFilters: Array<() => [boolean, boolean, boolean]> = [];
 
     for (const pin of pins) {
       const popupBody = document.createElement('div');
@@ -482,7 +533,7 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
 
       // Only this week's events (today to today + 7 days, India time).
       const thisWeek = pin.events.filter((ev) => isThisWeek(ev.start, ev.end, week));
-      const rows: Array<{ org: string; item: HTMLLIElement; on: boolean }> = [];
+      const rows: Array<{ event: (typeof pin.events)[number]; item: HTMLLIElement; on: boolean; today: boolean }> = [];
       const heading = document.createElement('p');
       const list = document.createElement('ul');
       if (thisWeek.length) {
@@ -495,7 +546,7 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
           const tags = [isToday(ev.start, ev.end, week) && text.today, ev.cancelled && text.cancelled].filter(Boolean);
           item.append(evLink, `, ${ev.when}${tags.length ? ` (${tags.join(', ')})` : ''}`);
           list.append(item);
-          rows.push({ org: ev.org, item, on: !ev.cancelled });
+          rows.push({ event: ev, item, on: !ev.cancelled, today: isToday(ev.start, ev.end, week) });
         }
         popupBody.append(heading, list);
       }
@@ -518,7 +569,12 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
       pinName.className = 'pin-name';
       pinName.setAttribute('aria-hidden', 'true');
       pinName.textContent = pin.title;
-      pinEl.append(pinName);
+      // How many events are on here today, as a small number on the pin.
+      const pinCount = document.createElement('span');
+      pinCount.className = 'pin-count';
+      pinCount.setAttribute('aria-hidden', 'true');
+      pinCount.hidden = true;
+      pinEl.append(pinName, pinCount);
       const marker = new maplibregl.Marker({ element: pinEl })
         .setLngLat([pin.lng, pin.lat])
         .addTo(map)
@@ -528,20 +584,42 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
       // MapLibre labels every pin "Map marker". Name each pin after its place,
       // so screen readers (and anyone tabbing through) can tell them apart.
       const label = `${text.pinLabel}: ${pin.title}${pin.verified ? '' : ` (${text.notChecked.replace(/\.$/, '').toLowerCase()})`}`;
-      pinFilters.push((hidden) => {
-        rows.forEach((r) => (r.item.hidden = hidden.has(r.org)));
+      pinFilters.push(() => {
+        rows.forEach((r) => (r.item.hidden = isHidden(hiddenNow, r.event)));
         heading.hidden = list.hidden = rows.every((r) => r.item.hidden);
-        // A dot on the pin when something is on here this week. Cancelled events don't count.
-        const somethingOn = rows.some((r) => r.on && !r.item.hidden);
-        pinEl.classList.toggle('pin--events', somethingOn);
-        marker.getElement().setAttribute('aria-label', `${label}${somethingOn ? `, ${text.hasEvents.toLowerCase()}` : ''}`);
-        return somethingOn;
+        // A dot on the pin when something is on here this week, and a number for today's events.
+        // Cancelled events don't count.
+        const showing = rows.filter((r) => r.on && !r.item.hidden);
+        const somethingOn = showing.length > 0;
+        const today = showing.filter((r) => r.today).length;
+        pinEl.classList.toggle('pin--events', somethingOn && today === 0);
+        pinEl.classList.toggle('pin--today', today > 0);
+        pinCount.hidden = today === 0;
+        pinCount.textContent = today > 9 ? '9+' : String(today);
+        // With a branch chosen: its places in their own colour; places only for other branches
+        // are left off the map, unless something is on there, when they show faded.
+        const mine = isMine(pin.branches, branchNow);
+        const others = isOthers(pin.branches, branchNow);
+        pinEl.classList.toggle('pin--mine', mine);
+        pinEl.classList.toggle('pin--faded', others);
+        pinEl.hidden = others && !somethingOn;
+        const notes = [
+          mine && text.mine.toLowerCase(),
+          others && text.faded.toLowerCase(),
+          today > 0 ? text.todayCount.replace('{n}', String(today)) : somethingOn && text.hasEvents.toLowerCase(),
+        ].filter(Boolean);
+        marker.getElement().setAttribute('aria-label', [label, ...notes].join(', '));
+        return [somethingOn, today > 0, mine];
       });
     }
-    withHiddenKeys((hidden) => {
-      const dots = pinFilters.map((apply) => apply(hidden));
-      document.getElementById('legend-events')!.hidden = !dots.includes(true);
-    });
+    const refreshPins = () => {
+      const shown = pinFilters.map((apply) => apply());
+      document.getElementById('legend-events')!.hidden = !shown.some(([week, today]) => week && !today);
+      document.getElementById('legend-today')!.hidden = !shown.some(([, today]) => today);
+      document.getElementById('legend-mine')!.hidden = !shown.some(([, , mine]) => mine);
+    };
+    withHiddenKeys(refreshPins);
+    withBranch(refreshPins);
 
     /** Move the map to one place and open its pop-up. */
     const showPlace = (slug: string) => {
@@ -583,6 +661,16 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   .legend-pin { width: 1rem; height: 1rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--ink); }
   .legend-pin--unchecked { background: var(--surface); box-shadow: none; border: 2px dashed var(--accent); }
   .key[hidden] { display: none; }
+  .legend-pin--mine { background: var(--c-map); }
+  .legend-today { display: inline-grid; place-items: center; min-width: 1.1rem; height: 1.1rem; padding: 0 0.2rem; margin-right: 0.45rem; border-radius: 0.55rem; font: 700 0.68rem/1 var(--font-body); color: var(--bg); background: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
+  .branch-pick { margin-top: var(--space-3); max-width: 32rem; }
+  .branch-pick label { display: block; margin-bottom: var(--space-2); font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .branch-pick select {
+    width: 100%; min-height: 3rem; padding: 0 0.75rem; font: 600 1rem/1.2 var(--font-body);
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  }
+  .branch-pick p { margin: var(--space-1) 0 0; }
+  .mine-tag { margin-top: var(--space-1); }
   .legend-events { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
   .legend-building { width: 1rem; height: 1rem; border-radius: 3px; background: var(--accent); }
 
@@ -652,6 +740,17 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   :global(.pin--unchecked)::before { background: var(--surface); border: 2px dashed var(--accent); box-shadow: 0 0 0 2px var(--surface); }
   /* Something is on here this week: a small dot on the pin's shoulder. */
   :global(.pin--events)::after { content: ''; position: absolute; top: 0.55rem; right: 0.55rem; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
+  /* Events today: a number on the pin's shoulder, in place of the dot. */
+  :global(.pin-count) {
+    position: absolute; top: 0.15rem; right: 0.1rem; min-width: 1.15rem; height: 1.15rem; padding: 0 0.25rem; border-radius: 0.6rem;
+    display: grid; place-items: center; font: 700 0.7rem/1 var(--font-body); color: var(--bg); background: var(--ink); box-shadow: 0 0 0 2px var(--accent);
+  }
+  /* One of the reader's branch's places: its own colour. */
+  :global(.pin--mine)::before { background: var(--c-map); }
+  :global(.pin--mine.pin--unchecked)::before { background: var(--surface); border-color: var(--c-map); }
+  /* Only for other branches, but something is on there: faded. */
+  :global(.pin--faded) { opacity: 0.55; }
+  :global(.pin--faded:hover), :global(.pin--faded:focus-visible) { opacity: 1; }
   :global(.pin:focus-visible) { outline: none; z-index: 1; }
   :global(.pin:focus-visible)::before { outline: 3px solid var(--accent); outline-offset: 4px; }
   /* The name above a pin, for a mouse or the keyboard. Touch screens get the pop-up instead. */

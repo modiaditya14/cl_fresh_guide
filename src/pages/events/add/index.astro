@@ -7,12 +7,30 @@ import Icon from '../../../components/Icon.astro';
 import Base from '../../../layouts/Base.astro';
 import EventPrivacy from '../../../components/EventPrivacy.astro';
 import { t } from '../../../i18n';
+import { getEvents, getAcademicDates, isoDay } from '../../../lib/content';
+import { CLUBS } from '../../../config/clubs';
+import type { Slot } from '../../../lib/clash';
 
 // Wording the script needs.
 const words = Object.fromEntries(
-  (['send', 'sending', 'badImage', 'remove', 'posterAlt', 'untitled', 'pending', 'publishing', 'approved', 'rejected', 'replaced', 'delete', 'confirm'] as const)
+  (['send', 'sending', 'badImage', 'remove', 'posterAlt', 'untitled', 'pending', 'publishing', 'approved', 'rejected', 'replaced', 'delete', 'confirm',
+    'clashNone', 'clashRoom', 'clashTime', 'clashDay', 'clashExam', 'clashWaiting', 'freeTimes', 'noFreeTimes'] as const)
     .map((key) => [key, t(`addEvent.${key}`)]),
 );
+
+// For the clash check: events on the site from a week back, and the official exam dates.
+const since = isoDay(new Date(Date.now() - 7 * 86_400_000));
+const listed: Slot[] = (await getEvents())
+  .map((e) => ({
+    title: e.data.title, date: isoDay(e.data.date), ...(e.data.endDate && { endDate: isoDay(e.data.endDate) }),
+    startTime: e.data.startTime, ...(e.data.endTime && { endTime: e.data.endTime }),
+    venue: e.data.venue, ...(e.data.place && { place: e.data.place.id }), organiser: e.data.organiser, cancelled: e.data.cancelled,
+  }))
+  .filter((e) => (e.endDate ?? e.date) >= since);
+const exams = (await getAcademicDates())
+  .filter((d) => d.data.kind === 'exam')
+  .map((d) => ({ title: d.data.title, date: isoDay(d.data.date), ...(d.data.endDate && { endDate: isoDay(d.data.endDate) }) }))
+  .filter((d) => (d.endDate ?? d.date) >= since);
 ---
 <Base title={t('addEvent.title')} description={t('addEvent.intro')} noindex>
   <div class="blueprint">
@@ -67,9 +85,21 @@ const words = Object.fromEntries(
           <legend>{t('addEvent.optional')}</legend>
           <label>{t('addEvent.date')}<input name="date" type="date" /></label>
           <label>{t('addEvent.time')}<input name="time" type="time" /></label>
+          <label>{t('addEvent.endTime')}<input name="endTime" type="time" /></label>
           <label>{t('addEvent.venue')}<input name="venue" maxlength="80" /></label>
-          <label>{t('addEvent.club')}<input name="club" maxlength="80" /></label>
+          <label>{t('addEvent.club')}<input name="club" maxlength="80" list="club-names" /></label>
+          {/* The clubs listed in src/config/clubs.ts, offered as you type. Empty until that list is filled. */}
+          <datalist id="club-names">{CLUBS.map((c) => <option value={c.name} />)}</datalist>
+          <label class="check"><input type="checkbox" name="open" /> <span>{t('addEvent.openToAll')}<span class="hint">{t('addEvent.openToAllHint')}</span></span></label>
         </fieldset>
+
+        <section class="clash" data-clash data-listed={JSON.stringify(listed)} data-exams={JSON.stringify(exams)} aria-labelledby="clash-h">
+          <h2 id="clash-h">{t('addEvent.clashTitle')}</h2>
+          <p class="small muted" data-clash-hint>{t('addEvent.clashHint')}</p>
+          <div data-clash-list aria-live="polite"></div>
+          <p class="small muted" data-clash-offline hidden>{t('addEvent.clashOffline')}</p>
+          <p class="small muted">{t('addEvent.clashAssumed')}</p>
+        </section>
 
         <label class="check"><input type="checkbox" name="consent" required /> <span>{t('addEvent.consent')}</span></label>
         <EventPrivacy />
@@ -104,6 +134,7 @@ const words = Object.fromEntries(
   import { shrink, toBase64 } from '../../../lib/image';
   import { takeShared } from '../../../lib/shared';
   import { EVENT_SUBMISSIONS } from '../../../config/events';
+  import { findClashes, freeStarts, type Slot } from '../../../lib/clash';
 
   const words: Record<string, string> = JSON.parse($('[data-words]').dataset.words!);
   const form = $<HTMLFormElement>('[data-form]');
@@ -182,6 +213,7 @@ const words = Object.fromEntries(
     showProblem();
     const data: Record<string, unknown> = Object.fromEntries(new FormData(form));
     data.consent = data.consent === 'on';
+    data.open = data.open === 'on';
     data.image = image;
     if (!String(data.message).trim() && !image) return showProblem('empty');
 
@@ -212,9 +244,85 @@ const words = Object.fromEntries(
     club.value = kept;
     image = '';
     showPoster();
+    checkClashes();
     $('[data-sent]').hidden = true;
     form.hidden = false;
   });
+
+  /* ---------- The clash check ---------- */
+
+  // What else is on when the club wants to hold its event: published events (built into the page)
+  // and ones still waiting for an editor (asked from the server, one day at a time).
+  const clashBox = $('[data-clash]');
+  const listed: Slot[] = JSON.parse(clashBox.dataset.listed!);
+  const exams: Array<{ title: string; date: string; endDate?: string }> = JSON.parse(clashBox.dataset.exams!);
+  const waitingByDay = new Map<string, Slot[] | null>();
+  const field = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+
+  async function waitingOn(day: string): Promise<Slot[] | null> {
+    if (waitingByDay.has(day)) return waitingByDay.get(day)!;
+    let found: Slot[] | null = null;
+    try {
+      const reply = await fetch(`/api/events/busy?date=${day}`);
+      if (reply.ok) {
+        const { events } = (await reply.json()) as { events: Array<{ time: string; endTime: string; venue: string; club: string }> };
+        found = events.map((e) => ({
+          title: `${e.club || words.untitled} (${words.clashWaiting})`, date: day,
+          ...(e.time && { startTime: e.time }), ...(e.time && e.endTime && { endTime: e.endTime }), venue: e.venue, organiser: e.club, waiting: true,
+        }));
+      }
+    } catch {
+      // Offline: published events only, and say so.
+    }
+    waitingByDay.set(day, found);
+    return found;
+  }
+
+  const describe = (e: Slot) =>
+    [e.title, e.startTime && (e.endTime ? `${e.startTime}–${e.endTime}` : e.startTime), e.venue, !e.waiting && e.organiser].filter(Boolean).join(' · ');
+
+  let checking = 0;
+  async function checkClashes() {
+    const mine = ++checking;
+    const date = field('date');
+    const list = $('[data-clash-list]');
+    $('[data-clash-hint]').hidden = !!date;
+    if (!date) {
+      list.replaceChildren();
+      $('[data-clash-offline]').hidden = true;
+      return;
+    }
+    const waiting = await waitingOn(date);
+    if (mine !== checking) return; // the boxes changed while we waited
+    const others = [...listed, ...(waiting ?? [])];
+    const event: Slot = {
+      title: '', date, ...(field('time') && { startTime: field('time') }), ...(field('endTime') && { endTime: field('endTime') }), venue: field('venue'),
+    };
+    const clashes = findClashes(event, others);
+
+    const parts: HTMLElement[] = [];
+    const exam = exams.find((d) => d.date <= date && date <= (d.endDate ?? d.date));
+    if (exam) parts.push(make('p', words.clashExam.replace('{title}', exam.title), 'box box--warn'));
+    for (const kind of ['room', 'time', 'day'] as const) {
+      const these = clashes.filter((c) => c.kind === kind);
+      if (!these.length) continue;
+      const block = make('div', '', kind === 'room' ? 'box box--warn' : 'box');
+      block.append(make('p', words[kind === 'room' ? 'clashRoom' : kind === 'time' ? 'clashTime' : 'clashDay'], 'clash-label'));
+      const items = make('ul');
+      these.forEach((c) => items.append(make('li', describe(c.other))));
+      block.append(items);
+      parts.push(block);
+    }
+    if (event.startTime && !clashes.some((c) => c.kind !== 'day')) parts.push(make('p', words.clashNone, 'small'));
+    // Free times that evening, for an event as long as this one (2 hours if no end is given).
+    const length = event.startTime && event.endTime ? Math.max(30, minutesBetween(event.startTime, event.endTime)) : undefined;
+    const free = freeStarts(date, others, { from: EVENT_SUBMISSIONS.freeFrom, to: EVENT_SUBMISSIONS.freeTo, step: EVENT_SUBMISSIONS.freeStep, minutes: length });
+    if (clashes.length) parts.push(make('p', free.length ? words.freeTimes.replace('{times}', free.join(', ')) : words.noFreeTimes, 'small'));
+    list.replaceChildren(...parts);
+    $('[data-clash-offline]').hidden = waiting !== null;
+  }
+  const minutesBetween = (a: string, b: string) => (Number(b.slice(0, 2)) * 60 + Number(b.slice(3))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3)));
+  for (const name of ['date', 'time', 'endTime', 'venue']) (form.elements.namedItem(name) as HTMLInputElement).addEventListener('input', checkClashes);
 
   /* ---------- Your events ---------- */
 
@@ -256,3 +364,14 @@ const words = Object.fromEntries(
     } else fillFromShare();
   });
 </script>
+
+<style>
+  .clash { display: grid; gap: var(--space-2); }
+  .clash h2 { margin: 0; font-size: var(--text-lg); }
+  .clash p { margin: 0; }
+  .clash p[hidden] { display: none; }
+  /* The blocks are made by the script, so these rules have to be :global. */
+  .clash :global(.box) { margin: 0 0 var(--space-2); }
+  .clash :global(.clash-label) { font-weight: 650; }
+  .clash :global(ul) { margin: var(--space-1) 0 0; padding-left: 1.2rem; }
+</style>
