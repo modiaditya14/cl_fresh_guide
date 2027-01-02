@@ -8,7 +8,7 @@ Guesses and doubtful facts in the draft pages, gathered in one place. Tick an it
 
 Facts that come from official IIT (BHU) documents aren't listed here. Their sources are in each page's `sources`.
 
-Last updated: 2026-12-30.
+Last updated: 2027-01-02.
 
 ---
 
@@ -204,3 +204,8 @@ These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and th
 **Not in this version:** reading messages or posters automatically (needs an AI service), the WhatsApp bot (`Plan_WhatsApp_Forward_Bot.md`), showing posters publicly.
 
 **Order:** paste page, review screen, publishing, tests.
+
+## To consider later
+
+- [ ] **Stop the map trapping the page while scrolling** (built 2 Jan 2027, taken out for now). A finger or scroll wheel over the map moves the map, not the page, so a reader can get stuck on it, mostly on a phone. The fix tried was MapLibre's `cooperativeGestures: true` in `src/pages/map/index.astro`: one finger scrolls the page and two move the map; on a computer the wheel zooms only with Ctrl (⌘ on a Mac). Costs: tilting the 3D view on a touch screen takes three fingers, and the line above the map (`map.intro`, `map.intro3d` in `src/i18n/en.json`) needs new wording.
+

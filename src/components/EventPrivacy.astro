@@ -1,0 +1,13 @@
+---
+/**
+ * The small print on /events/add/: two short sentences, with the rest folded underneath.
+ * worker/events.ts holds the numbers "addEvent.privacy" promises.
+ */
+import FinePrint from './FinePrint.astro';
+import { SITE } from '../config/site';
+import { t } from '../i18n';
+---
+<FinePrint short={t('addEvent.privacyShort')} more={t('addEvent.privacyMore')}>
+  <p>{t('addEvent.privacy')}</p>
+  <p>{t('contribute.contact')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+</FinePrint>

@@ -5,7 +5,7 @@
  */
 import Icon from '../../../components/Icon.astro';
 import Base from '../../../layouts/Base.astro';
-import { SITE } from '../../../config/site';
+import EventPrivacy from '../../../components/EventPrivacy.astro';
 import { t } from '../../../i18n';
 
 // Wording the script needs.
@@ -36,7 +36,7 @@ const words = Object.fromEntries(
       <p>{t('addEvent.signInWhy')} {t('account.useAccount')}</p>
       <p><a class="btn btn--solid" href="/api/auth/login?next=/events/add/"><Icon name="signin" />{t('account.signIn')}</a></p>
       <p class="small muted">{t('account.note')}</p>
-      <p class="small muted">{t('addEvent.privacy')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+      <EventPrivacy />
     </div>
 
     <div data-state="in" hidden>
@@ -72,7 +72,7 @@ const words = Object.fromEntries(
         </fieldset>
 
         <label class="check"><input type="checkbox" name="consent" required /> <span>{t('addEvent.consent')}</span></label>
-        <p class="small muted">{t('addEvent.privacy')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+        <EventPrivacy />
 
         <p class="box box--warn" data-problem="empty" role="alert" hidden>{t('addEvent.errorEmpty')}</p>
         <p class="box box--warn" data-problem="invalid" role="alert" hidden>{t('addEvent.errorInvalid')}</p>

@@ -14,6 +14,7 @@ import HomeTop from '../../components/HomeTop.astro';
 import ToolCards from '../../components/ToolCards.astro';
 import ThisWeek from '../../components/ThisWeek.astro';
 import { SHOW_CONTRIBUTE, SHOW_EVENT_ADD } from '../../config/site';
+import { CONTRIBUTIONS } from '../../config/contributions';
 import { getSubjects, getExperiences, splitId } from '../../lib/content';
 import { t } from '../../i18n';
 
@@ -32,20 +33,33 @@ const tools = [
   { href: '/events/', title: t('home.featureCalendar'), blurb: t('seniors.featureCalendarBlurb'), icon: 'calendar', dot: '--c-cal' },
 ] as const;
 // The courses a senior can write about, with how many experiences each already has.
-const listed = SHOW_CONTRIBUTE ? (await getSubjects()).filter((s) => s.data.listed) : [];
+const subjects = SHOW_CONTRIBUTE ? await getSubjects() : [];
 const courses = await Promise.all(
-  listed.map(async (s) => {
+  subjects.map(async (s) => {
     const count = (await getExperiences(s.id)).length;
     return {
       slug: splitId(s.id).slug,
+      code: s.data.code,
+      title: s.data.title,
       name: `${s.data.code} ${s.data.title}`,
-      has: [
-        t('subjects.semester').replace('{n}', String(s.data.semester)),
-        count === 0 ? t('seniors.noneYet') : count === 1 ? t('seniors.one') : t('seniors.many').replace('{n}', String(count)),
-      ].join(' · '),
+      semester: s.data.semester,
+      // Unlisted courses only turn up when searched for.
+      listed: s.data.listed,
+      count,
+      // Nothing is said when there are none: a column of "none yet" puts people off.
+      has: count === 0 ? '' : count === 1 ? t('seniors.one') : t('seniors.many').replace('{n}', String(count)),
     };
   }),
 );
+const semesters = [...new Set(courses.map((c) => c.semester))].sort((a, b) => a - b).map((n) => ({
+  n,
+  label: t('subjects.semester').replace('{n}', String(n)),
+  courses: courses.filter((c) => c.semester === n),
+}));
+const firstWanted = CONTRIBUTIONS.firstWanted.flatMap((slug) => {
+  const course = courses.find((c) => c.slug === slug && c.count === 0);
+  return course ? [course] : [];
+});
 ---
 <Base title={t('nav.seniors')} description={lede}>
   <HomeTop
@@ -60,52 +74,168 @@ const courses = await Promise.all(
       {!SHOW_EVENT_ADD && <a class="btn" href="/events/add/" data-add-event data-only="senior" hidden><Icon name="events" size={20} />{t('addEvent.cta')}</a>}
     </Fragment>
 
-    <ThisWeek row limit={4} />
-
     {SHOW_CONTRIBUTE && (
       <section aria-labelledby="courses-h" data-only="senior">
         <h2 id="courses-h" class="block-title h-icon"><Icon name="experience" />{t('seniors.coursesTitle')}</h2>
         <p class="block-sub">{t('seniors.coursesNote')}</p>
-        <ul class="courses">
-          {courses.map((c) => (
-            <li>
-              <span>
-                <strong>{c.name}</strong>
-                <span class="small muted">{c.has}</span>
-              </span>
-              <a class="btn" href={`/contribute/?subject=${c.slug}`}>
-                {t('seniors.add')}<span class="visually-hidden">: {c.name}</span>
-              </a>
-            </li>
+
+        <p class="unlisted">
+          <span>{t('seniors.unlisted')}</span>
+          <a class="btn" href="/contribute/?subject=new">{t('seniors.addNew')}</a>
+        </p>
+
+        {firstWanted.length > 0 && (
+          <div class="wanted">
+            <h3>{t('seniors.wantedTitle')}</h3>
+            <p class="small muted">{t('seniors.wantedNote')}</p>
+            <ul>
+              {firstWanted.map((c) => (
+                <li>
+                  <a href={`/contribute/?subject=${c.slug}`}>
+                    <strong>{c.title}</strong>
+                    <span class="small muted">{c.code} · {t('seniors.add')} <span aria-hidden="true">→</span></span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Searching needs JavaScript; without it the semesters below still open. */}
+        <div class="find" data-find hidden>
+          <label for="course-search">{t('seniors.search')}</label>
+          <input id="course-search" type="search" autocomplete="off" />
+          <p class="muted" role="status" data-none hidden>{t('seniors.searchNone')}</p>
+        </div>
+
+        <div data-semesters>
+          {semesters.map((sem) => (
+            <details class="sem" data-semester={sem.n}>
+              <summary>
+                <span>{sem.label}</span>
+                <span class="small muted" data-past hidden>{t('seniors.taken')}</span>
+              </summary>
+              <ul class="courses">
+                {sem.courses.map((c) => (
+                  <li data-code={c.code} data-title={c.title} data-unlisted={c.listed ? undefined : ''} hidden={!c.listed}>
+                    <span>
+                      <strong>{c.name}</strong>
+                      {c.has && <span class="small muted">{c.has}</span>}
+                    </span>
+                    <a class="btn" href={`/contribute/?subject=${c.slug}`}>
+                      {t('seniors.add')}<span class="visually-hidden">: {c.name}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
           ))}
-        </ul>
-        <a class="btn" href="/contribute/?subject=new">{t('seniors.addNew')}</a>
+        </div>
       </section>
     )}
+
+    <ThisWeek row limit={4} />
 
     <ToolCards tools={tools} />
   </HomeTop>
 </Base>
 
 <script>
+  import { fromEmail } from '../../lib/fromEmail';
+  import { matchesSubject } from '../../lib/subjectSearch';
+  import { pastFirst, semestersDone } from '../../lib/semesters';
+
+  /* ---------- Finding a course ---------- */
+
+  const find = document.querySelector<HTMLElement>('[data-find]');
+  if (find) {
+    const input = find.querySelector('input')!;
+    const groups = [...document.querySelectorAll<HTMLDetailsElement>('details[data-semester]')];
+    let openBefore: boolean[] | null = null; // which semesters were open before searching
+    const search = () => {
+      const query = input.value.trim();
+      if (query && !openBefore) openBefore = groups.map((g) => g.open);
+      let found = 0;
+      groups.forEach((group, i) => {
+        let here = 0;
+        group.querySelectorAll<HTMLElement>('li').forEach((li) => {
+          li.hidden = query ? !matchesSubject(query, li.dataset.code!, li.dataset.title!) : li.dataset.unlisted !== undefined;
+          if (!li.hidden) here++;
+        });
+        found += here;
+        group.hidden = here === 0;
+        if (query) group.open = true;
+        else if (openBefore) group.open = openBefore[i];
+      });
+      if (!query) openBefore = null;
+      find.querySelector<HTMLElement>('[data-none]')!.hidden = !query || found > 0;
+    };
+    input.addEventListener('input', search);
+    find.hidden = false;
+    search(); // the browser may keep what was typed when you come back
+  }
+
+  /* ---------- Signed in ---------- */
+
+  /** Puts the semesters this person has finished at the top, and opens the latest one. */
+  function showPastFirst(email: string) {
+    const batch = Number(fromEmail(email).batch);
+    const box = document.querySelector<HTMLElement>('[data-semesters]');
+    if (!batch || !box) return;
+    const done = semestersDone(batch);
+    const group = (n: number) => box.querySelector<HTMLDetailsElement>(`[data-semester="${n}"]`)!;
+    const order = pastFirst([...box.querySelectorAll<HTMLElement>('[data-semester]')].map((el) => Number(el.dataset.semester)), done);
+    for (const n of order) {
+      box.append(group(n));
+      group(n).querySelector<HTMLElement>('[data-past]')!.hidden = n > done;
+    }
+    if (done) group(order[0]).open = true;
+  }
+
   // Signed out, offline or `npm run dev` (no /api): the page stays as built.
   if (['senior', 'all'].includes(document.documentElement.dataset.role ?? '')) {
     const button = document.querySelector<HTMLElement>('[data-signed-in]');
     if (button) button.querySelector('span')!.textContent = button.dataset.signedIn!;
     const addEvent = document.querySelector<HTMLElement>('[data-add-event]');
-    if (addEvent) {
-      fetch('/api/me')
-        .then((reply) => reply.json())
-        .then((me: { eventsOpen?: boolean }) => (addEvent.hidden = !me.eventsOpen))
-        .catch(() => {});
-    }
+    fetch('/api/me')
+      .then((reply) => reply.json())
+      .then((me: { email?: string; eventsOpen?: boolean }) => {
+        if (addEvent) addEvent.hidden = !me.eventsOpen;
+        if (me.email) showPastFirst(me.email);
+      })
+      .catch(() => {});
   }
 </script>
 
 <style>
   .btn i { display: inline-flex; }
-  .courses { list-style: none; margin: 0 0 var(--space-3); padding: 0; border-bottom: var(--rule); }
-  .courses li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-top: var(--rule); }
+  .unlisted { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-4); }
+
+  .wanted { padding: var(--space-3); margin-bottom: var(--space-4); background: var(--accent-wash); border: 1px solid var(--accent); border-radius: var(--radius); }
+  .wanted h3 { margin: 0 0 0.2rem; font-size: 1.15rem; }
+  .wanted p { margin: 0 0 var(--space-3); }
+  .wanted ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+  .wanted li { margin: 0; }
+  .wanted a { height: 100%; display: grid; align-content: start; gap: 0.2rem; min-height: var(--tap); padding: var(--space-2) var(--space-3); color: var(--ink); text-decoration: none; line-height: 1.35; background: var(--surface); border: var(--rule); border-radius: var(--radius-s); }
+  .wanted a:hover { border-color: var(--accent); }
+
+  .find { max-width: 40rem; margin-bottom: var(--space-3); }
+  .find[hidden] { display: none; }
+  .find label { display: block; font-weight: 650; margin-bottom: var(--space-1); }
+
+  .sem { border-top: var(--rule); }
+  .sem[hidden] { display: none; }
+  .sem:last-child { border-bottom: var(--rule); }
+  .sem > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap); padding: var(--space-2) 0; cursor: pointer; list-style: none; font-weight: 650; }
+  .sem > summary::-webkit-details-marker { display: none; }
+  /* A small arrow that turns when the semester opens. */
+  .sem > summary::before { content: ''; order: 3; width: 0.5rem; height: 0.5rem; flex: none; margin-right: 0.3rem; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+  .sem[open] > summary::before { transform: rotate(45deg); }
+  .sem > summary > span:first-of-type { margin-right: auto; }
+
+  .courses { list-style: none; margin: 0; padding: 0; }
+  .courses li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0; padding: var(--space-3) 0; border-top: var(--rule); }
+  .courses li[hidden] { display: none; }
   .courses li > span { display: grid; line-height: 1.4; }
   .courses .btn { flex: none; }
 </style>
