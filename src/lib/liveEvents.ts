@@ -5,7 +5,7 @@
  * (src/components/LiveEventsData.astro). This file:
  * 1. shows the newest copy it has straight away: the page's own, or the one saved on this phone;
  * 2. asks the server for the current list (Cloudflare keeps that answer for a minute);
- * 3. if it changed, saves it on the phone and shows it.
+ * 3. saves it on the phone and shows it.
  * Offline, or if the server doesn't answer, the copy it has stays, and pages can say how old it is.
  *
  * Nothing about the reader is sent: it only asks for the public list.
@@ -42,8 +42,6 @@ function save(list: LiveList) {
 }
 
 const newest = (a: LiveList | null, b: LiveList | null) => (!a ? b : !b ? a : b.at > a.at ? b : a);
-const sameEvents = (a: LiveList, b: LiveList) =>
-  JSON.stringify([a.events, a.replaced]) === JSON.stringify([b.events, b.replaced]);
 
 // One request per page, however many parts of it list events.
 let asking: Promise<LiveList | null> | undefined;
@@ -70,7 +68,7 @@ export interface LiveState {
 }
 
 /**
- * Runs `apply` with the best list there is now, and again if the server has a newer one.
+ * Runs `apply` with the best list there is now, and again when the server answers.
  * `apply` must be able to run more than once: each time, it replaces what it drew before.
  */
 export function withLiveEvents(apply: (list: LiveList, state: LiveState) => void) {
@@ -78,7 +76,9 @@ export function withLiveEvents(apply: (list: LiveList, state: LiveState) => void
   if (start) apply(start, { checked: false, offline: false });
   askServer().then((fresh) => {
     if (fresh) {
-      if (!start || !sameEvents(start, fresh)) apply(fresh, { checked: true, offline: false });
+      // Even if nothing changed: pages need to know the server answered (to say an event is gone,
+      // and when the list was last checked).
+      apply(fresh, { checked: true, offline: false });
       return;
     }
     if (start) apply(start, { checked: false, offline: true });
