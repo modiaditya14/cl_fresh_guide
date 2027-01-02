@@ -21,7 +21,8 @@ const organiserWords = {
   ...Object.fromEntries(CLUB_GROUPS.map((group) => [group, t(`clubs.group.${group}`)])),
 };
 const words = Object.fromEntries(
-  (['approve', 'reject', 'delete', 'confirmDelete', 'sent', 'noMessage', 'posterAlt', 'title', 'date', 'endDate', 'startTime', 'endTime', 'venue', 'place', 'noPlace', 'organiser', 'cancelled', 'updates', 'newEvent', 'sameDay', 'clashRoom', 'clashTime', 'openToAll', 'published', 'failed', 'errorGithub', 'errorNoGithub', 'errorGone', 'errorInvalid', 'emailRemoved'] as const)
+  (['approve', 'reject', 'delete', 'confirmDelete', 'sent', 'noMessage', 'posterAlt', 'title', 'date', 'endDate', 'startTime', 'endTime', 'venue', 'place', 'noPlace', 'organiser', 'cancelled', 'updates', 'newEvent', 'sameDay', 'clashRoom', 'clashTime', 'openToAll', 'published', 'failed', 'errorGone', 'errorInvalid', 'emailRemoved',
+    'keep', 'keepNormal', 'keepLong', 'keepPersistent', 'liveNote', 'save', 'saved', 'edit', 'fromFile'] as const)
     .map((key) => [key, t(`eventReview.${key}`)]),
 );
 ---
@@ -45,7 +46,13 @@ const words = Object.fromEntries(
 
   interface Sent {
     id: number; email: string; created_at: number; status: string; message: string; poster: boolean;
-    data: { date?: string; time?: string; endTime?: string; venue?: string; club?: string; open?: boolean; event?: EventFields; path?: string };
+    data: {
+      date?: string; time?: string; endTime?: string; venue?: string; club?: string; open?: boolean; event?: EventFields;
+      /** Set on events published as files, before events moved to the database. */
+      path?: string;
+      /** The number its page has: stays the same through changes. */
+      eventId?: string; keep?: string; liveNote?: string;
+    };
   }
 
   const root = $('[data-event-review]');
@@ -104,13 +111,17 @@ const words = Object.fromEntries(
     return element;
   };
 
-  function eventForm(sent: Sent, card: HTMLElement) {
+  /**
+   * The form for one event. `editing`: a published event, fixed in place ("Save changes");
+   * otherwise one waiting to be approved.
+   */
+  function eventForm(sent: Sent, card: HTMLElement, editing = false) {
     const form = document.createElement('form');
     form.className = 'form';
     const updates = select('updates', []);
     // The list of published events. If the chosen one has just been replaced, its newer
-    // version (the same file) stays chosen, rather than quietly becoming "A new event".
-    let chosenPath: string | undefined;
+    // version (the same page) stays chosen, rather than quietly becoming "A new event".
+    let chosenPage: string | undefined;
     function listPublished() {
       const chosen = updates.value;
       const choices = published.filter((p) => p.data.event);
@@ -118,7 +129,8 @@ const words = Object.fromEntries(
         new Option(words.newEvent, ''),
         ...choices.map((p) => new Option(`${p.data.event!.date} ${p.data.event!.title}`, String(p.id))),
       );
-      const keep = choices.find((p) => String(p.id) === chosen) ?? (chosen ? choices.find((p) => p.data.path === chosenPath) : undefined);
+      const pageOf = (p: Sent) => p.data.eventId ?? String(p.id);
+      const keep = choices.find((p) => String(p.id) === chosen) ?? (chosen ? choices.find((p) => pageOf(p) === chosenPage) : undefined);
       updates.value = keep ? String(keep.id) : '';
     }
     listPublished();
@@ -140,6 +152,12 @@ const words = Object.fromEntries(
     const openToAll = input('openToAll', 'checkbox');
     const openLabel = make('label', '', 'check');
     openLabel.append(openToAll, make('span', words.openToAll));
+    // How long the event is kept after it ends (src/config/events.ts).
+    const keep = select('keep', [['normal', words.keepNormal], ['long', words.keepLong], ['persistent', words.keepPersistent]]);
+    // A short line on the event, like "Moved to LT2". Only for published events.
+    const liveNote = document.createElement('input');
+    liveNote.name = 'liveNote';
+    liveNote.maxLength = 140;
     const cancelled = input('cancelled', 'checkbox');
     const cancelledLabel = make('label', '', 'check check--danger');
     cancelledLabel.append(cancelled, make('span', words.cancelled));
@@ -154,27 +172,33 @@ const words = Object.fromEntries(
 
     // Starts from the event being changed, if any, with whatever the sender typed on top.
     function fill() {
-      const old = published.find((p) => String(p.id) === updates.value)?.data.event;
+      const chosen = editing ? sent : published.find((p) => String(p.id) === updates.value);
+      const old = chosen?.data.event;
+      keep.value = chosen?.data.keep ?? 'normal';
+      liveNote.value = editing ? sent.data.liveNote ?? '' : '';
+      // What the sender typed; when fixing a published event, only what was published counts.
+      const typed: Sent['data'] = editing ? {} : sent.data;
       title.value = old?.title ?? '';
-      date.value = sent.data.date || old?.date || '';
+      date.value = typed.date || old?.date || '';
       endDate.value = old?.endDate ?? '';
-      startTime.value = sent.data.time || old?.startTime || '';
-      endTime.value = sent.data.endTime || old?.endTime || '';
-      venue.value = sent.data.venue || old?.venue || '';
+      startTime.value = typed.time || old?.startTime || '';
+      endTime.value = typed.endTime || old?.endTime || '';
+      venue.value = typed.venue || old?.venue || '';
       place.value = old?.place ?? '';
-      organiser.value = sent.data.club || old?.organiser || '';
+      organiser.value = typed.club || old?.organiser || '';
       showOrganiser();
       cancelled.checked = !!old?.cancelled;
-      openToAll.checked = !!sent.data.open || !!old?.openToAll;
+      openToAll.checked = !!typed.open || !!old?.openToAll;
       check();
     }
 
     // Several people may forward one message, and two clubs may pick the same evening.
     function check() {
-      // The event being changed is on the site too: it isn't a second copy or a clash.
-      const old = published.find((p) => String(p.id) === updates.value)?.data.event?.title;
+      // The event being changed (or fixed) is on the site too: it isn't a second copy or a clash.
+      const self = editing ? String(sent.id) : updates.value;
+      const old = published.find((p) => String(p.id) === self)?.data.event?.title;
       const others: Slot[] = [
-        ...published.filter((p) => String(p.id) !== updates.value && p.data.event).map((p) => p.data.event!),
+        ...published.filter((p) => String(p.id) !== self && p.data.event).map((p) => p.data.event!),
         ...onSite,
       ].filter((e) => e.title !== old);
       const mine: Slot = {
@@ -197,7 +221,8 @@ const words = Object.fromEntries(
       warning.replaceChildren(...lines.flatMap((line, i) => (i ? [document.createElement('br'), line] : [line])));
     }
     updates.addEventListener('change', () => {
-      chosenPath = published.find((p) => String(p.id) === updates.value)?.data.path;
+      const chosen = published.find((p) => String(p.id) === updates.value);
+      chosenPage = chosen && (chosen.data.eventId ?? String(chosen.id));
       fill();
     });
     // Leaves what the editor has typed alone.
@@ -207,7 +232,7 @@ const words = Object.fromEntries(
     });
     for (const box of [date, endDate, startTime, endTime, venue, place]) box.addEventListener('input', check);
 
-    const approve = make('button', words.approve, 'btn btn--solid') as HTMLButtonElement;
+    const approve = make('button', editing ? words.save : words.approve, 'btn btn--solid') as HTMLButtonElement;
     approve.type = 'submit';
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -216,17 +241,19 @@ const words = Object.fromEntries(
       const fields: Record<string, unknown> = Object.fromEntries(new FormData(form));
       fields.cancelled = cancelled.checked;
       fields.openToAll = openToAll.checked;
-      const reply = await act(sent.id, { action: 'approve', event: fields, updates: Number(updates.value) || null });
+      delete fields.keep;
+      delete fields.liveNote;
+      const reply = await act(sent.id, editing
+        ? { action: 'edit', event: fields, keep: keep.value, note: liveNote.value }
+        : { action: 'approve', event: fields, updates: Number(updates.value) || null, keep: keep.value });
       if (reply?.ok) {
-        card.replaceChildren(make('p', words.published, 'box'));
+        card.replaceChildren(make('p', editing ? words.saved : words.published, 'box'));
         published = (await fetchList('approved')) ?? published;
         refreshers.forEach((refresh, other) => (other.isConnected ? refresh() : refreshers.delete(other)));
         return;
       }
       const { error, field } = (await reply?.json().catch(() => ({}))) ?? {};
-      problem.textContent = error === 'github' ? words.errorGithub
-        : error === 'no-github' ? words.errorNoGithub
-        : error === 'gone' ? words.errorGone
+      problem.textContent = error === 'gone' ? words.errorGone
         : error === 'invalid' ? `${words.errorInvalid} ${words[field] ?? field}`
         : words.failed;
       problem.hidden = false;
@@ -234,13 +261,18 @@ const words = Object.fromEntries(
     });
 
     const actions = make('p', '', 'actions');
-    actions.append(
-      approve,
-      button(words.reject, async () => { if ((await act(sent.id, { action: 'reject' }))?.ok) card.remove(); }),
-      deleteButton(sent, card),
-    );
+    if (editing) actions.append(approve, deleteButton(sent, card));
+    else {
+      actions.append(
+        approve,
+        button(words.reject, async () => { if ((await act(sent.id, { action: 'reject' }))?.ok) card.remove(); }),
+        deleteButton(sent, card),
+      );
+    }
+    if (!editing) form.append(fieldLabel(words.updates, updates));
+    // An event published as a file before the move: saving moves it into the database.
+    if (editing && sent.data.path) form.append(make('p', words.fromFile, 'small muted'));
     form.append(
-      fieldLabel(words.updates, updates),
       fieldLabel(words.title, title),
       fieldLabel(words.date, date),
       fieldLabel(words.endDate, endDate),
@@ -251,6 +283,8 @@ const words = Object.fromEntries(
       organiserLabel,
       openLabel,
       cancelledLabel,
+      fieldLabel(words.keep, keep),
+      ...(editing ? [fieldLabel(words.liveNote, liveNote)] : []),
       warning,
       problem,
       actions,
@@ -293,6 +327,13 @@ const words = Object.fromEntries(
     } else {
       if (event) card.append(make('h3', `${event.date} ${event.startTime} · ${event.title}`), make('p', `${event.venue} · ${event.organiser}`, 'small muted'));
       const actions = make('p', '', 'actions');
+      // A published event can be fixed here: the site shows the change within a minute.
+      if (sent.status === 'approved' && event) {
+        actions.append(button(words.edit, (b) => {
+          b.remove();
+          card.append(eventForm(sent, card, true));
+        }));
+      }
       actions.append(deleteButton(sent, card));
       card.append(source, actions);
     }

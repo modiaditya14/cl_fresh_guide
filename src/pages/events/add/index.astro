@@ -8,6 +8,7 @@ import Base from '../../../layouts/Base.astro';
 import EventPrivacy from '../../../components/EventPrivacy.astro';
 import { t } from '../../../i18n';
 import { getEvents, getAcademicDates, isoDay } from '../../../lib/content';
+import LiveEventsData from '../../../components/LiveEventsData.astro';
 import { CLUB_GROUPS } from '../../../config/clubs';
 import type { Slot } from '../../../lib/clash';
 
@@ -24,10 +25,12 @@ const organiserWords = {
   ...Object.fromEntries(CLUB_GROUPS.map((group) => [group, t(`clubs.group.${group}`)])),
 };
 
-// For the clash check: events on the site from a week back, and the official exam dates.
+// For the clash check: event files from a week back, and the official exam dates. Events from the
+// database come from the newest list on the phone (src/lib/liveEvents.ts).
 const since = isoDay(new Date(Date.now() - 7 * 86_400_000));
-const listed: Slot[] = (await getEvents())
+const listed: Array<Slot & { file: string }> = (await getEvents())
   .map((e) => ({
+    file: e.id,
     title: e.data.title, date: isoDay(e.data.date), ...(e.data.endDate && { endDate: isoDay(e.data.endDate) }),
     startTime: e.data.startTime, ...(e.data.endTime && { endTime: e.data.endTime }),
     venue: e.data.venue, ...(e.data.place && { place: e.data.place.id }), organiser: e.data.organiser, cancelled: e.data.cancelled,
@@ -97,6 +100,7 @@ const exams = (await getAcademicDates())
           <label class="check"><input type="checkbox" name="open" /> <span>{t('addEvent.openToAll')}<span class="hint">{t('addEvent.openToAllHint')}</span></span></label>
         </fieldset>
 
+        <LiveEventsData />
         <section class="clash" data-clash data-listed={JSON.stringify(listed)} data-exams={JSON.stringify(exams)} aria-labelledby="clash-h">
           <h2 id="clash-h">{t('addEvent.clashTitle')}</h2>
           <p class="small muted" data-clash-hint>{t('addEvent.clashHint')}</p>
@@ -139,6 +143,7 @@ const exams = (await getAcademicDates())
   import { takeShared } from '../../../lib/shared';
   import { EVENT_SUBMISSIONS } from '../../../config/events';
   import { findClashes, freeStarts, type Slot } from '../../../lib/clash';
+  import { withLiveEvents } from '../../../lib/liveEvents';
   import { organiserPicker } from '../../../lib/organiser';
 
   const words: Record<string, string> = JSON.parse($('[data-words]').dataset.words!);
@@ -262,7 +267,9 @@ const exams = (await getAcademicDates())
   // What else is on when the club wants to hold its event: published events (built into the page)
   // and ones still waiting for an editor (asked from the server, one day at a time).
   const clashBox = $('[data-clash]');
-  const listed: Slot[] = JSON.parse(clashBox.dataset.listed!);
+  const files: Array<Slot & { file: string }> = JSON.parse(clashBox.dataset.listed!);
+  // Event files, and the newest list of events from the database (a file it replaced is left out).
+  let listed: Slot[] = files;
   const exams: Array<{ title: string; date: string; endDate?: string }> = JSON.parse(clashBox.dataset.exams!);
   const waitingByDay = new Map<string, Slot[] | null>();
   const field = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
@@ -331,6 +338,11 @@ const exams = (await getAcademicDates())
   }
   const minutesBetween = (a: string, b: string) => (Number(b.slice(0, 2)) * 60 + Number(b.slice(3))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3)));
   for (const name of ['date', 'time', 'endTime', 'venue']) (form.elements.namedItem(name) as HTMLInputElement).addEventListener('input', checkClashes);
+  withLiveEvents((live) => {
+    const replaced = new Set(live.replaced);
+    listed = [...files.filter((f) => !replaced.has(f.file)), ...live.events];
+    checkClashes();
+  });
 
   /* ---------- Your events ---------- */
 

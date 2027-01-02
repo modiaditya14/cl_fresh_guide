@@ -9,6 +9,7 @@ import { DAYS, parseTimetable, plain, timetableTerm } from './timetable';
 import timetableCsv from '../content/timetable.csv?raw';
 import offeringsYaml from '../content/offerings.yaml?raw';
 import type { Offering } from './offerings';
+import { cleanList, liveEventUrl, type LiveList } from './eventList';
 
 export type Status = 'draft' | 'in-review' | 'published';
 
@@ -85,6 +86,74 @@ export async function getPlaces(lang = 'en') {
 export async function getEvents() {
   const all = await getCollection('events', (e) => isVisible(e.data.status));
   return all.sort((a, b) => a.data.date.getTime() - b.data.date.getTime() || a.data.startTime.localeCompare(b.data.startTime));
+}
+
+/**
+ * The events in the database, as the live site listed them when this build ran.
+ * Asked once per build. If the site can't be reached (no connection, `npm run dev` before the
+ * first deploy), the build carries on with none: pages ask again on the reader's phone anyway.
+ */
+let liveAtBuild: Promise<LiveList | null> | undefined;
+export function getLiveAtBuild() {
+  liveAtBuild ??= (async () => {
+    try {
+      // "?." because an older Node has no AbortSignal.timeout; it just waits.
+      const reply = await fetch(`${SITE.url}/api/events/public`, { signal: AbortSignal.timeout?.(8_000) });
+      if (!reply.ok) throw new Error(`status ${reply.status}`);
+      return cleanList(await reply.json());
+    } catch (error) {
+      console.warn(`[events] Couldn't read the events in the database (${error instanceof Error ? error.message : 'unknown'}). Pages will load them on the phone.`);
+      return null;
+    }
+  })();
+  return liveAtBuild;
+}
+
+/** One event for the lists, whether it came from a file or from the database. */
+export interface EventItem {
+  /** The file name, or the database number. */
+  id: string;
+  url: string;
+  title: string;
+  date: Date;
+  endDate?: Date;
+  startTime: string;
+  endTime?: string;
+  venue: string;
+  /** A map place's id, like "en/lt-1". */
+  place?: string;
+  organiser: string;
+  openToAll: boolean;
+  cancelled: boolean;
+  liveNote?: string;
+  /** Not published yet: only files can be drafts. */
+  draft: boolean;
+  /** From the database: pages replace these with the newest list on the reader's phone. */
+  live: boolean;
+}
+
+/**
+ * Every event: files, plus the database's as of this build. A file that a database event has
+ * replaced (a change sent after it was published) is left out. Sorted by date, then time.
+ */
+export async function getAllEvents(): Promise<EventItem[]> {
+  const live = await getLiveAtBuild();
+  const replaced = new Set(live?.replaced ?? []);
+  const files = (await getEvents())
+    .filter((e) => !replaced.has(e.id))
+    .map((e): EventItem => ({
+      id: e.id, url: eventUrl(e), title: e.data.title, date: e.data.date, endDate: e.data.endDate,
+      startTime: e.data.startTime, endTime: e.data.endTime, venue: e.data.venue, place: e.data.place?.id,
+      organiser: e.data.organiser, openToAll: e.data.openToAll, cancelled: e.data.cancelled, liveNote: e.data.liveNote,
+      draft: e.data.status !== 'published', live: false,
+    }));
+  const fromDatabase = (live?.events ?? []).map((e): EventItem => ({
+    id: e.id, url: liveEventUrl(e.id), title: e.title, date: new Date(`${e.date}T00:00:00Z`),
+    endDate: e.endDate ? new Date(`${e.endDate}T00:00:00Z`) : undefined, startTime: e.startTime, endTime: e.endTime,
+    venue: e.venue, place: e.place, organiser: e.organiser, openToAll: !!e.openToAll, cancelled: !!e.cancelled,
+    liveNote: e.liveNote, draft: false, live: true,
+  }));
+  return [...files, ...fromDatabase].sort((a, b) => a.date.getTime() - b.date.getTime() || a.startTime.localeCompare(b.startTime));
 }
 
 export async function getAcademicDates() {

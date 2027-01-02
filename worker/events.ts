@@ -2,23 +2,23 @@
  * Events sent in by clubs, at /api/events/*.
  *
  * In plain words: someone with an institute account pastes their WhatsApp message and/or adds the
- * poster. It waits in the database. An event editor types the details and approves it, and the
- * server saves one Markdown file to GitHub, so the site rebuilds with the event on it.
+ * poster. It waits in the database. An event editor types the details and approves it, and from
+ * then on the event is in /api/events/public, which every page that lists events reads
+ * (src/lib/liveEvents.ts). Nothing is saved to GitHub.
  *
- * The message and the poster are never published: only what the editor typed goes to GitHub.
+ * The message and the poster are never published: only what the editor typed.
  */
-import { EVENT_SUBMISSIONS } from '../src/config/events.ts';
-import { checkEvent, eventMarkdown, eventPath, isDay, isTime, type EventFields } from '../src/lib/eventFile.ts';
+import { EVENT_SUBMISSIONS, KEEP_DAYS, type KeepFor } from '../src/config/events.ts';
+import { checkEvent, isDay, isTime, type EventFields } from '../src/lib/eventFile.ts';
+import { fileIdOfPath } from '../src/lib/eventList.ts';
 import { DAY, clean, json, now, type Database } from './shared.ts';
 
 export interface EventEnv {
   DB?: Database;
-  /** A GitHub key that can only change this repo's files. A secret: never put it in a file. */
-  GITHUB_TOKEN?: string;
-  /** "owner/name". */
-  GITHUB_REPO?: string;
-  GITHUB_BRANCH?: string;
 }
+
+/** How long the editor chose to keep a published event. Anything else counts as the shortest. */
+const keepFor = (value: unknown): KeepFor => (value === 'long' || value === 'persistent' ? value : 'normal');
 
 /** What index.ts has already worked out about the person asking. */
 export interface Who {
@@ -35,14 +35,16 @@ export interface Who {
 // How long things are kept. The wording in "addEvent.privacy" promises these.
 const KEEP_DECIDED_DAYS = 30; // message and poster after a decision; events that weren't used
 const KEEP_WAITING_DAYS = 90;
-const KEEP_AFTER_EVENT_DAYS = 30;
+// A published event is kept KEEP_DAYS[keep] days after it ends (src/config/events.ts).
 const MAX_IMAGE_TEXT = Math.ceil(EVENT_SUBMISSIONS.maxImageBytes / 3) * 4;
 const MAX_BODY = MAX_IMAGE_TEXT + 40_000;
 /** All waiting posters together. The free database holds 500 MB. */
 const IMAGE_LIMIT = 50_000_000;
-/** A publish that hasn't finished after this long has died, and can be tried again. */
-const STUCK_SECONDS = 120;
 const LIST = 200;
+/** The most events /api/events/public sends. */
+const PUBLIC_LIST = 1000;
+/** How long Cloudflare and browsers may reuse /api/events/public, in seconds. */
+const PUBLIC_CACHE_SECONDS = 60;
 
 async function table(env: EventEnv) {
   await env.DB!.prepare(
@@ -175,41 +177,15 @@ async function poster(env: EventEnv, id: number) {
   return row ? json(row) : json({ error: 'not-found' }, 404);
 }
 
-/** Creates or replaces one file in the repo. Throws if GitHub doesn't accept it. */
-async function saveToGitHub(env: EventEnv, path: string, content: string, message: string) {
-  const branch = env.GITHUB_BRANCH || 'main';
-  const address = `https://api.github.com/repos/${env.GITHUB_REPO}/contents/${path}`;
-  const headers = {
-    Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-    Accept: 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'freshkit-events', // GitHub refuses requests without one
-  };
-  const encoded = btoa(String.fromCharCode(...new TextEncoder().encode(content)));
-
-  const found = await fetch(`${address}?ref=${encodeURIComponent(branch)}`, { headers });
-  if (!found.ok && found.status !== 404) throw new Error(`github-read-${found.status}`);
-  const old = found.ok ? ((await found.json()) as { sha: string; content: string }) : null;
-  // Already saved: an earlier try got through but its answer was lost.
-  if (old && old.content.replace(/\n/g, '') === encoded) return;
-
-  const saved = await fetch(address, {
-    method: 'PUT',
-    headers,
-    body: JSON.stringify({ message, content: encoded, branch, ...(old && { sha: old.sha }) }),
-  });
-  if (!saved.ok) throw new Error(`github-write-${saved.status}`);
-}
-
 /**
- * Publishes a waiting event. `updates` is the number of an event already published that this one
- * changes or cancels: its file is rewritten, so its page keeps the same address.
+ * Publishes a waiting event. `updates` is the number of a published event that this one changes
+ * or cancels: the change takes over its number, so its page keeps the same address. If that one was
+ * an event file (published before events moved to the database), the file is left out from then on.
  */
-async function approve(env: EventEnv, id: number, fields: unknown, updates: unknown) {
+async function approve(env: EventEnv, id: number, fields: unknown, updates: unknown, keep: unknown) {
   const checked = checkEvent(fields);
   if ('field' in checked) return json({ error: 'invalid', field: checked.field }, 400);
   const event: EventFields = checked.event;
-  if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) return json({ error: 'no-github' }, 503);
   const db = await table(env);
 
   let target: { id: number; data: string } | null = null;
@@ -217,29 +193,19 @@ async function approve(env: EventEnv, id: number, fields: unknown, updates: unkn
     target = await db.prepare("SELECT id, data FROM events WHERE id = ? AND status = 'approved'").bind(Number(updates)).first();
     if (!target) return json({ error: 'gone' }, 409);
   }
+  const old = target ? JSON.parse(target.data) : null;
+  // The page address: the changed event's, or this one's own number.
+  const eventId = old ? String(old.eventId ?? target!.id) : String(id);
+  // A changed event file: remember its name, so pages leave the file out.
+  const replacesFile = old ? (old.replacesFile ?? (old.path ? fileIdOfPath(old.path) : '')) : '';
 
-  // Claim it first, so two taps (or two editors) can't publish it twice. The file name is saved with
-  // the claim, so trying again after a failure writes the same file.
-  const claimed = await db.prepare(
-    `UPDATE events SET status = 'publishing', data = json_set(data, '$.claimed', ?, '$.newPath', COALESCE(json_extract(data, '$.newPath'), ?))
-     WHERE id = ? AND (status = 'pending' OR (status = 'publishing' AND json_extract(data, '$.claimed') < ?))
-     RETURNING data`,
-  ).bind(now(), eventPath(event, id), id, now() - STUCK_SECONDS).first<{ data: string }>();
-  if (!claimed) return json({ error: 'gone' }, 409);
-
-  const path: string = target ? JSON.parse(target.data).path : JSON.parse(claimed.data).newPath;
-  const verb = event.cancelled ? 'Cancel' : target ? 'Update' : 'Add';
-  try {
-    await saveToGitHub(env, path, eventMarkdown(event), `${verb} event: ${event.title} (${event.date})`);
-  } catch (error) {
-    await db.prepare("UPDATE events SET status = 'pending' WHERE id = ? AND status = 'publishing'").bind(id).run();
-    // Only the step and GitHub's status number: nothing anyone typed.
-    console.error('publish failed', error instanceof Error ? error.message : 'unknown');
-    return json({ error: 'github' }, 502);
-  }
-
-  await db.prepare("UPDATE events SET status = 'approved', data = json_set(data, '$.decided', ?, '$.path', ?, '$.event', json(?)) WHERE id = ?")
-    .bind(now(), path, JSON.stringify(event), id).run();
+  // "publishing" is from before events moved to the database: such a row never finished.
+  const done = await db.prepare(
+    `UPDATE events SET status = 'approved',
+       data = json_set(data, '$.decided', ?, '$.event', json(?), '$.eventId', ?, '$.keep', ?, '$.replacesFile', ?)
+     WHERE id = ? AND status IN ('pending', 'publishing') RETURNING id`,
+  ).bind(now(), JSON.stringify(event), eventId, keepFor(keep ?? old?.keep), replacesFile, id).first();
+  if (!done) return json({ error: 'gone' }, 409);
   if (target) {
     // Its message and poster go now: a new "decided" date must not keep them any longer.
     await db.prepare("UPDATE events SET status = 'replaced', message = '', image = '', data = json_set(data, '$.decided', ?) WHERE id = ?")
@@ -248,18 +214,102 @@ async function approve(env: EventEnv, id: number, fields: unknown, updates: unkn
   return json({ ok: true });
 }
 
+/**
+ * The editor fixes a published event in place: same number, same page. `note` is a short line shown
+ * on the event, like "Moved to LT2" (empty takes it away). Editing one that was published as a file
+ * moves it into the database, and the file is left out from then on (its page says where it went).
+ */
+async function edit(env: EventEnv, id: number, fields: unknown, keep: unknown, note: unknown) {
+  const checked = checkEvent(fields);
+  if ('field' in checked) return json({ error: 'invalid', field: checked.field }, 400);
+  const liveNote = clean(note).replace(/\s+/g, ' ');
+  if (liveNote.length > 140) return json({ error: 'invalid', field: 'liveNote' }, 400);
+  const db = await table(env);
+  const row = await db.prepare("SELECT data FROM events WHERE id = ? AND status = 'approved'").bind(id).first<{ data: string }>();
+  if (!row) return json({ error: 'gone' }, 409);
+  const old = JSON.parse(row.data);
+  const replacesFile = old.replacesFile ?? (old.path ? fileIdOfPath(old.path) : '');
+  const done = await db.prepare(
+    `UPDATE events SET data = json_set(json_remove(data, '$.path'), '$.event', json(?), '$.edited', ?, '$.keep', ?,
+       '$.eventId', ?, '$.replacesFile', ?, '$.liveNote', ?)
+     WHERE id = ? AND status = 'approved' RETURNING id`,
+  ).bind(JSON.stringify(checked.event), now(), keepFor(keep), String(old.eventId ?? id), replacesFile, liveNote, id).first();
+  return done ? json({ ok: true }) : json({ error: 'gone' }, 409);
+}
+
+/* ---------- Everyone: the published events ---------- */
+
+/**
+ * Every published event, for the pages. No sign-in: this is what the site shows anyway.
+ * Events published as files before the move (they have a `path`) are left out: their files show them.
+ * Cloudflare keeps the answer for a minute, so the database is asked at most about once a minute
+ * in each of its locations, however many people read the site.
+ */
+const publicCache = () => (globalThis as { caches?: { default?: Cache } }).caches?.default;
+const publicKey = (address: string) => new Request(new URL('/api/events/public', address).href, { method: 'GET' });
+
+/** After a change, this Cloudflare location asks the database again. Others do within a minute. */
+const forgetPublic = (address: string) => publicCache()?.delete(publicKey(address)).catch(() => false);
+
+export async function publicEvents(request: Request, env: EventEnv) {
+  const cache = publicCache();
+  const key = publicKey(request.url);
+  const saved = await cache?.match(key).catch(() => undefined);
+  if (saved) return saved;
+
+  const db = await table(env);
+  const { results } = await db.prepare(
+    `SELECT id, json_extract(data, '$.event') AS event, json_extract(data, '$.eventId') AS eventId,
+            json_extract(data, '$.replacesFile') AS replacesFile, json_extract(data, '$.liveNote') AS liveNote
+     FROM events WHERE status = 'approved' AND json_extract(data, '$.path') IS NULL
+     ORDER BY json_extract(data, '$.event.date') ASC, id ASC LIMIT ?`,
+  ).bind(PUBLIC_LIST).all<{ id: number; event: string | null; eventId: string | null; replacesFile: string | null; liveNote: string | null }>();
+
+  const events = [];
+  const replaced = new Set<string>();
+  for (const row of results) {
+    if (row.replacesFile) replaced.add(row.replacesFile);
+    // Checked again on the way out, so nothing odd in the database can reach a page.
+    const checked = row.event ? checkEvent(JSON.parse(row.event)) : { field: 'event' };
+    if ('field' in checked) continue;
+    events.push({
+      ...checked.event,
+      id: String(row.eventId ?? row.id),
+      ...(row.liveNote && { liveNote: String(row.liveNote).slice(0, 140) }),
+      ...(row.replacesFile && { replaces: row.replacesFile }),
+    });
+  }
+  const reply = new Response(JSON.stringify({ events, replaced: [...replaced], at: now() }), {
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': `public, max-age=${PUBLIC_CACHE_SECONDS}`,
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+  await cache?.put(key, reply.clone()).catch(() => undefined);
+  return reply;
+}
+
 async function decide(request: Request, env: EventEnv, id: number) {
-  const { action, event, updates } = (await request.json().catch(() => ({}))) as { action?: string; event?: unknown; updates?: unknown };
-  if (action === 'approve') return approve(env, id, event, updates);
+  const reply = await decision(request, env, id);
+  if (reply.ok) await forgetPublic(request.url);
+  return reply;
+}
+
+async function decision(request: Request, env: EventEnv, id: number) {
+  const { action, event, updates, keep, note } = (await request.json().catch(() => ({}))) as {
+    action?: string; event?: unknown; updates?: unknown; keep?: unknown; note?: unknown;
+  };
+  if (action === 'approve') return approve(env, id, event, updates, keep);
+  if (action === 'edit') return edit(env, id, event, keep, note);
   const db = await table(env);
   let done: unknown;
   if (action === 'reject') {
     done = await db.prepare("UPDATE events SET status = 'rejected', data = json_set(data, '$.decided', ?) WHERE id = ? AND status = 'pending' RETURNING id")
       .bind(now(), id).first();
   } else if (action === 'delete') {
-    // Removes our record only. A published event stays on the site until its file is removed.
-    done = await db.prepare("DELETE FROM events WHERE id = ? AND (status != 'publishing' OR json_extract(data, '$.claimed') < ?) RETURNING id")
-      .bind(id, now() - STUCK_SECONDS).first();
+    // A published event leaves the site too, within a minute. One published as a file stays until its file is removed.
+    done = await db.prepare('DELETE FROM events WHERE id = ? RETURNING id').bind(id).first();
   } else return json({ error: 'invalid' }, 400);
   return done ? json({ ok: true }) : json({ error: 'gone' }, 409);
 }
@@ -276,10 +326,13 @@ export async function cleanUpEvents(env: EventEnv) {
     .bind(decidedBefore).run();
   await db.prepare("DELETE FROM events WHERE status IN ('pending', 'publishing') AND created_at < ?")
     .bind(now() - KEEP_WAITING_DAYS * DAY).run();
-  const over = new Date((now() - KEEP_AFTER_EVENT_DAYS * DAY) * 1000).toISOString().slice(0, 10);
+  // A published event goes a set time after it ends: 3 months, or longer if the editor chose so.
+  const before = (days: number) => new Date((now() - days * DAY) * 1000).toISOString().slice(0, 10);
   await db.prepare(
-    "DELETE FROM events WHERE status = 'approved' AND COALESCE(json_extract(data, '$.event.endDate'), json_extract(data, '$.event.date')) < ?",
-  ).bind(over).run();
+    `DELETE FROM events WHERE status = 'approved'
+       AND COALESCE(json_extract(data, '$.event.endDate'), json_extract(data, '$.event.date')) <
+         CASE json_extract(data, '$.keep') WHEN 'persistent' THEN ? WHEN 'long' THEN ? ELSE ? END`,
+  ).bind(before(KEEP_DAYS.persistent), before(KEEP_DAYS.long), before(KEEP_DAYS.normal)).run();
 }
 
 /** Everything under /api/events. The caller has already checked the sign-in and the Origin. */

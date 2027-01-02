@@ -5,7 +5,8 @@
  * The build includes every upcoming event; a small script on the reader's phone hides the ones
  * that are over, so the list stays right between rebuilds. Without JavaScript all of them show.
  */
-import { getEvents, getPlaces, eventUrl, placeUrl, splitId, formatDate, isoDay } from '../lib/content';
+import { getAllEvents, getPlaces, placeUrl, splitId, formatDate, isoDay } from '../lib/content';
+import LiveEventsData from './LiveEventsData.astro';
 import { t } from '../i18n';
 import { filterData } from '../lib/eventFilter';
 
@@ -15,29 +16,34 @@ const FIRST = 5;
 const places = await getPlaces();
 const cutoff = new Date(Date.now() - 2 * 86_400_000);
 const day = (d: Date) => formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
-const events = (await getEvents())
-  .filter((e) => (e.data.endDate ?? e.data.date) >= cutoff)
+const events = (await getAllEvents())
+  .filter((e) => (e.endDate ?? e.date) >= cutoff)
   .map((e) => {
     // Only link to a place that has a page. A draft place has none on the live site.
-    const place = places.find((p) => p.id === e.data.place?.id);
+    const place = places.find((p) => p.id === e.place);
     return {
-      title: e.data.title,
-      filter: filterData(e.data.organiser, e.data.openToAll),
-      url: eventUrl(e),
-      start: isoDay(e.data.date),
-      end: isoDay(e.data.endDate ?? e.data.date),
-      days: e.data.endDate ? `${day(e.data.date)} – ${day(e.data.endDate)}` : day(e.data.date),
-      time: e.data.endTime ? `${e.data.startTime}–${e.data.endTime}` : e.data.startTime,
-      venue: e.data.venue,
-      note: e.data.liveNote,
-      cancelled: e.data.cancelled,
-      draft: e.data.status !== 'published',
+      title: e.title,
+      filter: filterData(e.organiser, e.openToAll),
+      url: e.url,
+      start: isoDay(e.date),
+      end: isoDay(e.endDate ?? e.date),
+      days: e.endDate ? `${day(e.date)} – ${day(e.endDate)}` : day(e.date),
+      time: e.endTime ? `${e.startTime}–${e.endTime}` : e.startTime,
+      venue: e.venue,
+      note: e.liveNote,
+      cancelled: e.cancelled,
+      draft: e.draft,
+      live: e.live,
+      fileId: e.live ? undefined : e.id,
       place: place && { slug: splitId(place.id).slug, url: placeUrl(place) },
     };
   });
-const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t('map.eventsShowAll') };
+const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t('map.eventsShowAll'), cancelled: t('map.cancelled'), showOnMap: t('map.eventsShowOnMap') };
+// Places with a page, for events the reader's phone adds from the newest list.
+const placesWithPages = Object.fromEntries(places.map((p) => [p.id, splitId(p.id).slug]));
 ---
-<section id="map-events" class="map-events" aria-labelledby="map-events-h" data-first={FIRST} data-text={JSON.stringify(text)}>
+<section id="map-events" class="map-events" aria-labelledby="map-events-h" data-first={FIRST} data-text={JSON.stringify(text)} data-places={JSON.stringify(placesWithPages)}>
+  <LiveEventsData />
   <div class="me-head">
     <h2 id="map-events-h">{t('map.eventsTitle')}</h2>
     <a href="/events/" class="me-all i-cal">{t('events.all')} →</a>
@@ -46,7 +52,7 @@ const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t(
   <p class="me-filtered small muted" hidden><a href="/events/">{t('filter.someHidden')}</a></p>
   <ul class="me-list">
     {events.map((e) => (
-      <li data-start={e.start} data-end={e.end} {...e.filter} class:list={{ cancelled: e.cancelled }}>
+      <li data-start={e.start} data-end={e.end} data-time={e.time} data-live={e.live ? '' : undefined} data-file={e.fileId} {...e.filter} class:list={{ cancelled: e.cancelled }}>
         <span class="me-body">
           <span class="me-title">
             <a href={e.url}>{e.title}</a>
@@ -65,11 +71,16 @@ const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t(
 
 <script>
   import { weekWindow, isThisWeek, isToday } from '../lib/week';
-  import { withHiddenKeys, isHidden } from '../lib/eventFilter';
+  import { withHiddenKeys, isHidden, organiserKey, clubGroup } from '../lib/eventFilter';
+  import { withLiveEvents, scopeLike } from '../lib/liveEvents';
+  import { liveEventUrl, type PublicEvent } from '../lib/eventList';
+  import { dayLabel, timeRange } from '../lib/eventText';
 
   const box = document.getElementById('map-events');
   if (box) {
-    const text = JSON.parse(box.dataset.text || '{}') as Record<'today' | 'week' | 'showAll', string>;
+    const text = JSON.parse(box.dataset.text || '{}') as Record<'today' | 'week' | 'showAll' | 'cancelled' | 'showOnMap', string>;
+    const placesWithPages = JSON.parse(box.dataset.places || '{}') as Record<string, string>;
+    const list = box.querySelector<HTMLElement>('.me-list')!;
     const first = Number(box.dataset.first);
     const week = weekWindow();
     const more = box.querySelector<HTMLButtonElement>('.me-more')!;
@@ -88,7 +99,8 @@ const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t(
       upcoming[first]?.querySelector('a')?.focus();
     });
 
-    withHiddenKeys((hidden) => {
+    let hidden = new Set<string>();
+    const refresh = () => {
       upcoming = [];
       let filteredOut = 0;
       box.querySelectorAll<HTMLElement>('li[data-start]').forEach((li) => {
@@ -106,6 +118,59 @@ const text = { today: t('events.today'), week: t('events.thisWeek'), showAll: t(
       box.querySelector<HTMLElement>('.me-empty')!.hidden = upcoming.length > 0 || filteredOut > 0;
       box.querySelector<HTMLElement>('.me-filtered')!.hidden = filteredOut === 0;
       showRows();
+    };
+    withHiddenKeys((saved) => { hidden = saved; refresh(); });
+
+    const make = (tag: string, words = '', className = '') => {
+      const el = document.createElement(tag);
+      if (words) el.textContent = words;
+      if (className) el.className = className;
+      return el;
+    };
+    /** One event, the same as the ones the build makes above. Text only, never HTML. */
+    const itemFor = (e: PublicEvent) => {
+      const start = e.date, end = e.endDate ?? e.date;
+      const li = make('li', '', e.cancelled ? 'cancelled' : '');
+      Object.assign(li.dataset, { start, end, time: timeRange(e), live: '', org: organiserKey(e.organiser), group: clubGroup(e.organiser) });
+      if (e.openToAll) li.dataset.open = '';
+      const body = make('span', '', 'me-body');
+      const title = make('span', '', 'me-title');
+      const link = make('a', e.title) as HTMLAnchorElement;
+      link.href = liveEventUrl(e.id);
+      const now = make('span', '', 'tag tag--solid me-now');
+      now.hidden = true;
+      title.append(link, now);
+      const days = e.endDate ? `${dayLabel(start)} – ${dayLabel(end)}` : dayLabel(start);
+      const facts = make('span', [days, timeRange(e), e.venue].join(' · '), 'small muted');
+      if (e.cancelled) facts.append(make('span', ` · ${text.cancelled}`, 'cancelled-word'));
+      body.append(title, facts);
+      if (e.liveNote) body.append(make('span', e.liveNote, 'small me-note'));
+      li.append(body);
+      const slug = e.place && placesWithPages[e.place];
+      if (slug) {
+        const show = make('a', text.showOnMap, 'me-show') as HTMLAnchorElement;
+        show.href = `/places/${slug}/`;
+        show.dataset.showplace = slug;
+        show.append(make('span', `: ${e.title}`, 'visually-hidden'));
+        li.append(show);
+      }
+      return scopeLike(li, list);
+    };
+
+    // Events from the database: swap in the newest list, in date order.
+    withLiveEvents((live) => {
+      list.querySelectorAll('li[data-live]').forEach((li) => li.remove());
+      live.replaced.forEach((id) => list.querySelectorAll(`li[data-file="${CSS.escape(id)}"]`).forEach((li) => li.remove()));
+      for (const e of live.events) {
+        if ((e.endDate ?? e.date) < week.today) continue;
+        const li = itemFor(e);
+        const after = [...list.children].find((other) => {
+          const d = (other as HTMLElement).dataset;
+          return d.start! > e.date || (d.start === e.date && (d.time ?? '') > li.dataset.time!);
+        });
+        list.insertBefore(li, after ?? null);
+      }
+      refresh();
     });
   }
 </script>

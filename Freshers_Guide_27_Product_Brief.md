@@ -304,7 +304,7 @@ A **service worker** is a script the browser keeps that sits between the page an
 **Decision: two different publishing routes.**
 
 - **Seniors' entries:** you approve, copy the file the page gives you, and commit it. *Why:* long text usually wants a light edit, and there aren't many. *The catch:* it waits for you.
-- **Club events:** approving saves the file to GitHub automatically (`worker/events.ts`). *Why:* events go out of date, and they are a few short fields that can be checked strictly. *The catch:* the server needs a GitHub key that can change the repo. Events are **switched off** until that is set up and tested.
+- **Club events:** approving saves the event in the database, and pages read it from `/api/events/public` (cached a minute), with a copy built into each page and the last list kept on the phone (`worker/events.ts`, `src/lib/liveEvents.ts`). *Why (changed 2 Jan 2027):* no GitHub key that can change the repo, and events show within a minute. *The catch:* new events need the server; without it, readers see the last copy. Published events are kept 3 months after they end, or 1 or 2 years if the editor marks them long term or persistent. Events are **switched off** until tested.
 
 | Table | Holds | Kept for |
 |---|---|---|

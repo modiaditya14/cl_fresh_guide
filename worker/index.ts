@@ -22,7 +22,9 @@ import { CONTRIBUTIONS } from '../src/config/contributions.ts';
 import { EVENT_SUBMISSIONS } from '../src/config/events.ts';
 import { firstSemesterOver, fresherEnding } from '../src/lib/fresher.ts';
 import { cleanUpDrafts, draftApi } from './drafts.ts';
-import { cleanUpEvents, eventsApi, type EventEnv } from './events.ts';
+import { cleanUpEvents, eventsApi, publicEvents, type EventEnv } from './events.ts';
+import { calendarFeed, type FeedDate, type FeedEvent } from '../src/lib/ics.ts';
+import { cleanList, liveEventUrl } from '../src/lib/eventList.ts';
 import { DAY, clean, json, now, type Database } from './shared.ts';
 
 export interface Env extends EventEnv {
@@ -567,6 +569,9 @@ async function api(request: Request, url: URL, env: Env) {
   const path = url.pathname;
   const method = request.method;
 
+  // Published events, for every page: no sign-in, and it needs only the database.
+  if (method === 'GET' && path === '/api/events/public') return env.DB ? publicEvents(request, env) : json({ error: 'not-set-up' }, 503);
+
   const missing = missingSettings(env);
   if (missing.length) {
     return path === '/api/me' ? json({ configured: false, missing }) : json({ error: 'not-set-up' }, 503);
@@ -630,9 +635,38 @@ async function api(request: Request, url: URL, env: Env) {
   return json({ error: 'not-found' }, 404);
 }
 
+/* ---------- The calendar feed ---------- */
+
+/**
+ * /events.ics, made now: the built list of event files and official dates (/events-base.json),
+ * plus the events in the database. If anything goes wrong, the copy made when the site was built.
+ */
+async function calendarNow(request: Request, env: Env) {
+  try {
+    if (!env.DB) throw new Error('no database');
+    const baseReply = await env.ASSETS.fetch(new Request(new URL('/events-base.json', request.url)));
+    if (!baseReply.ok) throw new Error(`base ${baseReply.status}`);
+    const base = (await baseReply.json()) as { site: { name: string; shortName: string; url: string }; events: FeedEvent[]; dates: FeedDate[] };
+    const live = cleanList(await (await publicEvents(request, env)).json());
+    if (!live) throw new Error('list');
+    const replaced = new Set(live.replaced);
+    const events: FeedEvent[] = [
+      ...base.events.filter((e) => !replaced.has(e.uid)),
+      ...live.events.map((e) => ({ ...e, uid: `db-${e.id}`, url: liveEventUrl(e.id) })),
+    ];
+    return new Response(calendarFeed(base.site, events, base.dates), {
+      headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
+    });
+  } catch (error) {
+    console.error('calendar feed', error instanceof Error ? error.message : 'unknown');
+    return env.ASSETS.fetch(request);
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url);
+    if (url.pathname === '/events.ics' && request.method === 'GET') return calendarNow(request, env);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     try {
       return await api(request, url, env);
