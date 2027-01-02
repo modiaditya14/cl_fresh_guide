@@ -3,8 +3,9 @@
  * The shell every page uses: <head>, header, preview banner, footer.
  */
 import '../styles/global.css';
+import '../styles/motion.css';
 // The main font file, preloaded so text appears in the right font straight away.
-import sansLatin from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url';
+import sansLatin from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-standard-normal.woff2?url';
 import { SITE, IS_PREVIEW, SHOW_CONTRIBUTE, SHOW_EVENT_ADD } from '../config/site';
 import { VISIBLE_SECTIONS } from '../config/sections';
 import { QUICK_LINKS } from '../config/links';
@@ -12,6 +13,7 @@ import { t } from '../i18n';
 import { formatDate } from '../lib/content';
 import LogoMark from '../components/LogoMark.astro';
 import PwaSetup from '../components/PwaSetup.astro';
+import Icon from '../components/Icon.astro';
 
 interface Props {
   title: string;
@@ -26,10 +28,14 @@ const canonical = new URL(Astro.url.pathname, SITE.url);
 const builtOn = formatDate(new Date());
 const path = Astro.url.pathname;
 const tools = [
-  { href: '/map/', label: t('nav.map'), match: '/map', icon: 'i-map' },
-  { href: '/events/', label: t('nav.calendar'), match: '/events', icon: 'i-cal' },
-  { href: '/subjects/', label: t('nav.subjects'), match: '/subjects', icon: 'i-subj' },
-];
+  { href: '/map/', label: t('nav.map'), match: '/map', icon: 'map', dot: '--c-map' },
+  { href: '/events/', label: t('nav.calendar'), match: '/events', icon: 'calendar', dot: '--c-cal' },
+  { href: '/subjects/', label: t('nav.subjects'), match: '/subjects', icon: 'subjects', dot: '--c-subj' },
+] as const;
+// The rings behind the top right corner: circles and spokes, like the campus's ring and radial roads.
+const RINGS = [90, 150, 210, 270, 330, 390];
+const SPOKES = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6);
+const at = (angle: number, r: number) => [Math.round(Math.cos(angle) * r), Math.round(Math.sin(angle) * r)];
 ---
 <!doctype html>
 <html lang="en">
@@ -45,7 +51,7 @@ const tools = [
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <!-- Browser bar colour. The page background in each theme (--bg in global.css); the two scripts below swap it. -->
-    <meta name="theme-color" content="#112b4a" data-light="#e8f0f8" data-dark="#112b4a" />
+    <meta name="theme-color" content="#091a33" data-light="#e8f0f8" data-dark="#091a33" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="alternate" type="text/calendar" title="Events calendar" href="/events.ics" />
@@ -58,6 +64,14 @@ const tools = [
         try { saved = localStorage.getItem('theme'); } catch (e) {}
         const theme = saved === 'light' ? 'light' : 'dark';
         document.documentElement.dataset.theme = theme;
+        // Extra animation (styles/motion.css) only for computers that can spare it: a wide screen,
+        // a mouse, 8 or more processor cores, and a reader who hasn't asked for less motion.
+        try {
+          if (matchMedia('(min-width: 64rem) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches
+            && navigator.hardwareConcurrency >= 8 && !(navigator.deviceMemory < 8)) {
+            document.documentElement.dataset.fx = '';
+          }
+        } catch (e) {} // an old browser simply gets no extra animation
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', meta.dataset[theme]);
 
@@ -102,6 +116,13 @@ const tools = [
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
 
+    <div class="page-rings no-print" aria-hidden="true">
+      <svg viewBox="-400 -400 800 800">
+        {RINGS.map((r) => <circle r={r} />)}
+        {SPOKES.map((a) => { const [x1, y1] = at(a, 90); const [x2, y2] = at(a, 390); return <line x1={x1} y1={y1} x2={x2} y2={y2} />; })}
+      </svg>
+    </div>
+
     {IS_PREVIEW && <div class="preview-banner no-print" role="note">{t('preview.banner')}</div>}
 
     <header class="site-header no-print">
@@ -112,10 +133,10 @@ const tools = [
           <span class="brand-name">Fresh<em>Kit</em></span>
         </a>
         <nav class="quick-nav" aria-label="Quick links">
-          {tools.map((l) => <a class={l.icon} href={l.href} aria-current={path.startsWith(l.match) ? 'page' : undefined}>{l.label}</a>)}
+          {tools.map((l) => <a href={l.href} style={`--dot: var(${l.dot})`} aria-current={path.startsWith(l.match) ? 'page' : undefined}><Icon name={l.icon} size={18} />{l.label}</a>)}
         </nav>
         <!-- Signed out: the sign-in button. Signed in: their Google picture, in the same place. -->
-        <a class="header-signin" data-when="out" href="/api/auth/login?next=/" rel="nofollow">{t('account.signInShort')}</a>
+        <a class="header-signin" data-when="out" href="/api/auth/login?next=/" rel="nofollow"><Icon name="signin" size={18} />{t('account.signInShort')}</a>
         <!-- Signed in (not freshers): the quick way to send something in. -->
         <details class="add" data-when="in" data-only="senior" data-editor-only={SHOW_CONTRIBUTE || SHOW_EVENT_ADD ? undefined : ''}>
           <summary aria-label={t('add.label')}>
@@ -123,9 +144,9 @@ const tools = [
             <span class="add-word">{t('add.button')}</span>
           </summary>
           <div class="me-panel">
-            {SHOW_CONTRIBUTE && <a href="/contribute/">{t('experiences.add')}</a>}
+            {SHOW_CONTRIBUTE && <a href="/contribute/"><Icon name="experience" size={20} />{t('experiences.add')}</a>}
             {/* While sending events is switched off, only event editors can use the form. */}
-            <a href="/events/add/" data-editor-only={SHOW_EVENT_ADD ? undefined : ''}>{t('addEvent.cta')}</a>
+            <a href="/events/add/" data-editor-only={SHOW_EVENT_ADD ? undefined : ''}><Icon name="events" size={20} />{t('addEvent.cta')}</a>
           </div>
         </details>
         <details class="me" data-when="in">
@@ -161,20 +182,19 @@ const tools = [
             <div class="wrap menu-grid">
               <ol class="menu-sections">
                 {VISIBLE_SECTIONS.map((s) => (
-                  <li><a href={`/${s.id}/`} aria-current={path.startsWith(`/${s.id}/`) ? 'page' : undefined}>{s.title}</a></li>
+                  <li><a href={`/${s.id}/`} aria-current={path.startsWith(`/${s.id}/`) ? 'page' : undefined}><Icon name={s.id} />{s.title}</a></li>
                 ))}
               </ol>
               <ul class="menu-tools">
-                {tools.map((l) => <li><a class={l.icon} href={l.href} aria-current={path.startsWith(l.match) ? 'page' : undefined}>{l.label}</a></li>)}
+                {tools.map((l) => <li><a href={l.href} style={`--dot: var(${l.dot})`} aria-current={path.startsWith(l.match) ? 'page' : undefined}><Icon name={l.icon} />{l.label}</a></li>)}
               </ul>
               <ul class="menu-seniors">
-                <li data-only="senior"><a href="/seniors/" aria-current={path.startsWith('/seniors/') ? 'page' : undefined}>{t('nav.seniors')}</a></li>
-                <li><a href="/about/" aria-current={path.startsWith('/about/') ? 'page' : undefined}>{t('nav.about')}</a></li>
+                <li data-only="senior"><a href="/seniors/" aria-current={path.startsWith('/seniors/') ? 'page' : undefined}><Icon name="seniors" />{t('nav.seniors')}</a></li>
+                <li><a href="/about/" aria-current={path.startsWith('/about/') ? 'page' : undefined}><Icon name="about" />{t('nav.about')}</a></li>
               </ul>
               <div class="menu-account">
-                <a data-when="out" href="/api/auth/login?next=/" rel="nofollow">{t('account.signIn')}</a>
+                <a data-when="out" href="/api/auth/login?next=/" rel="nofollow"><Icon name="signin" />{t('account.signIn')}</a>
                 <button type="button" data-when="in" data-signout>{t('account.signOut')}</button>
-                <p class="small muted">{t('account.note')}</p>
               </div>
             </div>
           </nav>
@@ -197,9 +217,9 @@ const tools = [
           <nav aria-labelledby="ft-tools">
             <h2 class="footer-h" id="ft-tools">{t('footer.tools')}</h2>
             <ul>
-              {tools.map((l) => <li><a class={l.icon} href={l.href}>{l.label}</a></li>)}
-              {SHOW_CONTRIBUTE && <li data-only="senior"><a href="/contribute/">{t('experiences.add')}</a></li>}
-              {SHOW_EVENT_ADD && <li data-only="senior"><a href="/events/add/">{t('addEvent.cta')}</a></li>}
+              {tools.map((l) => <li><a href={l.href} style={`--dot: var(${l.dot})`}><Icon name={l.icon} size={18} />{l.label}</a></li>)}
+              {SHOW_CONTRIBUTE && <li data-only="senior"><a href="/contribute/"><Icon name="experience" size={18} />{t('experiences.add')}</a></li>}
+              {SHOW_EVENT_ADD && <li data-only="senior"><a href="/events/add/"><Icon name="events" size={18} />{t('addEvent.cta')}</a></li>}
             </ul>
           </nav>
           <div class="footer-note">
@@ -292,14 +312,27 @@ const tools = [
     border-bottom: var(--rule-firm);
     view-transition-name: site-header; /* stays put while pages fade */
   }
+  /* Dark mode: a faint ruler along the top edge, a tick every 10px. It lies over the header's spare space. */
+  :global(:root[data-theme='dark']) .site-header::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; opacity: 0.22; pointer-events: none;
+    background: repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 10px);
+  }
+
+  /* Dark mode: the rings, behind everything in the top right corner. Still, unless motion.css turns them. */
+  .page-rings { display: none; }
+  :global(:root[data-theme='dark']) .page-rings {
+    display: block; position: absolute; right: 0; top: -310px; width: 400px; height: 800px; overflow: hidden;
+    z-index: -1; pointer-events: none; opacity: 0.075;
+  }
+  .page-rings svg { width: 800px; height: 800px; fill: none; stroke: var(--ink); stroke-width: 1.2; }
   .header-row { display: flex; align-items: center; gap: var(--space-1); height: var(--header-h); }
   .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--ink); margin-right: auto; min-height: var(--tap); }
-  .brand-name { font: 700 1.35rem/1 var(--font-display); letter-spacing: -0.035em; }
+  .brand-name { font: 700 1.45rem/1 var(--font-display); font-stretch: var(--head-stretch); letter-spacing: -0.01em; }
   .brand-name em { font-style: normal; color: var(--accent); }
   .quick-nav { display: none; gap: var(--space-1); margin-right: var(--space-2); }
   .quick-nav a {
     color: var(--muted); text-decoration: none; font-weight: 550; font-size: 0.95rem;
-    padding: 0 0.9rem; display: inline-flex; align-items: center; min-height: var(--tap);
+    padding: 0 0.9rem; display: inline-flex; align-items: center; gap: 0.45rem; min-height: var(--tap);
     border-radius: var(--pill); transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
   }
   .quick-nav a:hover { color: var(--ink); background: var(--accent-wash); }
@@ -307,10 +340,13 @@ const tools = [
   @media (min-width: 40rem) { .quick-nav { display: flex; } .menu-tools { display: none; } }
 
   .header-signin {
-    display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 1rem; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--tap); padding: 0 1rem; white-space: nowrap;
     font-weight: 650; font-size: 0.95rem; text-decoration: none;
     color: var(--on-accent); background: var(--accent); border-radius: var(--pill);
   }
+
+  /* The narrowest phones have room for the words only. */
+  @media (max-width: 23.99rem) { .header-signin :global(.ico) { display: none; } }
 
   /* Signed in: the picture, and under it a small box with "Sign out". */
   .me { position: relative; }
@@ -324,7 +360,7 @@ const tools = [
     background: var(--bg); border: var(--rule-firm); border-radius: var(--radius);
   }
   .me-panel button, .me-panel a {
-    display: flex; align-items: center; width: 100%; min-height: var(--tap); padding: 0; cursor: pointer; white-space: nowrap;
+    display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: var(--tap); padding: 0; cursor: pointer; white-space: nowrap;
     font: 550 1rem/1.25 var(--font-body); color: var(--ink); text-align: left; text-decoration: none; background: none; border: 0;
   }
 
@@ -362,23 +398,21 @@ const tools = [
   .menu-grid { display: grid; gap: var(--space-3) var(--space-6); padding-block: var(--space-3) var(--space-4); }
   @media (min-width: 40rem) { .menu-grid { grid-template-columns: 1fr; } }
   .menu-sections, .menu-tools, .menu-seniors { list-style: none; margin: 0; padding: 0; }
-  .menu-sections { counter-reset: sec; }
   @media (min-width: 40rem) { .menu-sections { columns: 2; column-gap: var(--space-6); } }
-  .menu-sections li { counter-increment: sec; break-inside: avoid; }
+  .menu-sections li { break-inside: avoid; }
   .menu-panel a {
-    display: flex; gap: 1rem; align-items: baseline; min-height: var(--tap); padding: 0.5rem 0;
+    display: flex; gap: 0.85rem; align-items: center; min-height: var(--tap); padding: 0.5rem 0;
     color: var(--ink); text-decoration: none; border-bottom: var(--rule);
   }
-  .menu-sections a { font: 650 1.3rem/1.25 var(--font-display); letter-spacing: -0.02em; }
-  .menu-sections a::before { content: counter(sec, decimal-leading-zero); font: 500 0.72rem/1 var(--font-code); letter-spacing: 0.08em; color: var(--accent); min-width: 1.5rem; }
+  .menu-sections a { font: 650 1.35rem/1.25 var(--font-display); font-stretch: var(--head-stretch); }
+  .menu-panel :global(.ico) { color: var(--muted); }
   .menu-tools { border-top: var(--rule-ink); }
   .menu-account { border-top: var(--rule-ink); }
   .menu-account a, .menu-account button {
-    display: flex; align-items: center; width: 100%; min-height: var(--tap); padding: 0.5rem 0; cursor: pointer;
+    display: flex; align-items: center; gap: 0.85rem; width: 100%; min-height: var(--tap); padding: 0.5rem 0; cursor: pointer;
     font: 550 1rem/1.25 var(--font-body); color: var(--ink); text-align: left; text-decoration: none;
     background: none; border: 0; border-bottom: var(--rule);
   }
-  .menu-account p { margin: var(--space-2) 0 0; }
   .menu-tools a, .menu-seniors a { font-weight: 550; }
   .menu-panel a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
   .menu-panel a[aria-current='page'] { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 3px; text-underline-offset: 0.25em; }
@@ -387,12 +421,12 @@ const tools = [
 
   /* ---------- Footer: like the colophon at the back of a book ---------- */
   .site-footer { border-top: var(--rule-firm); padding: var(--space-5) 0 var(--space-5); }
-  .footer-motto { font: 700 var(--text-lg)/1.2 var(--font-display); letter-spacing: -0.03em; max-width: 22ch; margin: 0 0 var(--space-5); }
+  .footer-motto { font: 700 var(--text-lg)/1.2 var(--font-display); font-stretch: var(--head-stretch); letter-spacing: -0.01em; max-width: 22ch; margin: 0 0 var(--space-5); }
   .footer-cols { display: grid; gap: var(--space-4) var(--space-5); border-top: var(--rule); padding-top: var(--space-4); }
   @media (min-width: 48rem) { .footer-cols { grid-template-columns: 1fr 1fr 1.4fr; } }
   .footer-h { font: 500 0.72rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 0 0 var(--space-2); }
   .footer-cols ul { list-style: none; margin: 0; padding: 0; }
-  .footer-cols li a { display: inline-block; padding: 0.55rem 0; color: var(--ink); }
+  .footer-cols li a { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0; color: var(--ink); }
   .footer-note p { margin: 0 0 var(--space-2); font-size: 0.95rem; line-height: 1.55; }
   .footer-links { border-top: var(--rule); margin-top: var(--space-4); padding-top: var(--space-4); }
   .link-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3) var(--space-5); }

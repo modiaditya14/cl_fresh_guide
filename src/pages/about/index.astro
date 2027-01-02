@@ -3,11 +3,12 @@
 import Base from '../../layouts/Base.astro';
 import { SITE, SHOW_CONTRIBUTE } from '../../config/site';
 import { t } from '../../i18n';
+import Icon from '../../components/Icon.astro';
 ---
 <Base title={t('nav.about')} description={t('about.intro')}>
   <div class="blueprint">
     <div class="wrap page-top">
-      <h1>{t('nav.about')}</h1>
+      <h1 class="with-icon"><Icon name="about" />{t('nav.about')}</h1>
       <p class="lede">{t('about.intro')}</p>
     </div>
   </div>
@@ -18,7 +19,7 @@ import { t } from '../../i18n';
       <div data-only="senior">
         <h2>{t('about.checkTitle')}</h2>
         <p>{t('about.check')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
-        {SHOW_CONTRIBUTE && <p><a class="btn" href="/contribute/">{t('experiences.add')}</a></p>}
+        {SHOW_CONTRIBUTE && <p><a class="btn" href="/contribute/"><Icon name="experience" size={20} />{t('experiences.add')}</a></p>}
       </div>
     </div>
   </div>

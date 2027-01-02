@@ -1,4 +1,5 @@
 ---
+import Icon from '../../components/Icon.astro';
 import { render } from 'astro:content';
 import Article from '../../layouts/Article.astro';
 import { getExperiences, getOfferings, getSubjects, splitId } from '../../lib/content';
@@ -40,7 +41,7 @@ const experiences = await Promise.all(
   {d.contributors.length > 0 && <p class="small muted">With experiences from {d.contributors.join(', ')}.</p>}
   {experiences.length > 0 && (
     <Fragment>
-      <h2 id="from-seniors">{t('experiences.title')}</h2>
+      <h2 id="from-seniors" class="h-icon"><Icon name="experience" />{t('experiences.title')}</h2>
       <p class="small muted">{t('experiences.note')}</p>
       {experiences.map((e) => (
         <section class="experience box">
@@ -54,7 +55,7 @@ const experiences = await Promise.all(
       ))}
     </Fragment>
   )}
-  {SHOW_CONTRIBUTE && <p class="no-print" data-only="senior"><a class="btn" href={`/contribute/?subject=${splitId(subject.id).slug}`}>{t('experiences.add')}</a></p>}
+  {SHOW_CONTRIBUTE && <p class="no-print" data-only="senior"><a class="btn" href={`/contribute/?subject=${splitId(subject.id).slug}`}><Icon name="experience" size={20} />{t('experiences.add')}</a></p>}
 </Article>
 
 <style>

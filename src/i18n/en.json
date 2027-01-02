@@ -358,7 +358,7 @@
   "add.button": "Add",
   "add.label": "Add an event or experience",
   "account.yours": "Your account",
-  "account.note": "Optional. You stay signed in for up to 60 days after your last visit. Your Google picture is shown only to you, and the site doesn't save it. On a shared computer, sign out when you're done.",
+  "account.note": "You stay signed in for up to 60 days. Sign out on a shared computer.",
   "account.signedInAs": "Signed in as",
   "account.loading": "Checking sign-in…",
   "account.off": "Sign-in isn't available right now. Please try again later.",

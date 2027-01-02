@@ -4,6 +4,7 @@ import ThisWeek from '../components/ThisWeek.astro';
 import StageList from '../components/StageList.astro';
 import HomeTop from '../components/HomeTop.astro';
 import ToolCards from '../components/ToolCards.astro';
+import Icon from '../components/Icon.astro';
 import { SITE } from '../config/site';
 import { VISIBLE_SECTIONS, TIMELINE, FEATURED_PLACES } from '../config/sections';
 import { getGuidePages, guideUrl, getPlaces, placeUrl, splitId } from '../lib/content';
@@ -22,13 +23,13 @@ const startHref = byTimeline['week-1']?.[0] ? guideUrl(byTimeline['week-1'][0]) 
 const allPlaces = await getPlaces();
 const chips = FEATURED_PLACES.flatMap((slug) => {
   const place = allPlaces.find((p) => splitId(p.id).slug === slug);
-  return place ? [{ href: placeUrl(place), title: place.data.title }] : [];
+  return place ? [{ href: placeUrl(place), title: place.data.title, category: place.data.category }] : [];
 });
 const tools = [
-  { href: '/map/', title: t('home.featureMap'), blurb: t('home.featureMapBlurb'), icon: 'i-map' },
-  { href: '/subjects/', title: t('home.featureSubjects'), blurb: t('home.featureSubjectsBlurb'), icon: 'i-subj' },
-  { href: '/events/', title: t('home.featureCalendar'), blurb: t('home.featureCalendarBlurb'), icon: 'i-cal' },
-];
+  { href: '/map/', title: t('home.featureMap'), blurb: t('home.featureMapBlurb'), icon: 'map', dot: '--c-map' },
+  { href: '/subjects/', title: t('home.featureSubjects'), blurb: t('home.featureSubjectsBlurb'), icon: 'subjects', dot: '--c-subj' },
+  { href: '/events/', title: t('home.featureCalendar'), blurb: t('home.featureCalendarBlurb'), icon: 'calendar', dot: '--c-cal' },
+] as const;
 ---
 <Base title={SITE.name}>
   <HomeTop
@@ -73,7 +74,7 @@ const tools = [
           <p class="rail-title">{t('home.planChips')}</p>
           <ul>
             {chips.map((c) => (
-              <li><a href={c.href}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21s-6-5.5-6-10.5a6 6 0 0 1 12 0C18 15.5 12 21 12 21z"/><circle cx="12" cy="10.5" r="2"/></svg>{c.title}</a></li>
+              <li><a href={c.href}><Icon name={c.category === 'academic' ? 'academics' : c.category} size={18} />{c.title}</a></li>
             ))}
           </ul>
         </div>
@@ -87,6 +88,7 @@ const tools = [
       {VISIBLE_SECTIONS.map((s) => (
         <li>
           <a href={`/${s.id}/`}>
+            <Icon name={s.id} size={24} />
             <span class="index-title">{s.title}</span>
             <span class="index-blurb">{s.blurb}</span>
             <span class="index-count">
@@ -135,19 +137,20 @@ const tools = [
     background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--pill);
   }
   .plan-chips a:hover { border-color: var(--accent); }
-  .plan-chips svg { flex: none; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .plan-chips :global(.ico) { color: var(--muted); }
 
   /* ---------- The index (browse by topic) ---------- */
   .index { padding-top: var(--space-5); border-top: var(--rule-ink); }
-  .index-list { list-style: none; margin: var(--space-4) 0 0; padding: 0; counter-reset: sec; display: grid; column-gap: var(--space-6); }
+  .index-list { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; column-gap: var(--space-6); }
   @media (min-width: 48rem) { .index-list { grid-template-columns: 1fr 1fr; } }
-  .index-list li { counter-increment: sec; border-top: var(--rule); }
+  .index-list li { border-top: var(--rule); }
   .index-list a {
-    display: grid; grid-template-columns: 2.25rem 1fr auto; gap: 0.15rem var(--space-2); align-items: baseline;
+    display: grid; grid-template-columns: 1.75rem 1fr auto; gap: 0.15rem var(--space-2); align-items: baseline;
     padding: var(--space-3) 0 var(--space-3); color: var(--ink); text-decoration: none; min-height: var(--tap);
   }
-  .index-list a::before { content: counter(sec, decimal-leading-zero); grid-row: 1; font: 500 0.72rem/1 var(--font-code); letter-spacing: 0.08em; color: var(--accent); }
-  .index-title { grid-column: 2; font: 700 1.2rem/1.2 var(--font-display); letter-spacing: -0.02em; }
+  .index-list :global(.ico) { grid-row: 1 / span 2; align-self: start; color: var(--muted); }
+  .index-list a:hover :global(.ico) { color: var(--ink); }
+  .index-title { grid-column: 2; font: 700 1.35rem/1.2 var(--font-display); font-stretch: var(--head-stretch); }
   .index-blurb { grid-column: 2 / 4; color: var(--muted); font-size: 0.98rem; line-height: 1.5; }
   .index-count { grid-column: 3; grid-row: 1; font-size: var(--text-sm); color: var(--muted); }
   .index-list a:hover .index-title { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }

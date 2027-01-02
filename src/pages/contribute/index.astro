@@ -3,6 +3,7 @@
  * Where seniors sign in and share what they know about a subject.
  * The page itself is static; /api/* (worker/index.ts) does the sign-in and saving.
  */
+import Icon from '../../components/Icon.astro';
 import Base from '../../layouts/Base.astro';
 import ContributePrivacy from '../../components/ContributePrivacy.astro';
 import { CONTRIBUTIONS } from '../../config/contributions';
@@ -34,7 +35,7 @@ const words = {
   <div class="blueprint">
     <div class="wrap page-top">
       <p class="kicker"><a href="/subjects/">{t('subjects.title')}</a></p>
-      <h1>{t('contribute.title')}</h1>
+      <h1 class="with-icon"><Icon name="experience" />{t('contribute.title')}</h1>
       <p class="lede">{t('contribute.intro')}</p>
     </div>
   </div>
@@ -57,7 +58,8 @@ const words = {
         <li>{t('contribute.askWords')}</li>
         <li>{t('contribute.askYou')}</li>
       </ul>
-      <p><a class="btn btn--solid" data-signin href="/api/auth/login?next=/contribute/">{t('account.signIn')}</a></p>
+      <p><a class="btn btn--solid" data-signin href="/api/auth/login?next=/contribute/"><Icon name="signin" />{t('account.signIn')}</a></p>
+      <p class="small muted">{t('account.note')}</p>
       <ContributePrivacy />
     </div>
 

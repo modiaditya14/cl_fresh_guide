@@ -2,6 +2,7 @@
 /** A section's landing page, e.g. /academics/ */
 import Base from '../../layouts/Base.astro';
 import StageList from '../../components/StageList.astro';
+import Icon from '../../components/Icon.astro';
 import { VISIBLE_SECTIONS, TIMELINE } from '../../config/sections';
 import { getGuidePages, guideUrl } from '../../lib/content';
 import { t } from '../../i18n';
@@ -26,7 +27,7 @@ const stages = TIMELINE.map((stage) => ({
   <div class="blueprint">
     <div class="wrap page-top">
       <p class="kicker">{t('section.kicker')} {number}</p>
-      <h1>{section.title}</h1>
+      <h1 class="with-icon"><Icon name={section.id} />{section.title}</h1>
       <p class="lede">{section.blurb}</p>
     </div>
   </div>

@@ -1,5 +1,6 @@
 ---
 /** Single event pages, plus guide pages filed under the "events" section (e.g. fest recaps). */
+import Icon from '../../components/Icon.astro';
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Article from '../../layouts/Article.astro';
@@ -39,7 +40,7 @@ const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefine
         {props.entry.data.status !== 'published' && <span class="tag tag--draft">Draft</span>}
         {props.entry.data.cancelled && <span class="tag tag--solid">Cancelled</span>}
       </p>
-      <h1>{props.entry.data.title}</h1>
+      <h1 class="with-icon"><Icon name="events" />{props.entry.data.title}</h1>
       {props.entry.data.liveNote && <p class="live">{props.entry.data.liveNote}</p>}
       <dl class="facts">
         <dt>When</dt>

@@ -6,6 +6,7 @@
  */
 import Base from '../../layouts/Base.astro';
 import StageList from '../../components/StageList.astro';
+import Icon from '../../components/Icon.astro';
 import { getOfferings, getSubjects, subjectUrl } from '../../lib/content';
 import { CHOICES, isPageFor, sameCourse, summarise, type ListedCourse } from '../../lib/offerings';
 import { sectionById } from '../../config/sections';
@@ -80,7 +81,7 @@ const searchText = (...words: (string | undefined)[]) =>
   <div class="blueprint">
     <div class="wrap page-top">
       <p class="kicker"><a href="/academics/">{sectionById('academics')!.title}</a></p>
-      <h1>{t('subjects.title')}</h1>
+      <h1 class="with-icon" style="--dot: var(--c-subj)"><Icon name="subjects" />{t('subjects.title')}</h1>
       <p class="lede">{t('subjects.lede')}</p>
     </div>
   </div>
@@ -119,7 +120,7 @@ const searchText = (...words: (string | undefined)[]) =>
         </section>
       )}
     </div>
-    {SHOW_CONTRIBUTE && <p class="add" data-only="senior"><a class="btn" href="/contribute/">{t('experiences.add')}</a></p>}
+    {SHOW_CONTRIBUTE && <p class="add" data-only="senior"><a class="btn" href="/contribute/"><Icon name="experience" size={20} />{t('experiences.add')}</a></p>}
   </div>
 </Base>
 

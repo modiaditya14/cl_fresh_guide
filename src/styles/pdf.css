@@ -9,6 +9,8 @@
  * To change the size, change `size` below and the height of .cover and .back.
  * A6 has the same shape as A4 and A5, so it also prints enlarged without cropping.
  */
+/* The booklet keeps normal-width headings and its own corners, whatever the website does. */
+:root { --head-stretch: 100%; --radius: 14px; --radius-s: 8px; --pill: 999px; }
 @page {
   size: 105mm 148mm;
   margin: 10mm 8mm 11mm;

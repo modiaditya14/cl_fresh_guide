@@ -67,6 +67,8 @@ const { audience, title, lede } = Astro.props;
     background-repeat: no-repeat;
   }
   @media print { .home-top { background: none; } }
+  /* Dark mode has no wash, and an empty background lets the rings (layouts/Base.astro) show. */
+  :global(:root[data-theme='dark']) .home-top { background: none; }
 
   /* ---------- Masthead: kept short on purpose, so "This week" and the timeline sit high ---------- */
   .masthead { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding-block: var(--space-4) var(--space-5); }
@@ -79,7 +81,7 @@ const { audience, title, lede } = Astro.props;
     .masthead-photo { --ratio: 5 / 4; }
   }
   .hero-title {
-    font-size: clamp(2.2rem, 1.4rem + 3.4vw, 3.75rem); line-height: 1.08; letter-spacing: -0.03em;
+    font-size: clamp(2.2rem, 1.4rem + 3.4vw, 3.75rem); line-height: 1.08; letter-spacing: -0.01em;
     margin: 0 0 var(--space-3); max-width: 20ch;
   }
   .hero-lede { color: var(--muted); max-width: 34rem; margin: 0 0 var(--space-4); line-height: 1.55; }

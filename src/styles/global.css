@@ -1,10 +1,11 @@
 /*
  * Freshers Guide '27: base styles.
  *
- * The look: a campus blueprint. Pale blueprint paper (or, in dark mode, the deep blue
- * of a real blueprint), soft rounded cards, a drawing grid and building outlines, ONE
- * warm coral accent, firm ink rules, and small monospace labels like the notes on a drawing.
- * Headings and body text both use one clean sans (Instrument Sans).
+ * The look: a campus blueprint, kept quiet. Pale blueprint paper in light mode, deep navy in
+ * dark mode, ONE warm coral accent, small coloured dots that say what kind of thing something
+ * is, the site's own line icons (components/Icon.astro), and in dark mode two faint details: a
+ * ruler along the top and rings like the campus's ring roads. Headings are a narrow cut of
+ * the same sans as the body text (Instrument Sans).
  *
  * HOW TO CHANGE THE LOOK
  * Everything you are likely to change is in the "Design tokens" block just
@@ -19,8 +20,9 @@
  * Fonts are self-hosted (no Google Fonts request). The browser only downloads
  * the "latin" file, and the italic file only on pages that use italics.
  */
-@import '@fontsource-variable/instrument-sans/wght.css';
-@import '@fontsource-variable/instrument-sans/wght-italic.css';
+/* "standard" carries both weight and width, so headings can be set narrow. */
+@import '@fontsource-variable/instrument-sans/standard.css';
+@import '@fontsource-variable/instrument-sans/standard-italic.css';
 
 /* ========================================================================
    Design tokens
@@ -44,6 +46,13 @@
   /* The two colours of the wash behind the top of the home pages (components/HomeTop.astro). */
   --wash-warm: color-mix(in srgb, var(--accent) 12%, transparent);
   --wash-cool: color-mix(in srgb, var(--line-strong) 26%, transparent);
+  /* Kind colours, used only for small dots and the dot inside an icon. Never for text. */
+  --c-map: #2f6b4a;
+  --c-subj: #5b4b8a;
+  --c-cal: #8a5f10;         /* also: club and student events */
+  --c-official: #2c5c85;    /* official academic dates */
+  /* The edge of a tile that sits on --surface. Dark mode does without it. */
+  --tile-line: var(--line);
   /* The blueprint grid (see .blueprint). */
   --grid: color-mix(in srgb, var(--line) 80%, transparent);
   --grid-size: 3rem;
@@ -72,11 +81,14 @@
   --space-6: 4rem;
   --space-7: 6rem;
 
+  /* How narrow the headings are (100% is the normal width). */
+  --head-stretch: 80%;
+
   /* ---- Shape and layout ---- */
-  --radius: 14px;                                   /* cards and panels: soft */
-  --radius-s: 8px;                                  /* buttons, map popups, small boxes */
+  --radius: 8px;                                    /* cards and panels */
+  --radius-s: 6px;                                  /* buttons, map popups, small boxes */
   --radius-xs: 4px;                                 /* inline bits: code, labels */
-  --pill: 999px;                                    /* chips and tags */
+  --pill: 6px;                                      /* chips and tags */
   --rule: 1px solid var(--line);                    /* hairline */
   --rule-ink: 1px solid var(--line-strong);         /* a firmer line, for section breaks */
   --rule-firm: 2px solid var(--ink);                /* the heavy border line of a drawing: header, title block */
@@ -92,22 +104,32 @@
 
 }
 
-/* Dark mode is the same drawing as a real blueprint: deep blue, pale blue-white ink, a lighter coral. */
+/* Dark mode: deep navy, pale blue-white ink, one coral. Surfaces are told apart by shade, not by borders. */
 :root[data-theme='dark'] {
-  --bg: #112b4a;
-  --surface: #1a3858;
-  --ink: #e9f0f8;
-  --muted: #b0c3d8;
-  --line: #33557b;
-  --line-strong: #6189b4;
-  --accent: #f7a080;
-  --on-accent: #0f2540;     /* the accent is light here, so text on it is dark */
+  --bg: #091a33;
+  --surface: #11264a;
+  --ink: #e4f0fc;
+  --muted: #9fb9d6;
+  --line: #1f3b68;
+  --line-strong: #4a73a8;
+  --accent: #ec917a;
+  --on-accent: #220b05;     /* the accent is light here, so text on it is dark */
   --walk-line: #8c1a00;     /* looks wrong on purpose: the dark street map flips its colours, and this comes out pale coral */
-  --accent-wash: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  --accent-wash: color-mix(in srgb, var(--accent) 13%, var(--bg));
   --select-fill: color-mix(in srgb, var(--ink) 13%, var(--bg));
   --grid: color-mix(in srgb, var(--line) 62%, transparent);
+  --wash-warm: transparent;
+  --wash-cool: transparent;
+  --c-map: #85b898;
+  --c-subj: #b3a2d4;
+  --c-cal: #d3ad68;
+  --c-official: #8fb3d6;
+  --tile-line: transparent;
+  --rule-firm: 1px solid var(--line);
   color-scheme: dark;
 }
+/* In dark mode the rings (layouts/Base.astro) are the one background detail. */
+:root[data-theme='dark'] .blueprint::after { content: none; }
 
 /* ========================================================================
    Base
@@ -147,12 +169,13 @@ body {
 h1, h2, h3, h4 {
   font-family: var(--font-display);
   font-weight: 700;
+  font-stretch: var(--head-stretch);
   line-height: 1.1;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
   text-wrap: balance;
   margin: 1.6em 0 0.5em;
 }
-h1 { font-size: var(--text-2xl); font-weight: 700; letter-spacing: -0.04em; line-height: 1.04; margin: var(--space-2) 0 var(--space-3); }
+h1 { font-size: var(--text-2xl); font-weight: 700; letter-spacing: -0.015em; line-height: 1.04; margin: var(--space-2) 0 var(--space-3); }
 h2 { font-size: var(--text-xl); line-height: 1.12; }
 h3 { font-size: var(--text-lg); line-height: 1.2; }
 h4 { font-size: var(--text-md); line-height: 1.25; }
@@ -289,14 +312,28 @@ hr { border: 0; border-top: var(--rule); margin: var(--space-5) 0; }
  * A small picture before a link or button that leads to a map, the calendar or the subjects: add
  * class="i-map", "i-cal" or "i-subj". It takes the text's colour, and stays when a script changes the words.
  */
-.i-map { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20'/%3E%3C/svg%3E"); }
-.i-cal { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
+.i-map { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21.5c-4.5-4.8-7-8.3-7-11.5a7 7 0 0 1 14 0c0 3.2-2.5 6.7-7 11.5z'/%3E%3Ccircle cx='12' cy='10' r='2.5' fill='%23000' stroke='none'/%3E%3C/svg%3E"); }
+.i-cal { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3Ccircle cx='15.5' cy='15.5' r='1.9' fill='%23000' stroke='none'/%3E%3C/svg%3E"); }
 .i-subj { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20'/%3E%3C/svg%3E"); }
 .i-map::before, .i-cal::before, .i-subj::before {
   content: ''; display: inline-block; flex: none; width: 1.15em; height: 1.15em; margin-right: 0.4em; vertical-align: -0.2em;
   background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
 }
 .btn.i-map::before, .btn.i-cal::before, .btn.i-subj::before { margin-right: 0; } /* .btn spaces its own parts */
+
+/* The site's own icons (components/Icon.astro). */
+.ico { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ico-dot { fill: var(--dot, currentColor); stroke: none; }
+/* A page title with its icon. */
+.with-icon { display: flex; align-items: center; gap: 0.35em; }
+.with-icon .ico { width: 0.75em; height: 0.75em; color: var(--muted); }
+
+/* An icon at the start of a heading. */
+.h-icon .ico { display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.4em; vertical-align: -0.08em; color: var(--muted); }
+
+/* A small dot that says what kind of thing a line is about. Always next to words, never instead of them. */
+.dot { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.45rem; border-radius: 50%; background: var(--dot, var(--c-cal)); vertical-align: 0.06em; }
+.dot--official { --dot: var(--c-official); }
 
 /* Highlighter, for a word or two. <mark>...</mark> */
 mark { background: linear-gradient(transparent 55%, var(--accent-wash) 55%); color: inherit; padding: 0 0.1em; }
@@ -315,7 +352,7 @@ mark { background: linear-gradient(transparent 55%, var(--accent-wash) 55%); col
   transition: border-color 0.15s var(--ease);
 }
 .card:hover { color: inherit; border-color: var(--accent); }
-.card h3 { margin: 0.2rem 0 0.3rem; font-size: 1.25rem; }
+.card h3 { margin: 0.2rem 0 0.3rem; font-size: 1.35rem; }
 .card p { margin: 0; color: var(--muted); font-size: 1rem; line-height: 1.5; }
 .card-path { font: 500 0.7rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .card-foot {

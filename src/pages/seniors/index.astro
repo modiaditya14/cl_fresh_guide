@@ -8,6 +8,7 @@
  * renames the sign-in button, and asks the server whether to show "Add an event" to an event editor
  * while that switch is off. Signed-in freshers are sent home (layouts/Base.astro).
  */
+import Icon from '../../components/Icon.astro';
 import Base from '../../layouts/Base.astro';
 import HomeTop from '../../components/HomeTop.astro';
 import ToolCards from '../../components/ToolCards.astro';
@@ -26,10 +27,10 @@ const ctas = [
   ...(SHOW_CONTRIBUTE || SHOW_EVENT_ADD ? [] : [{ href: '/map/', label: t('home.ctaMap'), icon: 'i-map' }]),
 ];
 const tools = [
-  { href: '/subjects/', title: t('home.featureSubjects'), blurb: t('seniors.featureSubjectsBlurb'), icon: 'i-subj' },
-  { href: '/map/', title: t('home.featureMap'), blurb: t('seniors.featureMapBlurb'), icon: 'i-map' },
-  { href: '/events/', title: t('home.featureCalendar'), blurb: t('seniors.featureCalendarBlurb'), icon: 'i-cal' },
-];
+  { href: '/subjects/', title: t('home.featureSubjects'), blurb: t('seniors.featureSubjectsBlurb'), icon: 'subjects', dot: '--c-subj' },
+  { href: '/map/', title: t('home.featureMap'), blurb: t('seniors.featureMapBlurb'), icon: 'map', dot: '--c-map' },
+  { href: '/events/', title: t('home.featureCalendar'), blurb: t('seniors.featureCalendarBlurb'), icon: 'calendar', dot: '--c-cal' },
+] as const;
 // The courses a senior can write about, with how many experiences each already has.
 const listed = SHOW_CONTRIBUTE ? (await getSubjects()).filter((s) => s.data.listed) : [];
 const courses = await Promise.all(
@@ -54,16 +55,16 @@ const courses = await Promise.all(
   >
     <Fragment slot="ctas">
       {ctas.map((c, i) => (
-        <a class:list={['btn', 'icon' in c && c.icon, { 'btn--solid': i === 0 }]} href={c.href} data-signed-in={c.href === '/contribute/' ? t('experiences.add') : undefined} data-only={c.href === '/contribute/' || c.href === '/events/add/' ? 'senior' : undefined}><span>{c.label}</span>{i === 0 && <span aria-hidden="true">→</span>}</a>
+        <a class:list={['btn', 'icon' in c && c.icon, { 'btn--solid': i === 0 }]} href={c.href} data-signed-in={c.href === '/contribute/' ? t('experiences.add') : undefined} data-only={c.href === '/contribute/' || c.href === '/events/add/' ? 'senior' : undefined}>{c.href === '/contribute/' && <Fragment><i data-when="out"><Icon name="signin" size={20} /></i><i data-when="in"><Icon name="experience" size={20} /></i></Fragment>}{c.href === '/events/add/' && <Icon name="events" size={20} />}<span>{c.label}</span>{i === 0 && <span aria-hidden="true">→</span>}</a>
       ))}
-      {!SHOW_EVENT_ADD && <a class="btn" href="/events/add/" data-add-event data-only="senior" hidden>{t('addEvent.cta')}</a>}
+      {!SHOW_EVENT_ADD && <a class="btn" href="/events/add/" data-add-event data-only="senior" hidden><Icon name="events" size={20} />{t('addEvent.cta')}</a>}
     </Fragment>
 
     <ThisWeek row limit={4} />
 
     {SHOW_CONTRIBUTE && (
       <section aria-labelledby="courses-h" data-only="senior">
-        <h2 id="courses-h" class="block-title">{t('seniors.coursesTitle')}</h2>
+        <h2 id="courses-h" class="block-title h-icon"><Icon name="experience" />{t('seniors.coursesTitle')}</h2>
         <p class="block-sub">{t('seniors.coursesNote')}</p>
         <ul class="courses">
           {courses.map((c) => (
@@ -102,6 +103,7 @@ const courses = await Promise.all(
 </script>
 
 <style>
+  .btn i { display: inline-flex; }
   .courses { list-style: none; margin: 0 0 var(--space-3); padding: 0; border-bottom: var(--rule); }
   .courses li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-top: var(--rule); }
   .courses li > span { display: grid; line-height: 1.4; }

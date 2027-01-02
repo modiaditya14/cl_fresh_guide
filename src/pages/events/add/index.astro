@@ -3,6 +3,7 @@
  * Where clubs send in an event: paste the WhatsApp message and/or add the poster.
  * The page itself is static; /api/events (worker/events.ts) saves it until an editor approves it.
  */
+import Icon from '../../../components/Icon.astro';
 import Base from '../../../layouts/Base.astro';
 import { SITE } from '../../../config/site';
 import { t } from '../../../i18n';
@@ -17,7 +18,7 @@ const words = Object.fromEntries(
   <div class="blueprint">
     <div class="wrap page-top">
       <p class="kicker"><a class="i-cal" href="/events/">{t('nav.calendar')}</a></p>
-      <h1>{t('addEvent.title')}</h1>
+      <h1 class="with-icon"><Icon name="events" />{t('addEvent.title')}</h1>
       <p class="lede">{t('addEvent.intro')}</p>
     </div>
   </div>
@@ -33,7 +34,8 @@ const words = Object.fromEntries(
 
     <div data-state="out" hidden>
       <p>{t('addEvent.signInWhy')} {t('account.useAccount')}</p>
-      <p><a class="btn btn--solid" href="/api/auth/login?next=/events/add/">{t('account.signIn')}</a></p>
+      <p><a class="btn btn--solid" href="/api/auth/login?next=/events/add/"><Icon name="signin" />{t('account.signIn')}</a></p>
+      <p class="small muted">{t('account.note')}</p>
       <p class="small muted">{t('addEvent.privacy')} <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
     </div>
 

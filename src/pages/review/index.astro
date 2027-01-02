@@ -4,6 +4,7 @@
  * EVENT_EDITOR_EMAILS. Seniors' entries: approving gives a file to copy; admins (ADMIN_EMAILS) only.
  * Not linked for readers. The server checks who is asking, whoever opens the page.
  */
+import Icon from '../../components/Icon.astro';
 import Base from '../../layouts/Base.astro';
 import EventReview from '../../components/EventReview.astro';
 import { getCollection } from 'astro:content';
@@ -37,7 +38,8 @@ const fieldNames = { covers: t('review.covers'), mistakes: t('contribute.mistake
     <p class="box box--warn" data-error="signin" role="alert" hidden>{t('account.errorSignin')}</p>
 
     <div data-state="out" hidden>
-      <p><a class="btn btn--solid" href="/api/auth/login?next=/review/">{t('account.signIn')}</a></p>
+      <p><a class="btn btn--solid" href="/api/auth/login?next=/review/"><Icon name="signin" />{t('account.signIn')}</a></p>
+      <p class="small muted">{t('account.note')}</p>
     </div>
 
     <div data-state="in" hidden>

@@ -9,6 +9,7 @@
  */
 import { getEvents, getAcademicDates, eventUrl, isoDay } from '../lib/content';
 import { t } from '../i18n';
+import Icon from './Icon.astro';
 import { organiserKey, OFFICIAL } from '../lib/eventFilter';
 
 interface Props { place?: string; heading?: string; limit?: number; row?: boolean }
@@ -31,7 +32,7 @@ const items: Item[] = [
 ---
 <section class:list={['this-week', { 'this-week--row': row }]} data-limit={limit} data-next={row ? 4 : 3} aria-labelledby="tw-h">
   <div class="tw-head">
-    <h2 id="tw-h">{heading}</h2>
+    <h2 id="tw-h" class="h-icon"><Icon name="events" />{heading}</h2>
     <a href="/events/" class="tw-all i-cal">{t('events.all')} →</a>
   </div>
   <div class="tw-notes">
@@ -45,7 +46,7 @@ const items: Item[] = [
         <span class="tw-date"><time datetime={i.start}>{i.start.slice(8)}</time><span>{new Date(i.start).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' })}</span></span>
         <span class="tw-body">
           {i.href ? <a href={i.href}>{i.title}</a> : <strong>{i.title}</strong>}
-          <span class="small muted">{[i.when, i.where].filter(Boolean).join(' · ')}{i.cancelled && ' · Cancelled'}</span>
+          <span class="small muted"><i class:list={['dot', `dot--${i.kind}`]} aria-hidden="true"></i>{[i.when, i.where].filter(Boolean).join(' · ')}{i.cancelled && ' · Cancelled'}</span>
           {i.note && <span class="small live-note">{i.note}</span>}
         </span>
       </li>
@@ -101,15 +102,16 @@ const items: Item[] = [
   :global(.prose) .tw-head h2::before { content: none; }
   .tw-all { font-size: var(--text-sm); display: inline-flex; align-items: center; min-height: var(--tap); margin-block: -0.6rem; color: var(--muted); }
   .tw-all:hover { color: var(--ink); }
-  /* Each date is a soft card: the day is a big number with the month under it. */
-  .tw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
-  .tw-list li { display: flex; gap: var(--space-3); align-items: flex-start; padding: 0.9rem var(--space-3); background: var(--surface); border: var(--rule); border-radius: var(--radius); }
-  .tw-date { flex: none; width: 2.9rem; display: grid; justify-items: start; line-height: 1; padding-top: 0.1rem; }
-  .tw-date time { font: 700 1.9rem/1 var(--font-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-  .tw-date span { font: 500 0.65rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 0.3rem; }
+  /* One panel, with a hairline between the dates. The day is a big number with the month under it. */
+  .tw-list { list-style: none; margin: 0; padding: 0; display: grid; overflow: hidden; background: var(--surface); border: 1px solid var(--tile-line); border-radius: var(--radius); }
+  .tw-list:not(:has(li:not([hidden]))) { display: none; }
+  /* A half-pixel ring on each cell makes the hairlines, however many columns there are. */
+  .tw-list li { display: flex; gap: var(--space-3); align-items: center; padding: 0.8rem var(--space-3); box-shadow: 0 0 0 0.5px var(--line); }
+  .tw-date { flex: none; width: 2.75rem; display: grid; justify-items: center; line-height: 1; }
+  .tw-date time { font: 700 1.75rem/1 var(--font-display); font-stretch: var(--head-stretch); font-variant-numeric: tabular-nums; }
+  .tw-date span { font: 500 0.75rem/1 var(--font-body); color: var(--muted); margin-top: 0.25rem; }
   /* Today: the date turns into an accent chip, so it is the first thing you see. */
-  li.today { border-color: var(--accent); }
-  li.today .tw-date { background: var(--accent); color: var(--on-accent); padding: 0.35rem 0.5rem; border-radius: var(--radius-s); width: auto; min-width: 2.9rem; }
+  li.today .tw-date { background: var(--accent); color: var(--on-accent); padding: 0.4rem 0; border-radius: var(--radius-s); }
   li.today .tw-date span { color: inherit; }
   .tw-body { display: grid; gap: 0.15rem; min-width: 0; }
   .tw-body a, .tw-body strong { font-weight: 650; line-height: 1.3; color: var(--ink); text-decoration: none; }
@@ -120,23 +122,12 @@ const items: Item[] = [
   .tw-next { margin: 0 0 var(--space-2); }
   .tw-filtered { margin: 0 0 var(--space-2); }
 
-  /* ---------- `row` (home page): no boxes, just a rule above each date; side by side on wide screens ---------- */
+  /* ---------- `row` (home page): side by side on wider screens ---------- */
   .this-week--row .tw-head { margin-bottom: var(--space-2); }
-  .this-week--row .tw-list { gap: var(--space-3) var(--space-4); }
-  .this-week--row .tw-list li { padding: var(--space-3) 0 0; background: none; border: 0; border-top: var(--rule); border-radius: 0; }
-  .this-week--row .tw-list li.today { border-top: 2px solid var(--accent); }
   .this-week--row .tw-notes { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; }
   .this-week--row .tw-notes p { font-size: 1rem; }
   @media (max-width: 63.99rem) { .wide-only { display: none !important; } }
-  @media (min-width: 40rem) {
-    /* tablets: as many cards side by side as fit */
-    .this-week--row .tw-list { grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); }
-    .this-week--row .tw-list li { flex-direction: column; gap: 0.6rem; }
-    .this-week--row .tw-date { width: auto; display: flex; align-items: baseline; gap: 0.5rem; padding-top: 0; }
-    .this-week--row li.today .tw-date { padding: 0.3rem 0.6rem; }
-    .this-week--row .tw-date time { font-size: 1.9rem; font-variant-numeric: normal; }
-    .this-week--row .tw-date span { font-size: 0.75rem; margin-top: 0; }
-  }
-  /* wide screens: always four equal columns, so a quiet week doesn't stretch one card across the page */
+  @media (min-width: 40rem) { .this-week--row .tw-list { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); } }
+  /* wide screens: always four equal columns, so a quiet week doesn't stretch one date across the page */
   @media (min-width: 64rem) { .this-week--row .tw-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>

@@ -1,0 +1,46 @@
+---
+/**
+ * The site's own icons. All are drawn on a 24 x 24 grid with the same line, and most carry
+ * one small solid dot. The dot takes the colour in --dot (a kind colour from global.css,
+ * such as --c-map); without one it is the same colour as the lines.
+ *
+ * To add an icon, add a line to ICONS. Section icons are named after the section's id in
+ * config/sections.ts, and place icons after the place's category.
+ */
+const dot = (x: number, y: number, r = 1.9) => `<circle class="ico-dot" cx="${x}" cy="${y}" r="${r}"/>`;
+
+const ICONS = {
+  // the three tools
+  map: `<path d="M12 21.5c-4.500-4.800-7-8.300-7-11.500a7 7 0 0 1 14 0c0 3.200-2.500 6.700-7 11.500z"/>${dot(12, 10, 2.500)}`,
+  calendar: `<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>${dot(15.5, 15.5)}`,
+  subjects: `<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/>`,
+  // the guide's sections
+  campus: `<path d="M3 20h18M6 20v-8h3V8l3-5 3 5v4h3v8"/>${dot(12, 11.5)}`,
+  academics: `<path d="M2.5 9 12 4.5 21.5 9 12 13.5zM6.5 11.2V16c3 2.5 8 2.5 11 0v-4.8M21.5 9v4.5"/>${dot(21.5, 16, 1.7)}`,
+  hostel: `<path d="M3 5.5V19M3 15h18v4M21 15v-2.5a3 3 0 0 0-3-3h-7V15"/>${dot(6.9, 11.2)}`,
+  clubs: `<circle cx="9" cy="8.5" r="3"/><path d="M3 20c.6-3.8 3-5.5 6-5.5s5.4 1.7 6 5.5M15.5 14.5c2.8-.2 4.9 1.4 5.5 4.5"/>${dot(16.5, 8.5, 2.1)}`,
+  events: `<path d="M6 21V3.500M6 4.500h13L15.500 9l3.500 4.500H6"/>`,
+  'cse-roadmap': `<path d="M6.7 18.5H15a3.25 3.25 0 0 0 0-6.5H9a3.25 3.25 0 0 1 0-6.5h6.500"/><circle cx="4.8" cy="18.5" r="1.9"/>${dot(18.8, 5.5, 2.1)}`,
+  safety: `<path d="m12 3 7.5 3v5.5c0 4.700-3 8-7.500 9.5-4.5-1.5-7.5-4.800-7.500-9.5V6z"/>${dot(12, 11.5)}`,
+  money: `<path d="M4 7.5v11.500h16.500V9.500H5.500A1.500 1.500 0 0 1 4 7.500 2.5 2.5 0 0 1 6.5 5H17v4.500"/>${dot(16.5, 14.25)}`,
+  // people and pages
+  seniors: `<path d="M5.500 6.500 12 3.500l6.500 3L12 9.500zM18.500 6.500V10M8.800 8.200v1.300a3.200 3.200 0 0 0 6.400 0V8.200M4.500 20.500c.9-4 3.800-6 7.500-6s6.600 2 7.500 6"/>`,
+  about: `<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500"/>${dot(12, 7.800, 1.3)}`,
+  // doing things
+  signin: `<path d="M13.500 4H19v16h-5.500M4 12h11M11 8l4 4-4 4"/>`,
+  experience: `<path d="M4 5h16v11.500h-9L6 20.500v-4H4zM8 9.300h8M8 12.500h5"/>`,
+  // place categories (the academic one reuses "academics")
+  food: `<path d="M3.5 11.500h17a8.500 8.500 0 0 1-17 0zM8.500 20.500h7M9.500 8.500c-1-1.500 1-2.500 0-4"/>${dot(15, 7)}`,
+  sports: `<circle cx="12" cy="12" r="8.500"/><path d="M6 6c3.200 3.300 3.200 8.700 0 12M18 6c-3.200 3.300-3.200 8.700 0 12"/>${dot(12, 12, 1.7)}`,
+  health: `<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/>`,
+  admin: `<path d="M3 9.500 12 4l9 5.500zM5.500 10v8M9.800 10v8M14.200 10v8M18.500 10v8M3 20.500h18"/>${dot(12, 7.300, 1.2)}`,
+  shop: `<path d="M5 8.500h14l-1 12H6zM9 11V7a3 3 0 0 1 6 0v4"/>${dot(12, 15.5)}`,
+  landmark: `<path d="M4 20V11a8 8 0 0 1 16 0v9M9 20v-6a3 3 0 0 1 6 0v6M2.500 20h19"/>${dot(12, 7)}`,
+  transport: `<rect x="4.500" y="4" width="15" height="13.500" rx="2.5"/><path d="M4.500 11.500h15M7.500 17.500V20M16.500 17.500V20"/>${dot(8.3, 14.5, 1.2)}${dot(15.7, 14.5, 1.2)}`,
+};
+
+export type IconName = keyof typeof ICONS;
+interface Props { name: IconName; size?: number }
+const { name, size = 22 } = Astro.props;
+---
+<svg class="ico" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false" set:html={ICONS[name]} />

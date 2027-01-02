@@ -3,6 +3,7 @@
 import Base from '../../layouts/Base.astro';
 import { getEvents, getPlaces, getAcademicDates, getGuidePages, eventUrl, guideUrl, isoDay, splitId, formatDate, TZ } from '../../lib/content';
 import { t } from '../../i18n';
+import Icon from '../../components/Icon.astro';
 import { SHOW_EVENT_ADD } from '../../config/site';
 import { organiserKey, OFFICIAL } from '../../lib/eventFilter';
 
@@ -56,7 +57,7 @@ const weekdays = (start: string, end: string) =>
 <Base title="First-year calendar" description="Official academic dates and club events for first-years at IIT (BHU), in one calendar.">
   <div class="blueprint">
     <div class="wrap cal page-top">
-      <h1>First-year calendar</h1>
+      <h1 class="with-icon" style="--dot: var(--c-cal)"><Icon name="calendar" />First-year calendar</h1>
       <p class="lede">Official academic dates and club events in one list. <a class="i-cal" href="/events.ics">Add it to your phone's calendar</a> and it stays up to date.</p>
     </div>
   </div>
@@ -69,8 +70,8 @@ const weekdays = (start: string, end: string) =>
       <p class="small" data-offline role="status" hidden>{t('calendar.offline')}</p>
       <p class="small muted">{t('calendar.phoneRefresh')}</p>
       <p class="legend small">
-        <span class="key"><span class="bar bar--event" aria-hidden="true"></span>Club or student event</span>
-        <span class="key"><span class="bar bar--official" aria-hidden="true"></span>Official date (always check the source)</span>
+        <span class="key"><i class="dot" aria-hidden="true"></i>Club or student event</span>
+        <span class="key"><i class="dot dot--official" aria-hidden="true"></i>Official date (always check the source)</span>
       </p>
       <label class="show-past"><input type="checkbox" id="show-past" /> Show past dates</label>
       {choices.length > 0 && (
@@ -109,6 +110,7 @@ const weekdays = (start: string, end: string) =>
                   {r.draft && <span class="tag tag--draft">Draft</span>}
                 </span>
                 <span class="small muted">
+                  <i class:list={['dot', `dot--${r.kind}`]} aria-hidden="true"></i>
                   {r.kind === 'event' ? [r.time, r.where, r.org].filter(Boolean).join(' · ') : <>Official · <a href={r.source} rel="noopener">source</a></>}
                   {r.cancelled && ' · Cancelled'}
                   {r.mapSlug && <> · <a class="i-map" href={`/map/#${r.mapSlug}`}>{t('map.eventsShowOnMap')}<span class="visually-hidden">: {r.title}</span></a></>}
@@ -129,7 +131,7 @@ const weekdays = (start: string, end: string) =>
       </section>
     )}
     {SHOW_EVENT_ADD ? (
-      <p class="add-event" data-only="senior"><span>{t('addEvent.ask')}</span> <a class="btn" href="/events/add/">{t('addEvent.cta')}</a></p>
+      <p class="add-event" data-only="senior"><span>{t('addEvent.ask')}</span> <a class="btn" href="/events/add/"><Icon name="events" size={20} />{t('addEvent.cta')}</a></p>
     ) : (
       <p class="small muted" data-only="senior">Club running an event for first-years? Ask the events editor for the submission form.</p>
     )}
@@ -203,11 +205,8 @@ const weekdays = (start: string, end: string) =>
   .cal { max-width: 52rem; }
   .controls { display: grid; gap: var(--space-1); margin: 0 0 var(--space-4); }
   .legend { display: flex; align-items: center; gap: 0.25rem var(--space-4); flex-wrap: wrap; color: var(--muted); margin: 0; }
-  /* Each legend item keeps its marker and its words together. The markers match the rules on the left of each row. */
-  .key { display: inline-flex; align-items: center; gap: 0.5rem; }
-  .bar { display: inline-block; width: 0; height: 1.1rem; }
-  .bar--event { border-left: 3px solid var(--accent); }
-  .bar--official { border-left: 3px dashed var(--muted); }
+  /* Each legend item keeps its dot and its words together. The dots match the ones on each row. */
+  .key { display: inline-flex; align-items: center; }
   .show-past { display: inline-flex; gap: 0.6rem; align-items: center; min-height: var(--tap); color: var(--ink); font-size: 0.95rem; cursor: pointer; }
   .show-past input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
 
@@ -230,10 +229,9 @@ const weekdays = (start: string, end: string) =>
     background: var(--bg); border-top: var(--rule-ink); font-size: var(--text-lg);
   }
   .rows { list-style: none; margin: 0; padding: 0; }
-  .row { display: grid; grid-template-columns: 6.25rem minmax(0, 1fr); gap: var(--space-3); padding: 0.9rem 0 0.9rem 0; border-top: var(--rule); }
-  .when { display: grid; align-content: start; justify-items: start; gap: 0.3rem; padding-left: var(--space-3); border-left: 3px solid var(--accent); }
-  .row.official .when { border-left-style: dashed; border-left-color: var(--muted); }
-  .when-day { font: 700 1.45rem/1.05 var(--font-display); letter-spacing: -0.04em; }
+  .row { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: var(--space-3); padding: 0.9rem 0 0.9rem 0; border-top: var(--rule); }
+  .when { display: grid; align-content: start; justify-items: start; gap: 0.3rem; }
+  .when-day { font: 700 1.6rem/1.05 var(--font-display); font-stretch: var(--head-stretch); }
   .when-wk { font: 500 0.68rem/1 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
   .what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem var(--space-2); min-width: 0; }
   .what > a, .what > strong { font-weight: 650; line-height: 1.3; color: var(--ink); text-decoration: none; }

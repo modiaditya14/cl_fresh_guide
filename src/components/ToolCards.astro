@@ -1,19 +1,24 @@
 ---
-/** The "Keep these handy" cards on the two home pages. */
+/**
+ * The "Keep these handy" tiles on the two home pages. Three across at every width: on a
+ * phone just the icon and the name, on wider screens the line of explanation too.
+ */
+import Icon, { type IconName } from './Icon.astro';
 import { t } from '../i18n';
 
 interface Props {
-  tools: { href: string; title: string; blurb: string; icon?: string }[];
+  tools: readonly { href: string; title: string; blurb: string; icon: IconName; dot: string }[];
 }
 const { tools } = Astro.props;
 ---
 <section class="tools" aria-labelledby="tools-h">
-  <h2 id="tools-h" class="rail-title">{t('home.toolsLabel')}</h2>
+  <h2 id="tools-h" class="block-title">{t('home.toolsLabel')}</h2>
   <ul>
     {tools.map((f) => (
       <li>
-        <a class="tool" href={f.href}>
-          <span class:list={['tool-title', f.icon]}>{f.title} <span class="tool-arrow" aria-hidden="true">→</span></span>
+        <a class="tool" href={f.href} style={`--dot: var(${f.dot})`}>
+          <Icon name={f.icon} size={30} />
+          <span class="tool-title">{f.title}</span>
           <span class="tool-blurb">{f.blurb}</span>
         </a>
       </li>
@@ -22,12 +27,22 @@ const { tools } = Astro.props;
 </section>
 
 <style>
-  .tools ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2) var(--space-4); }
-  @media (min-width: 48rem) { .tools ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  .tool { height: 100%; align-content: start; display: grid; gap: 0.2rem; padding: var(--space-3); text-decoration: none; color: var(--ink); background: var(--surface); border: var(--rule); border-radius: var(--radius); transition: border-color 0.15s var(--ease); }
+  .tools .block-title { margin-bottom: var(--space-3); }
+  .tools ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+  .tool {
+    height: 100%; display: grid; align-content: start; justify-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-2);
+    text-align: center; text-decoration: none; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--tile-line); border-radius: var(--radius); transition: border-color 0.15s var(--ease);
+  }
   .tool:hover { border-color: var(--accent); }
-  .tool-title { font: 700 1.15rem/1.2 var(--font-display); letter-spacing: -0.02em; }
-  .tool-arrow { color: var(--accent); display: inline-block; transition: transform 0.2s var(--ease); }
-  .tool:hover .tool-arrow { transform: translateX(4px); }
-  .tool-blurb { color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
+  .tool-title { font: 650 var(--text-sm)/1.25 var(--font-body); }
+  /* On a phone the explanation is hidden from the eye, but a screen reader still reads it. */
+  .tool-blurb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tool { position: relative; }
+  @media (min-width: 48rem) {
+    .tools ul { gap: var(--space-3); }
+    .tool { justify-items: start; text-align: left; padding: var(--space-3); }
+    .tool-title { font: 700 1.3rem/1.2 var(--font-display); font-stretch: var(--head-stretch); }
+    .tool-blurb { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
+  }
 </style>

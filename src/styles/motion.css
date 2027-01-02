@@ -1,0 +1,66 @@
+/*
+ * Extra animation for computers that can spare it.
+ *
+ * Everything here needs <html data-fx>, which the small script in layouts/Base.astro sets
+ * only on a wide screen with a mouse and 8 or more processor cores, for a reader who has
+ * not asked for less motion. Phones never get it, so keep anything essential out of here.
+ * Keep each movement short and small: this is a site people open often.
+ *
+ * To switch it all off, remove the data-fx lines from Base.astro.
+ */
+
+/* ---------- Opening things: the menu, the account and "Add" boxes, the calendar's filter ---------- */
+:root[data-fx] .menu[open] .menu-panel { animation: fx-drop 0.22s var(--ease) both; }
+/* The menu's entries follow the sheet, one just after another. */
+:root[data-fx] .menu[open] .menu-panel li { animation: fx-rise 0.28s var(--ease) both; }
+:root[data-fx] .menu[open] li:nth-child(2) { animation-delay: 25ms; }
+:root[data-fx] .menu[open] li:nth-child(3) { animation-delay: 50ms; }
+:root[data-fx] .menu[open] li:nth-child(4) { animation-delay: 75ms; }
+:root[data-fx] .menu[open] li:nth-child(5) { animation-delay: 100ms; }
+:root[data-fx] .menu[open] li:nth-child(6) { animation-delay: 125ms; }
+:root[data-fx] .menu[open] li:nth-child(n + 7) { animation-delay: 150ms; }
+:root[data-fx] :is(.me, .add)[open] .me-panel { transform-origin: top right; animation: fx-pop 0.16s var(--ease) both; }
+:root[data-fx] .filter[open] > :not(summary) { animation: fx-rise 0.22s var(--ease) both; }
+/* The menu button's three lines turn a quarter while the menu is open. */
+:root[data-fx] .menu > summary .icon { transition: transform 0.22s var(--ease); }
+:root[data-fx] .menu[open] > summary .icon { transform: rotate(90deg); }
+
+/* ---------- Pointing at things ---------- */
+:root[data-fx] :is(.tool, .card, .btn) { transition: transform 0.18s var(--ease), border-color 0.15s var(--ease), filter 0.15s var(--ease); }
+:root[data-fx] :is(.tool, .card):hover { transform: translateY(-3px); }
+:root[data-fx] .btn:active { transform: translateY(1px); }
+:root[data-fx] :is(.tool, .quick-nav a, .index-list a, .plan-chips a) .ico { transition: transform 0.2s var(--ease); }
+:root[data-fx] :is(.tool, .quick-nav a, .index-list a, .plan-chips a):hover .ico { transform: translateY(-2px); }
+
+/* ---------- Scrolling ---------- */
+:root[data-fx] { scroll-behavior: smooth; }
+
+/* Browsers that can tie an animation to scrolling do the rest. Others just show the page. */
+@supports (animation-timeline: view()) {
+  /* Blocks rise into place as they come up from the bottom of the window. */
+  :root[data-fx] :is(.home-grid > section, .plan, .index, .stages:not(.stages--across) > .stage, .prose > :is(h2, table, blockquote)) {
+    animation: fx-rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0px entry 160px;
+  }
+  /* A coral line under the header measures how far down the page you are. */
+  :root[data-fx] .site-header::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+    background: var(--accent); transform-origin: left;
+    animation: fx-measure linear both;
+    animation-timeline: scroll(root);
+  }
+  /* The rings turn a little as you scroll. */
+  :root[data-fx] .page-rings svg {
+    animation: fx-turn linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+@keyframes fx-drop { from { opacity: 0; transform: translateY(-0.6rem); } }
+@keyframes fx-rise { from { opacity: 0; transform: translateY(0.9rem); } }
+@keyframes fx-pop { from { opacity: 0; transform: scale(0.94); } }
+@keyframes fx-measure { from { transform: scaleX(0); } }
+@keyframes fx-turn { to { transform: rotate(60deg); } }
+
+@media print { :root[data-fx] * { animation: none !important; } }
