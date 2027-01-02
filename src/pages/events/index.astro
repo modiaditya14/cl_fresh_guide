@@ -1,14 +1,16 @@
 ---
 /** First-year calendar: club events + official academic dates, by month. */
 import Base from '../../layouts/Base.astro';
-import { getEvents, getPlaces, getAcademicDates, getGuidePages, eventUrl, guideUrl, isoDay, splitId, formatDate, TZ } from '../../lib/content';
+import { getAllEvents, getPlaces, getAcademicDates, getGuidePages, guideUrl, isoDay, splitId, formatDate, TZ } from '../../lib/content';
+import LiveEventsData from '../../components/LiveEventsData.astro';
+import { dayNumbers, weekdays, monthLabel } from '../../lib/eventText';
 import { t } from '../../i18n';
 import Icon from '../../components/Icon.astro';
 import { SHOW_EVENT_ADD } from '../../config/site';
 import { organiserKey, OFFICIAL, filterData, officialData, clubGroup, groupKey } from '../../lib/eventFilter';
 import { CLUB_GROUPS } from '../../config/clubs';
 
-const events = await getEvents();
+const events = await getAllEvents();
 // When this list was made. The site is rebuilt whenever an event changes.
 const listedAt = formatDate(new Date(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TZ });
 const official = await getAcademicDates();
@@ -16,13 +18,13 @@ const guidePages = (await getGuidePages()).filter((p) => p.data.section === 'eve
 // Places with a page, so an event can link to its spot on the map.
 const placeSlugs = new Map((await getPlaces()).map((p) => [p.id, splitId(p.id).slug]));
 
-type Row = { start: string; end: string; title: string; href?: string; time?: string; where?: string; org?: string; openToAll?: boolean; kind: 'event' | 'official'; officialKind?: string; source?: string; cancelled?: boolean; draft?: boolean; mapSlug?: string };
+type Row = { start: string; end: string; title: string; href?: string; time?: string; where?: string; org?: string; openToAll?: boolean; kind: 'event' | 'official'; officialKind?: string; source?: string; cancelled?: boolean; draft?: boolean; mapSlug?: string; live?: boolean; fileId?: string };
 const unsorted: Row[] = [
   ...events.map((e): Row => ({
-    start: isoDay(e.data.date), end: isoDay(e.data.endDate ?? e.data.date), title: e.data.title, href: eventUrl(e),
-    time: e.data.endTime ? `${e.data.startTime}–${e.data.endTime}` : e.data.startTime, where: e.data.venue, org: e.data.organiser, openToAll: e.data.openToAll,
-    kind: 'event' as const, cancelled: e.data.cancelled, draft: e.data.status !== 'published',
-    mapSlug: placeSlugs.get(e.data.place?.id ?? ''),
+    start: isoDay(e.date), end: isoDay(e.endDate ?? e.date), title: e.title, href: e.url,
+    time: e.endTime ? `${e.startTime}–${e.endTime}` : e.startTime, where: e.venue, org: e.organiser, openToAll: e.openToAll,
+    kind: 'event' as const, cancelled: e.cancelled, draft: e.draft,
+    mapSlug: placeSlugs.get(e.place ?? ''), live: e.live, fileId: e.live ? undefined : e.id,
   })),
   ...official.map((d): Row => ({
     start: isoDay(d.data.date), end: isoDay(d.data.endDate ?? d.data.date), title: d.data.title,
@@ -33,7 +35,7 @@ const rows = unsorted.sort((a, b) => a.start.localeCompare(b.start) || (a.time ?
 
 // One choice per club that has an event here, grouped as in src/config/clubs.ts (A to Z in each
 // group), plus the official dates.
-const clubs = new Map(events.map((e) => [organiserKey(e.data.organiser), e.data.organiser.trim()]));
+const clubs = new Map(events.map((e) => [organiserKey(e.organiser), e.organiser.trim()]));
 const groups = CLUB_GROUPS
   .map((id) => {
     const label = t(`clubs.group.${id}`);
@@ -48,17 +50,12 @@ for (const r of rows) {
   const key = r.start.slice(0, 7);
   months.set(key, [...(months.get(key) ?? []), r]);
 }
-const monthLabel = (key: string) => new Date(`${key}-01`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const part = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleDateString('en-IN', { ...opts, timeZone: 'UTC' });
-/** The big number(s) in the date column: "23", or "15–17" for a range. */
-const dayNumbers = (start: string, end: string) => {
-  if (end === start) return part(start, { day: 'numeric' });
-  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
-  return `${part(start, { day: 'numeric' })}–${part(end, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'short' })}`;
+// For rows the reader's phone draws from the newest list: wording, and which places have a page.
+const liveText = {
+  openToAll: t('events.openToAll'), cancelled: 'Cancelled', showOnMap: t('map.eventsShowOnMap'),
+  stale: t('calendar.liveStale'), checked: t('calendar.liveChecked'),
 };
-/** The small line under it: "Wed", or "Fri–Sun". */
-const weekdays = (start: string, end: string) =>
-  end === start ? part(start, { weekday: 'short' }) : `${part(start, { weekday: 'short' })}–${part(end, { weekday: 'short' })}`;
+const placesWithPages = Object.fromEntries(placeSlugs);
 ---
 <Base title="First-year calendar" description="Official academic dates and club events for first-years at IIT (BHU), in one calendar.">
   <div class="blueprint">
@@ -71,7 +68,7 @@ const weekdays = (start: string, end: string) =>
     <div class="controls">
       <p class="refresh">
         <button type="button" class="btn" data-refresh hidden>{t('calendar.refresh')}</button>
-        <span class="small muted">{t('calendar.listedAt').replace('{when}', listedAt)}</span>
+        <span class="small muted" data-listed>{t('calendar.listedAt').replace('{when}', listedAt)}</span>
       </p>
       <p class="small" data-offline role="status" hidden>{t('calendar.offline')}</p>
       <p class="small muted">{t('calendar.phoneRefresh')}</p>
@@ -113,14 +110,16 @@ const weekdays = (start: string, end: string) =>
       )}
     </div>
 
-    {months.size === 0 && <p class="muted">No dates added yet.</p>}
+    <LiveEventsData />
+    <div data-cal data-text={JSON.stringify(liveText)} data-places={JSON.stringify(placesWithPages)} hidden></div>
+    {months.size === 0 && <p class="muted" data-no-dates>No dates added yet.</p>}
     <p class="all-hidden muted" hidden>{t('filter.allHidden')}</p>
     {[...months].map(([key, list]) => (
       <section class="month" data-month={key}>
         <h2>{monthLabel(key)}</h2>
         <ol class="rows">
           {list.map((r) => (
-            <li class:list={['row', r.kind, { cancelled: r.cancelled }]} data-start={r.start} data-end={r.end} {...(r.kind === 'official' ? officialData : filterData(r.org!, r.openToAll))}>
+            <li class:list={['row', r.kind, { cancelled: r.cancelled }]} data-start={r.start} data-end={r.end} data-time={r.time ?? ''} data-live={r.live ? '' : undefined} data-file={r.fileId} {...(r.kind === 'official' ? officialData : filterData(r.org!, r.openToAll))}>
               <span class="when">
                 <span class="when-day">{dayNumbers(r.start, r.end)}</span>
                 <span class="when-wk">{weekdays(r.start, r.end)}</span>
@@ -163,19 +162,26 @@ const weekdays = (start: string, end: string) =>
 
 <script>
   import { weekWindow, isThisWeek, isToday } from '../../lib/week';
-  import { withHiddenKeys, saveHiddenKeys, isHidden, groupKey, ALL_GROUP_KEYS, OFFICIAL } from '../../lib/eventFilter';
+  import { withHiddenKeys, saveHiddenKeys, isHidden, groupKey, ALL_GROUP_KEYS, OFFICIAL, organiserKey, clubGroup } from '../../lib/eventFilter';
+  import { withLiveEvents, scopeLike } from '../../lib/liveEvents';
+  import { liveEventUrl, type PublicEvent } from '../../lib/eventList';
+  import { dayNumbers, weekdays, monthLabel, timeRange } from '../../lib/eventText';
 
   const week = weekWindow();
   const box = document.getElementById('show-past') as HTMLInputElement;
-  const rows = document.querySelectorAll<HTMLElement>('.row');
+  // Rows can be added and removed below (events from the database), so always look them up again.
+  const allRows = () => document.querySelectorAll<HTMLElement>('.row');
 
   // Mark what is on today and what is coming up this week, so you can find it at a glance.
-  rows.forEach((r) => {
+  const markRows = () => allRows().forEach((r) => {
     const start = r.dataset.start!, end = r.dataset.end!;
     const label = r.querySelector<HTMLElement>('.now')!;
+    r.classList.remove('is-today', 'is-week');
+    label.hidden = true;
     if (isToday(start, end, week)) { r.classList.add('is-today'); label.textContent = 'Today'; label.hidden = false; }
     else if (isThisWeek(start, end, week)) { r.classList.add('is-week'); label.textContent = 'This week'; label.hidden = false; }
   });
+  markRows();
 
   const filter = document.querySelector<HTMLDetailsElement>('.filter');
   // One per club, plus the official dates.
@@ -188,7 +194,7 @@ const weekdays = (start: string, end: string) =>
 
   const apply = () => {
     let filteredOut = 0;
-    rows.forEach((r) => {
+    allRows().forEach((r) => {
       const past = !box.checked && r.dataset.end! < week.today;
       const off = isHidden(hidden, r.dataset);
       r.hidden = past || off;
@@ -263,6 +269,90 @@ const weekdays = (start: string, end: string) =>
   // The choices only work with scripts on, so they start hidden.
   if (filter) filter.hidden = false;
   withHiddenKeys((saved) => { hidden = saved; apply(); });
+
+  /* ---------- Events from the database: the newest list ---------- */
+
+  const cal = document.querySelector<HTMLElement>('[data-cal]')!;
+  const liveText = JSON.parse(cal.dataset.text!) as Record<'openToAll' | 'cancelled' | 'showOnMap' | 'stale' | 'checked', string>;
+  const placesWithPages = JSON.parse(cal.dataset.places!) as Record<string, string>;
+  const make = (tag: string, text = '', className = '') => {
+    const el = document.createElement(tag);
+    if (text) el.textContent = text;
+    if (className) el.className = className;
+    return el;
+  };
+
+  /** One row, the same as the ones the build makes above. Text only, never HTML. */
+  function rowFor(e: PublicEvent) {
+    const start = e.date, end = e.endDate ?? e.date;
+    const row = make('li', '', `row event${e.cancelled ? ' cancelled' : ''}`);
+    Object.assign(row.dataset, { start, end, time: timeRange(e), live: '', org: organiserKey(e.organiser), group: clubGroup(e.organiser) });
+    if (e.openToAll) row.dataset.open = '';
+    const when = make('span', '', 'when');
+    when.append(make('span', dayNumbers(start, end), 'when-day'), make('span', weekdays(start, end), 'when-wk'));
+    const what = make('span', '', 'what');
+    const link = make('a', e.title) as HTMLAnchorElement;
+    link.href = liveEventUrl(e.id);
+    const flags = make('span', '', 'flags');
+    const now = make('span', '', 'tag tag--solid now');
+    now.hidden = true;
+    flags.append(now);
+    if (e.openToAll) flags.append(make('span', liveText.openToAll, 'tag'));
+    const facts = make('span', '', 'small muted');
+    facts.append(make('i', '', 'dot dot--event'), [timeRange(e), e.venue, e.organiser].join(' · '));
+    if (e.cancelled) facts.append(` · ${liveText.cancelled}`);
+    const slug = e.place && placesWithPages[e.place];
+    if (slug) {
+      const map = make('a', liveText.showOnMap, 'i-map') as HTMLAnchorElement;
+      map.href = `/map/#${slug}`;
+      map.append(make('span', `: ${e.title}`, 'visually-hidden'));
+      facts.append(' · ', map);
+    }
+    what.append(link, flags, facts);
+    row.append(when, what);
+    return row;
+  }
+
+  /** The month's section, made in the right place if it isn't there yet. */
+  function monthFor(key: string) {
+    const found = document.querySelector<HTMLElement>(`.month[data-month="${key}"]`);
+    if (found) return found.querySelector('.rows')!;
+    const section = make('section', '', 'month');
+    section.dataset.month = key;
+    section.append(make('h2', monthLabel(key)), make('ol', '', 'rows'));
+    // Styled like the build's own months: any element of this page carries the mark.
+    scopeLike(section, cal);
+    const months = [...document.querySelectorAll<HTMLElement>('.month')];
+    const later = months.find((m) => m.dataset.month! > key);
+    if (later) later.before(section);
+    else if (months.length) months[months.length - 1].after(section);
+    else document.querySelector('.all-hidden')!.after(section);
+    return section.querySelector('.rows')!;
+  }
+
+  const listed = document.querySelector<HTMLElement>('[data-listed]')!;
+  withLiveEvents((list, state) => {
+    // Take out what the last list drew, and event files a newer version has replaced.
+    document.querySelectorAll('.row[data-live]').forEach((r) => r.remove());
+    list.replaced.forEach((id) => document.querySelectorAll(`.row[data-file="${CSS.escape(id)}"]`).forEach((r) => r.remove()));
+    for (const e of list.events) {
+      const rows = monthFor(e.date.slice(0, 7));
+      const row = scopeLike(rowFor(e), rows);
+      const after = [...rows.children].find((r) => {
+        const other = r as HTMLElement;
+        return other.dataset.start! > e.date || (other.dataset.start === e.date && (other.dataset.time ?? '') > row.dataset.time!);
+      });
+      rows.insertBefore(row, after ?? null);
+    }
+    document.querySelectorAll<HTMLElement>('.month').forEach((m) => { if (!m.querySelector('.row')) m.remove(); });
+    document.querySelector<HTMLElement>('[data-no-dates]')?.toggleAttribute('hidden', !!document.querySelector('.row'));
+    if (list.at && (state.checked || state.offline)) {
+      const when = new Date(list.at * 1000).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' });
+      listed.textContent = (state.offline ? liveText.stale : liveText.checked).replace('{when}', when);
+    }
+    markRows();
+    apply();
+  });
 </script>
 
 <style>

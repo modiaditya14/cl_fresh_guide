@@ -5,7 +5,8 @@
  * MapLibre is loaded only on this page.
  */
 import Base from '../../layouts/Base.astro';
-import { getPlaces, getEvents, placeUrl, eventUrl, splitId, formatDate, isoDay, isWritten } from '../../lib/content';
+import { getPlaces, getAllEvents, placeUrl, splitId, formatDate, isoDay, isWritten } from '../../lib/content';
+import LiveEventsData from '../../components/LiveEventsData.astro';
 import ui from '../../i18n/en.json';
 import { SITE } from '../../config/site';
 import WalkPanel from '../../components/WalkPanel.astro';
@@ -22,7 +23,7 @@ const places = await getPlaces();
 // The reader's phone then hides everything outside "this week" (see the script below),
 // so popups stay correct between rebuilds. Same approach as the "This week" block.
 const cutoff = new Date(Date.now() - 2 * 86_400_000);
-const events = (await getEvents()).filter((e) => (e.data.endDate ?? e.data.date) >= cutoff);
+const events = (await getAllEvents()).filter((e) => (e.endDate ?? e.date) >= cutoff);
 const pins = places.map((p) => {
   const placeId = `${splitId(p.id).lang}/${splitId(p.id).slug}`;
   return {
@@ -38,19 +39,23 @@ const pins = places.map((p) => {
     url: placeUrl(p),
     // Empty: a place for everyone. See src/lib/branch.ts.
     branches: p.data.branches as string[],
+    id: placeId,
     events: events
-      .filter((e) => e.data.place?.id === placeId)
+      .filter((e) => e.place === placeId)
       .map((e) => ({
-        title: e.data.title,
-        organiser: e.data.organiser,
-        org: organiserKey(e.data.organiser),
-        group: clubGroup(e.data.organiser),
-        open: e.data.openToAll,
-        url: eventUrl(e),
-        start: isoDay(e.data.date),
-        end: isoDay(e.data.endDate ?? e.data.date),
-        when: `${formatDate(e.data.date, { day: 'numeric', month: 'short' })} · ${e.data.startTime}`,
-        cancelled: e.data.cancelled,
+        title: e.title,
+        organiser: e.organiser,
+        org: organiserKey(e.organiser),
+        group: clubGroup(e.organiser),
+        open: e.openToAll,
+        url: e.url,
+        start: isoDay(e.date),
+        end: isoDay(e.endDate ?? e.date),
+        when: `${formatDate(e.date, { day: 'numeric', month: 'short' })} · ${e.startTime}`,
+        cancelled: e.cancelled,
+        // From the database: replaced by the newest list on the phone. A file: its name.
+        live: e.live,
+        file: e.live ? '' : e.id,
       })),
   };
 });
@@ -81,7 +86,7 @@ const listGroups = GROUP_ORDER
   .filter((g) => g.pins.length > 0);
 // The "Your branch" choice shows only once some place lists its branches.
 const branchesInUse = pins.some((p) => p.branches.length > 0);
-const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug, title: p.title, url: p.url, group: g.label, summary: p.summary, events: p.events, branches: p.branches })));
+const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug, id: p.id, title: p.title, url: p.url, group: g.label, summary: p.summary, events: p.events, branches: p.branches })));
 ---
 <Base title={ui['map.title']}>
   <div class="blueprint">
@@ -91,6 +96,7 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
     </div>
   </div>
   <div class="wrap">
+    <LiveEventsData />
     <MapSearch places={searchPlaces} />
     {branchesInUse && (
       <div class="branch-pick no-print" data-branch-pick hidden>
@@ -133,18 +139,18 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
         <h3 class="group-title" id={`group-${g.id}`}>{g.label}</h3>
         <ul class="grid places">
       {g.pins.map((p) => (
-        <li class="place-item" data-branches={p.branches.join(' ')}>
+        <li class="place-item" data-branches={p.branches.join(' ')} data-place-id={p.id}>
           <a class="place-link" href={p.url}><h3>{p.title}</h3>{p.summary && <p>{p.summary}</p>}<span class="tag mine-tag" hidden>{ui['map.legendMine']}</span></a>
-          {/* Second level: events at this building stay folded away until asked for. Only places that have events get one. */}
-          {p.events.length > 0 && (
-            <details class="place-events" data-place-events>
+          {/* Second level: events at this building stay folded away until asked for. Hidden while there are none. */}
+          {(
+            <details class="place-events" data-place-events hidden={p.events.length === 0}>
               <summary>
                 <span class="pe-label">{ui['map.eventsHere']}</span>
                 <span class="pe-count" data-count-text={ui['map.eventsCount']}></span>
               </summary>
               <ul class="pe-list">
                 {p.events.map((ev) => (
-                  <li data-start={ev.start} data-end={ev.end} {...filterData(ev.organiser, ev.open)} class:list={{ cancelled: ev.cancelled }}>
+                  <li data-start={ev.start} data-end={ev.end} data-live={ev.live ? '' : undefined} data-file={ev.file || undefined} {...filterData(ev.organiser, ev.open)} class:list={{ cancelled: ev.cancelled }}>
                     <a href={ev.url}>{ev.title}</a>
                     <span class="small muted">{ev.when}{ev.cancelled && ` · ${ui['map.cancelled']}`}</span>
                   </li>
@@ -171,8 +177,11 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   maplibregl.setWorkerUrl(workerUrl);
   import { weekWindow, isThisWeek, isToday } from '../../lib/week';
   import { CAMPUS_CENTRE, mapsDirectionsUrl, type Point } from '../../lib/walk';
-  import { withHiddenKeys, isHidden } from '../../lib/eventFilter';
+  import { withHiddenKeys, isHidden, organiserKey, clubGroup } from '../../lib/eventFilter';
   import { withBranch, saveBranch, isMine, isOthers } from '../../lib/branch';
+  import { withLiveEvents, scopeLike } from '../../lib/liveEvents';
+  import { liveEventUrl, type LiveList } from '../../lib/eventList';
+  import { shortDate } from '../../lib/eventText';
 
   // The reader's choices: clubs they hid on the calendar, and their branch.
   let hiddenNow = new Set<string>();
@@ -204,6 +213,40 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   };
   withHiddenKeys((hidden) => { hiddenNow = hidden; refreshList(); });
   withBranch((branch) => { branchNow = branch; refreshList(); });
+
+  /** An event from the database, in the shape the pins and the list of places use. */
+  const pinEventOf = (e: LiveList['events'][number]) => ({
+    title: e.title, organiser: e.organiser, org: organiserKey(e.organiser), group: clubGroup(e.organiser), open: !!e.openToAll,
+    url: liveEventUrl(e.id), start: e.date, end: e.endDate ?? e.date, when: `${shortDate(e.date)} · ${e.startTime}`,
+    cancelled: !!e.cancelled, live: true, file: '',
+  });
+
+  // Events from the database in the list of places: swap in the newest list.
+  withLiveEvents((live) => {
+    document.querySelectorAll<HTMLElement>('.place-item').forEach((item) => {
+      const list = item.querySelector<HTMLElement>('.pe-list');
+      if (!list) return;
+      list.querySelectorAll('li[data-live]').forEach((li) => li.remove());
+      live.replaced.forEach((id) => list.querySelectorAll(`li[data-file="${CSS.escape(id)}"]`).forEach((li) => li.remove()));
+      for (const e of live.events.filter((ev) => ev.place === item.dataset.placeId)) {
+        const ev = pinEventOf(e);
+        const li = document.createElement('li');
+        if (ev.cancelled) li.className = 'cancelled';
+        Object.assign(li.dataset, { start: ev.start, end: ev.end, live: '', org: ev.org, group: ev.group });
+        if (ev.open) li.dataset.open = '';
+        const link = document.createElement('a');
+        link.href = ev.url;
+        link.textContent = ev.title;
+        const when = document.createElement('span');
+        when.className = 'small muted';
+        when.textContent = ev.when;
+        li.append(link, when);
+        const after = [...list.children].find((other) => (other as HTMLElement).dataset.start! > ev.start);
+        list.insertBefore(scopeLike(li, list), after ?? null);
+      }
+    });
+    refreshList();
+  });
 
   // "Your branch": shown only when some place lists its branches (see src/lib/branch.ts).
   const branchPick = document.querySelector<HTMLElement>('[data-branch-pick]');
@@ -262,8 +305,8 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
   const el = document.getElementById('campus-map');
   if (el) {
     const pins = JSON.parse(el.dataset.pins || '[]') as Array<{
-      slug: string; title: string; summary: string; lat: number; lng: number; verified: boolean; url: string; branches: string[];
-      events: Array<{ title: string; org: string; group: string; open: boolean; url: string; start: string; end: string; when: string; cancelled: boolean }>;
+      slug: string; id: string; title: string; summary: string; lat: number; lng: number; verified: boolean; url: string; branches: string[];
+      events: Array<{ title: string; organiser: string; org: string; group: string; open: boolean; url: string; start: string; end: string; when: string; cancelled: boolean; live: boolean; file: string }>;
     }>;
     const text = JSON.parse(el.dataset.text || '{}') as Record<'pinLabel' | 'notChecked' | 'thisWeek' | 'today' | 'cancelled' | 'openInMaps' | 'myLocation' | 'hasEvents' | 'todayCount' | 'mine' | 'faded' | 'intro2d' | 'intro3d', string>;
     // Ids of the buildings that have a pin inside them (worked out when the site is built).
@@ -515,6 +558,8 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
 
     // Each place's marker by its file name, so search, the events list and /map/#name can open it.
     const markers = new Map<string, maplibregl.Marker>();
+    // Each pin's events from files, and how to draw its events again (for the newest list).
+    const pinEvents = new Map<string, { files: (typeof pins)[number]['events']; draw: (events: (typeof pins)[number]['events']) => void; id: string }>();
     // One per pin: redoes its event list, dot, count and colour for the reader's current choices.
     // Each says what it shows: [events this week, events today, one of the reader's places].
     const pinFilters: Array<() => [boolean, boolean, boolean]> = [];
@@ -531,14 +576,17 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
         popupBody.append(note);
       }
 
-      // Only this week's events (today to today + 7 days, India time).
-      const thisWeek = pin.events.filter((ev) => isThisWeek(ev.start, ev.end, week));
-      const rows: Array<{ event: (typeof pin.events)[number]; item: HTMLLIElement; on: boolean; today: boolean }> = [];
+      // Only this week's events (today to today + 7 days, India time). Drawn again when the
+      // newest list of events from the database arrives.
+      let rows: Array<{ event: (typeof pin.events)[number]; item: HTMLLIElement; on: boolean; today: boolean }> = [];
       const heading = document.createElement('p');
+      heading.textContent = text.thisWeek;
       const list = document.createElement('ul');
-      if (thisWeek.length) {
-        heading.textContent = text.thisWeek;
-        for (const ev of thisWeek) {
+      popupBody.append(heading, list);
+      const drawEvents = (events: typeof pin.events) => {
+        rows = [];
+        list.replaceChildren();
+        for (const ev of events.filter((one) => isThisWeek(one.start, one.end, week))) {
           const item = document.createElement('li');
           const evLink = document.createElement('a');
           evLink.href = ev.url;
@@ -548,8 +596,9 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
           list.append(item);
           rows.push({ event: ev, item, on: !ev.cancelled, today: isToday(ev.start, ev.end, week) });
         }
-        popupBody.append(heading, list);
-      }
+      };
+      drawEvents(pin.events);
+      pinEvents.set(pin.slug, { files: pin.events.filter((ev) => !ev.live), draw: drawEvents, id: pin.id });
 
       const mapsLink = document.createElement('a');
       mapsLink.className = 'popup-maps i-map';
@@ -620,6 +669,14 @@ const searchPlaces = listGroups.flatMap((g) => g.pins.map((p) => ({ slug: p.slug
     };
     withHiddenKeys(refreshPins);
     withBranch(refreshPins);
+    // Events from the database: each pin gets the newest list, next to its event files.
+    withLiveEvents((live) => {
+      const replaced = new Set(live.replaced);
+      for (const { files, draw, id } of pinEvents.values()) {
+        draw([...files.filter((ev) => !replaced.has(ev.file)), ...live.events.filter((e) => e.place === id).map(pinEventOf)]);
+      }
+      refreshPins();
+    });
 
     /** Move the map to one place and open its pop-up. */
     const showPlace = (slug: string) => {

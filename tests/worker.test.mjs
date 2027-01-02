@@ -36,32 +36,13 @@ const env = {
   ASSETS: { fetch: async () => new Response('static page') },
 };
 
-// Pretend GitHub: files in memory. `fail` refuses writes; `loseReply` saves, then drops the answer.
-const repo = new Map();
-const github = { puts: [], fail: false, loseReply: false };
-async function fakeGitHub(url, init = {}) {
-  const path = new URL(url).pathname.replace('/repos/me/guide/contents/', '');
-  assert.equal(init.headers.Authorization, 'Bearer test-token');
-  assert.ok(init.headers['User-Agent']);
-  if (init.method !== 'PUT') {
-    const file = repo.get(path);
-    // GitHub wraps the text in new lines.
-    return file ? Response.json({ sha: file.sha, content: file.content.replace(/.{60}/g, '$&\n') }) : new Response('{}', { status: 404 });
-  }
-  if (github.fail) return new Response('{}', { status: 500 });
-  const body = JSON.parse(init.body);
-  if (repo.has(path) && repo.get(path).sha !== body.sha) return new Response('{}', { status: 409 });
-  repo.set(path, { content: body.content, sha: `sha${github.puts.length}` });
-  github.puts.push({ path, ...body });
-  if (github.loseReply) throw new TypeError('network');
-  return Response.json({}, { status: 201 });
-}
-
+// Events are published from the database now: nothing may ever go to GitHub.
+const githubCalls = [];
 // Pretend Google: the "code" is the email that signs in.
 let claimsOverride = {};
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
-  if (String(url).startsWith('https://api.github.com/')) return fakeGitHub(url, init);
+  if (String(url).startsWith('https://api.github.com/')) { githubCalls.push(String(url)); throw new Error('GitHub must never be called'); }
   if (String(url) !== 'https://oauth2.googleapis.com/token') return realFetch(url, init);
   const email = new URLSearchParams(init.body).get('code');
   const claims = { iss: 'https://accounts.google.com', aud: 'test-client', exp: Date.now() / 1000 + 600, email, email_verified: true, hd: email.split('@')[1], ...claimsOverride };
@@ -437,7 +418,7 @@ await check('the editor can page back past the newest 100', async () => {
 /* ---------- Events from clubs ---------- */
 
 EVENT_SUBMISSIONS.open = true;
-const staff = { ...env, EVENT_EDITOR_EMAILS: 'Clubs-Editor@college.test', GITHUB_TOKEN: 'test-token', GITHUB_REPO: 'me/guide' };
+const staff = { ...env, EVENT_EDITOR_EMAILS: 'Clubs-Editor@college.test' };
 const as = (cookie, path, method = 'GET', body, e = staff) => call(path, { method, cookie, body }, e);
 const signInTo = async (email) => {
   const start = await call('/api/auth/login?next=/events/add/', {}, staff);
@@ -489,86 +470,129 @@ await check('events: saved, listed without the poster, poster fetched on its own
   assert.ok(!('image' in rows[1]));
   assert.equal((await (await as(eventsEditor, `/api/events/review/${poster}/poster`)).json()).image, jpg);
 });
-await check('events: bad details or missing GitHub key leave it waiting', async () => {
+await check('events: bad details leave it waiting', async () => {
   for (const [patch, field] of [[{ title: 'ab' }, 'title'], [{ date: '2027-13-01' }, 'date'], [{ endDate: '2027-01-15' }, 'endDate'], [{ startTime: '25:00' }, 'startTime'], [{ endTime: '17:00' }, 'endTime'], [{ organiser: '' }, 'organiser'], [{ place: '../x' }, 'place'], [{ venue: '' }, 'venue']]) {
     const reply = await judge(first, { action: 'approve', event: { ...fields, ...patch } });
     assert.equal(reply.status, 400, field);
     assert.equal((await reply.json()).field, field);
   }
-  const reply = await judge(first, { action: 'approve', event: fields }, eventsEditor, { ...staff, GITHUB_TOKEN: '' });
-  assert.deepEqual([reply.status, (await reply.json()).error], [503, 'no-github']);
-  assert.equal(rowOf(first).status, 'pending');
-  assert.equal(github.puts.length, 0);
-});
-await check('events: if GitHub refuses, it goes back to waiting', async () => {
-  github.fail = true;
-  const quiet = console.error;
-  console.error = () => {};
-  assert.equal((await judge(first, { action: 'approve', event: fields })).status, 502);
-  console.error = quiet;
-  github.fail = false;
   assert.equal(rowOf(first).status, 'pending');
 });
-let path;
-const textOf = (p) => Buffer.from(repo.get(p).content, 'base64').toString();
-await check('events: approving saves one file, with nothing from the message or the sender', async () => {
+// A new sender each time, so the ten-a-day limit never gets in the way.
+let senders = 0;
+const someone = async () => sessionOf(await signInTo(`sender${senders++}@college.test`));
+const published = async (e = staff) => {
+  const reply = await call('/api/events/public', {}, e);
+  assert.equal(reply.status, 200);
+  return { reply, list: await reply.json() };
+};
+await check('events: approving publishes to everyone, with nothing from the message or the sender', async () => {
+  assert.deepEqual((await published()).list.events.filter((e) => e.id === String(first)), []);
   assert.equal((await judge(first, { action: 'approve', event: { ...fields, extra: 'x' } })).status, 200);
-  assert.equal(github.puts.length, 1);
-  const [put] = github.puts;
-  path = put.path;
-  assert.equal(path, `src/content/events/2027-01-16-robotics-meet-script-${first}.md`);
-  assert.equal(put.branch, 'main');
-  assert.equal(textOf(path), eventMarkdown(checkEvent(fields).event));
-  assert.ok(textOf(path).includes('title: "Robotics \\"Meet\\": <script> रोबोट"'));
-  assert.ok(textOf(path).includes('status: published'));
-  const sentOut = JSON.stringify(put) + textOf(path);
-  for (const secret of ['club@', '98765', 'Ravi']) assert.ok(!sentOut.includes(secret), secret);
+  const { reply, list } = await published();
+  assert.match(reply.headers.get('cache-control'), /^public, max-age=60$/);
+  const mine = list.events.find((e) => e.id === String(first));
+  assert.deepEqual(mine, { ...checkEvent(fields).event, id: String(first) });
+  assert.equal(typeof list.at, 'number');
+  const text = JSON.stringify(list);
+  for (const secret of ['club@', '98765', 'Ravi', 'extra']) assert.ok(!text.includes(secret), secret);
   assert.equal(rowOf(first).status, 'approved');
+  assert.equal(JSON.parse(rowOf(first).data).keep, 'normal');
   assert.equal((await judge(first, { action: 'approve', event: fields })).status, 409);
-  assert.equal(github.puts.length, 1);
+  assert.deepEqual(githubCalls, []);
 });
-await check('events: a lost reply from GitHub does not make a second file', async () => {
-  github.loseReply = true;
-  const quiet = console.error;
-  console.error = () => {};
-  const other = { ...fields, title: 'Quiz night', venue: 'G11' };
-  assert.equal((await judge(poster, { action: 'approve', event: other })).status, 502);
-  console.error = quiet;
-  github.loseReply = false;
-  const writes = github.puts.length;
-  assert.equal((await judge(poster, { action: 'approve', event: other })).status, 200);
-  assert.equal(github.puts.length, writes);
+await check('events: anyone can read the published list, signed in or not; it needs only the database', async () => {
+  assert.equal((await call('/api/events/public', {}, { ...staff, GOOGLE_CLIENT_ID: '' })).status, 200);
+  assert.equal((await call('/api/events/public', {}, { ASSETS: env.ASSETS })).status, 503);
 });
 await check('events: two taps at once publish once', async () => {
-  const id = await newEvent();
-  const writes = github.puts.length;
+  const id = await newEvent({}, await someone());
   const replies = await Promise.all([1, 2].map(() => judge(id, { action: 'approve', event: { ...fields, title: 'Chess' } })));
   assert.deepEqual(replies.map((r) => r.status).sort(), [200, 409]);
-  assert.equal(github.puts.length, writes + 1);
+  assert.equal((await published()).list.events.filter((e) => e.id === String(id)).length, 1);
 });
-await check('events: a change or cancellation rewrites the same file', async () => {
-  const change = await newEvent({ message: 'Cancelled, sorry' });
-  const oldSha = repo.get(path).sha;
-  assert.equal((await judge(change, { action: 'approve', updates: first, event: { ...fields, date: '2027-01-23', cancelled: true } })).status, 200);
-  const put = github.puts.at(-1);
-  assert.deepEqual([put.path, put.sha], [path, oldSha]);
-  assert.ok(put.message.startsWith('Cancel event:'));
-  assert.ok(textOf(path).includes('cancelled: true') && textOf(path).includes('"2027-01-23"'));
+await check('events: a change or cancellation keeps the same page, and the old version leaves the list', async () => {
+  const change = await newEvent({ message: 'Cancelled, sorry' }, await someone());
+  assert.equal((await judge(change, { action: 'approve', updates: first, event: { ...fields, date: '2027-01-23', cancelled: true }, keep: 'long' })).status, 200);
+  const list = (await published()).list.events;
+  const now = list.filter((e) => e.id === String(first));
+  assert.equal(now.length, 1);
+  assert.deepEqual([now[0].date, now[0].cancelled], ['2027-01-23', true]);
+  assert.ok(!list.some((e) => e.id === String(change)));
   assert.equal(rowOf(first).status, 'replaced');
   assert.deepEqual([rowOf(first).message, rowOf(first).image], ['', '']);
-  assert.deepEqual((await listed('approved')).filter((r) => r.data.path === path).map((r) => r.id), [change]);
-  const late = await newEvent();
+  assert.equal(JSON.parse(rowOf(change).data).keep, 'long');
+  const late = await newEvent({}, await someone());
   assert.equal((await judge(late, { action: 'approve', updates: first, event: fields })).status, 409);
   assert.equal(rowOf(late).status, 'pending');
+  // A second change finds the page through the newer version.
+  const again = await newEvent({ message: 'Back on' }, await someone());
+  assert.equal((await judge(again, { action: 'approve', updates: change, event: fields })).status, 200);
+  assert.deepEqual((await published()).list.events.filter((e) => e.id === String(first)).map((e) => e.cancelled), [undefined]);
+  assert.equal(JSON.parse(rowOf(again).data).keep, 'long');
 });
-await check('events: a stuck publish can be tried again after two minutes', async () => {
-  const id = await newEvent();
-  sqlite.prepare("UPDATE events SET status = 'publishing', data = json_set(data, '$.claimed', ?) WHERE id = ?").run(Math.floor(Date.now() / 1000), id);
-  assert.equal((await judge(id, { action: 'approve', event: fields })).status, 409);
-  assert.equal((await judge(id, { action: 'delete' })).status, 409);
-  sqlite.prepare("UPDATE events SET data = json_set(data, '$.claimed', 0) WHERE id = ?").run(id);
-  assert.ok((await listed()).some((r) => r.id === id));
-  assert.equal((await judge(id, { action: 'approve', event: { ...fields, title: 'Retried' } })).status, 200);
+await check('events: the editor can fix a published event, keep it longer and add a note; nobody else can', async () => {
+  const id = await newEvent({}, await someone());
+  await judge(id, { action: 'approve', event: { ...fields, title: 'Debate' } });
+  assert.equal((await judge(id, { action: 'edit', event: { ...fields, title: 'Debate final', venue: 'LT2' }, keep: 'persistent', note: '  Moved to   LT2 ' })).status, 200);
+  const shown = (await published()).list.events.find((e) => e.id === String(id));
+  assert.deepEqual([shown.title, shown.venue, shown.liveNote], ['Debate final', 'LT2', 'Moved to LT2']);
+  assert.equal(JSON.parse(rowOf(id).data).keep, 'persistent');
+  assert.equal((await judge(id, { action: 'edit', event: { ...fields, title: 'x' } })).status, 400);
+  assert.equal((await judge(id, { action: 'edit', event: fields, note: 'n'.repeat(141) })).status, 400);
+  assert.equal((await judge(id, { action: 'edit', event: fields }, club)).status, 403);
+  const waiting = await newEvent({}, await someone());
+  assert.equal((await judge(waiting, { action: 'edit', event: fields })).status, 409);
+  // Anything other than the two longer choices keeps it the usual time.
+  assert.equal((await judge(id, { action: 'edit', event: fields, keep: 'forever' })).status, 200);
+  assert.equal(JSON.parse(rowOf(id).data).keep, 'normal');
+});
+await check('events: an event published as a file stays out of the list until it is edited; then the file is left out', async () => {
+  const id = await newEvent({}, await someone());
+  sqlite.prepare("UPDATE events SET status = 'approved', data = json_set(data, '$.event', json(?), '$.path', ?) WHERE id = ?")
+    .run(JSON.stringify(checkEvent({ ...fields, title: 'Old file event' }).event), 'src/content/events/2027-01-16-old-file-event-3.md', id);
+  let list = (await published()).list;
+  assert.ok(!list.events.some((e) => e.id === String(id)));
+  assert.ok(!list.replaced.includes('2027-01-16-old-file-event-3'));
+  assert.equal((await judge(id, { action: 'edit', event: { ...fields, title: 'Old file event, moved' } })).status, 200);
+  list = (await published()).list;
+  assert.equal(list.events.find((e) => e.id === String(id)).replaces, '2027-01-16-old-file-event-3');
+  assert.ok(list.replaced.includes('2027-01-16-old-file-event-3'));
+  assert.equal(JSON.parse(rowOf(id).data).path, undefined);
+});
+await check('events: deleting a published event takes it off the list; a half-finished old publish can still be approved', async () => {
+  const gone = await newEvent({}, await someone());
+  await judge(gone, { action: 'approve', event: { ...fields, title: 'Gone soon' } });
+  assert.equal((await judge(gone, { action: 'delete' })).status, 200);
+  assert.ok(!(await published()).list.events.some((e) => e.id === String(gone)));
+  const stuck = await newEvent({}, await someone());
+  sqlite.prepare("UPDATE events SET status = 'publishing' WHERE id = ?").run(stuck);
+  assert.ok((await listed()).some((r) => r.id === stuck));
+  assert.equal((await judge(stuck, { action: 'approve', event: { ...fields, title: 'Retried' } })).status, 200);
+});
+await check('events: the calendar feed adds the database events, leaves out replaced files, and falls back to the built copy', async () => {
+  const base = {
+    site: { name: 'FreshKit', shortName: 'FreshKit', url: 'https://site.test' },
+    events: [
+      { uid: '2027-01-16-old-file-event-3', title: 'Old file event', date: '2027-01-16', startTime: '17:30', venue: 'LT1', organiser: 'Robotics Club', url: '/events/2027-01-16-old-file-event-3/' },
+      { uid: 'kept-file', title: 'Kept, file', date: '2027-02-01', startTime: '10:00', venue: 'SB', organiser: 'Acad', url: '/events/kept-file/' },
+    ],
+    dates: [{ uid: 'mid-sem', title: 'Mid-term exams', date: '2027-03-01', endDate: '2027-03-06', source: 'https://example.test' }],
+  };
+  const assets = { fetch: async (request) => new URL(request.url).pathname === '/events-base.json' ? Response.json(base) : new Response('built copy') };
+  const reply = await call('/events.ics', {}, { ...staff, ASSETS: assets });
+  assert.match(reply.headers.get('content-type'), /^text\/calendar/);
+  const feed = await reply.text();
+  assert.ok(feed.includes('SUMMARY:Old file event\\, moved'));
+  assert.ok(!feed.includes('UID:2027-01-16-old-file-event-3@'));
+  assert.ok(feed.includes('UID:kept-file@site.test'));
+  assert.ok(feed.includes(`UID:db-${first}@site.test`));
+  assert.ok(feed.includes('DTSTART;VALUE=DATE:20270301') && feed.includes('DTEND;VALUE=DATE:20270307'));
+  assert.ok(!feed.includes('Gone soon'));
+  const quiet = console.error;
+  console.error = () => {};
+  assert.equal(await (await call('/events.ics', {}, { ASSETS: assets })).text(), 'built copy');
+  console.error = quiet;
 });
 await check('events: your own list shows status; only waiting or rejected ones can be deleted', async () => {
   const sender = sessionOf(await signInTo('band@college.test'));
@@ -628,6 +652,21 @@ await check('events: clean-up drops messages after 30 days, old rows later', asy
   assert.equal(rowOf(kept).status, 'pending');
   assert.deepEqual([rowOf(used).message, rowOf(used).image], ['', '']);
   for (const id of [rejected, unread, over]) assert.equal(rowOf(id), undefined, String(id));
+});
+await check('events: published ones go 3 months after they end, or 1 or 2 years when kept longer', async () => {
+  const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const publish = async (title, date, keep) => {
+    const id = await newEvent({}, await someone());
+    await judge(id, { action: 'approve', event: { ...fields, title, date }, keep });
+    return id;
+  };
+  const rows = [
+    await publish('Normal, 80 days', ago(80)), await publish('Normal, 100 days', ago(100)),
+    await publish('Long, 300 days', ago(300), 'long'), await publish('Long, 400 days', ago(400), 'long'),
+    await publish('Persistent, 700 days', ago(700), 'persistent'), await publish('Persistent, 800 days', ago(800), 'persistent'),
+  ];
+  await worker.scheduled({}, staff);
+  assert.deepEqual(rows.map((id) => !!rowOf(id)), [true, false, true, false, true, false]);
 });
 
 /* ---------- Staying signed in, freshers and drafts ---------- */

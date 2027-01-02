@@ -7,7 +7,8 @@
  *
  * `row` (home page): plain columns under a rule, no boxes, up to four across.
  */
-import { getEvents, getAcademicDates, eventUrl, isoDay } from '../lib/content';
+import { getAllEvents, getAcademicDates, isoDay } from '../lib/content';
+import LiveEventsData from './LiveEventsData.astro';
 import { t } from '../i18n';
 import Icon from './Icon.astro';
 import { filterData, officialData } from '../lib/eventFilter';
@@ -16,21 +17,23 @@ interface Props { place?: string; heading?: string; limit?: number; row?: boolea
 const { place, heading = t('events.thisWeek'), limit = 8, row = false } = Astro.props;
 
 const cutoff = new Date(Date.now() - 2 * 86_400_000);
-const events = (await getEvents()).filter((e) => (e.data.endDate ?? e.data.date) >= cutoff && (!place || e.data.place?.id === place));
+const events = (await getAllEvents()).filter((e) => (e.endDate ?? e.date) >= cutoff && (!place || e.place === place));
 const academic = place ? [] : (await getAcademicDates()).filter((d) => (d.data.endDate ?? d.data.date) >= cutoff);
 
-type Item = { start: string; end: string; title: string; href?: string; when: string; where?: string; kind: 'event' | 'official'; filter: Record<string, string | undefined>; cancelled?: boolean; note?: string };
+type Item = { start: string; end: string; title: string; href?: string; when: string; where?: string; kind: 'event' | 'official'; filter: Record<string, string | undefined>; cancelled?: boolean; note?: string; live?: boolean; fileId?: string };
 const items: Item[] = [
   ...events.map((e) => ({
-    start: isoDay(e.data.date), end: isoDay(e.data.endDate ?? e.data.date), title: e.data.title, href: eventUrl(e),
-    when: e.data.startTime, where: e.data.venue, kind: 'event' as const, filter: filterData(e.data.organiser, e.data.openToAll), cancelled: e.data.cancelled, note: e.data.liveNote,
+    start: isoDay(e.date), end: isoDay(e.endDate ?? e.date), title: e.title, href: e.url,
+    when: e.startTime, where: e.venue, kind: 'event' as const, filter: filterData(e.organiser, e.openToAll), cancelled: e.cancelled, note: e.liveNote,
+    live: e.live, fileId: e.live ? undefined : e.id,
   })),
   ...academic.map((d) => ({
     start: isoDay(d.data.date), end: isoDay(d.data.endDate ?? d.data.date), title: d.data.title, when: 'Official', kind: 'official' as const, filter: officialData,
   })),
 ].sort((a, b) => a.start.localeCompare(b.start) || a.when.localeCompare(b.when));
 ---
-<section class:list={['this-week', { 'this-week--row': row }]} data-limit={limit} data-next={row ? 4 : 3} aria-labelledby="tw-h">
+<section class:list={['this-week', { 'this-week--row': row }]} data-limit={limit} data-next={row ? 4 : 3} data-place={place} aria-labelledby="tw-h">
+  <LiveEventsData />
   <div class="tw-head">
     <h2 id="tw-h" class="h-icon"><Icon name="events" />{heading}</h2>
     <a href="/events/" class="tw-all i-cal">{t('events.all')} →</a>
@@ -42,7 +45,7 @@ const items: Item[] = [
   </div>
   <ul class="tw-list">
     {items.map((i) => (
-      <li data-start={i.start} data-end={i.end} {...i.filter} class:list={[i.kind, { cancelled: i.cancelled }]}>
+      <li data-start={i.start} data-end={i.end} data-when={i.when} data-live={i.live ? '' : undefined} data-file={i.fileId} {...i.filter} class:list={[i.kind, { cancelled: i.cancelled }]}>
         <span class="tw-date"><time datetime={i.start}>{i.start.slice(8)}</time><span>{new Date(i.start).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' })}</span></span>
         <span class="tw-body">
           {i.href ? <a href={i.href}>{i.title}</a> : <strong>{i.title}</strong>}
@@ -56,11 +59,51 @@ const items: Item[] = [
 
 <script>
   import { weekWindow, isThisWeek, isToday } from '../lib/week';
-  import { withHiddenKeys, isHidden } from '../lib/eventFilter';
+  import { withHiddenKeys, isHidden, organiserKey, clubGroup } from '../lib/eventFilter';
+  import { withLiveEvents, scopeLike } from '../lib/liveEvents';
+  import { liveEventUrl, type PublicEvent } from '../lib/eventList';
 
   // Show only items overlapping [today, today + 7 days], in India time.
   const week = weekWindow();
-  withHiddenKeys((hidden) => document.querySelectorAll<HTMLElement>('.this-week').forEach((box) => {
+  let hidden = new Set<string>();
+
+  /** One item, the same as the ones the build makes above. Text only, never HTML. */
+  function itemFor(e: PublicEvent) {
+    const start = e.date, end = e.endDate ?? e.date;
+    const li = document.createElement('li');
+    li.className = `event${e.cancelled ? ' cancelled' : ''}`;
+    Object.assign(li.dataset, { start, end, when: e.startTime, live: '', org: organiserKey(e.organiser), group: clubGroup(e.organiser) });
+    if (e.openToAll) li.dataset.open = '';
+    const date = document.createElement('span');
+    date.className = 'tw-date';
+    const day = document.createElement('time');
+    day.dateTime = start;
+    day.textContent = start.slice(8);
+    const month = document.createElement('span');
+    month.textContent = new Date(`${start}T00:00:00Z`).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' });
+    date.append(day, month);
+    const body = document.createElement('span');
+    body.className = 'tw-body';
+    const link = document.createElement('a');
+    link.href = liveEventUrl(e.id);
+    link.textContent = e.title;
+    const facts = document.createElement('span');
+    facts.className = 'small muted';
+    const dot = document.createElement('i');
+    dot.className = 'dot dot--event';
+    facts.append(dot, [e.startTime, e.venue].join(' · '), e.cancelled ? ' · Cancelled' : '');
+    body.append(link, facts);
+    if (e.liveNote) {
+      const note = document.createElement('span');
+      note.className = 'small live-note';
+      note.textContent = e.liveNote;
+      body.append(note);
+    }
+    li.append(date, body);
+    return li;
+  }
+
+  const refresh = () => document.querySelectorAll<HTMLElement>('.this-week').forEach((box) => {
     const limit = Number(box.dataset.limit) || 8;
     const items = [...box.querySelectorAll<HTMLElement>('li[data-start]')];
     // This can run again after the reader changes their choice, so start clean.
@@ -90,7 +133,28 @@ const items: Item[] = [
     box.querySelector<HTMLElement>('.tw-next')!.hidden = upcoming === 0;
     // Say so when something coming up is left out, so a quiet week isn't a puzzle.
     box.querySelector<HTMLElement>('.tw-filtered')!.hidden = !items.some((li) => isHidden(hidden, li.dataset) && li.dataset.end! >= week.today);
-  }));
+  });
+  withHiddenKeys((saved) => { hidden = saved; refresh(); });
+
+  // Events from the database: swap in the newest list, in date order.
+  withLiveEvents((list) => {
+    document.querySelectorAll<HTMLElement>('.this-week').forEach((box) => {
+      const ul = box.querySelector('.tw-list')!;
+      ul.querySelectorAll('li[data-live]').forEach((li) => li.remove());
+      list.replaced.forEach((id) => ul.querySelectorAll(`li[data-file="${CSS.escape(id)}"]`).forEach((li) => li.remove()));
+      const place = box.dataset.place;
+      for (const e of list.events) {
+        if ((e.endDate ?? e.date) < week.today || (place && e.place !== place)) continue;
+        const li = scopeLike(itemFor(e), ul);
+        const after = [...ul.children].find((other) => {
+          const d = (other as HTMLElement).dataset;
+          return d.start! > e.date || (d.start === e.date && (d.when ?? '') > e.startTime);
+        });
+        ul.insertBefore(li, after ?? null);
+      }
+    });
+    refresh();
+  });
 </script>
 
 <style>

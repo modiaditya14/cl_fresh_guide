@@ -1,0 +1,12 @@
+---
+/**
+ * The events in the database as they were when the site was built, for src/lib/liveEvents.ts.
+ * Pages that list events include this once; a page with two lists may include it twice (the first is used).
+ */
+import { getLiveAtBuild } from '../lib/content';
+
+const live = await getLiveAtBuild();
+// "<" is written as \u003c, so nothing in an event's text can end the script early.
+const json = JSON.stringify(live ?? { events: [], replaced: [], at: 0 }).replace(/</g, '\\u003c');
+---
+<script is:inline type="application/json" data-live-events set:html={json} />

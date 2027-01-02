@@ -20,3 +20,12 @@ export const EVENT_SUBMISSIONS = {
   /** Minutes between the start times it suggests. */
   freeStep: 30,
 };
+
+/**
+ * How long a published event is kept after it ends, in days. The editor picks one on /review/.
+ * "normal" is for most events, "long" for ones worth keeping a year (a fest), "persistent" for ones
+ * to keep two years. The privacy wording "addEvent.privacy" promises these: change both together.
+ */
+export const KEEP_DAYS = { normal: 90, long: 365, persistent: 730 } as const;
+export type KeepFor = keyof typeof KEEP_DAYS;
+

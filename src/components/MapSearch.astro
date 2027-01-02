@@ -25,6 +25,7 @@ const text = { none: t('map.searchNone'), count: t('map.searchCount'), event: t(
   import { searchPlaces, type SearchPlace } from '../lib/placeSearch';
   import { weekWindow } from '../lib/week';
   import { withBranch } from '../lib/branch';
+  import { withLiveEvents } from '../lib/liveEvents';
 
   const box = document.getElementById('map-search');
   if (box) {
@@ -74,6 +75,19 @@ const text = { none: t('map.searchNone'), count: t('map.searchCount'), event: t(
     // The words stay in the box: focusing it again brings the results back.
     list.addEventListener('click', () => { list.hidden = true; status.textContent = ''; });
     input.addEventListener('focus', search);
+    // Events from the database can find a place too: keep each place's events up to the newest list.
+    type Found = SearchPlace['events'][number] & { live?: boolean; file?: string };
+    const fromFiles = new Map(places.map((p) => [p.slug, (p.events as Found[]).filter((e) => !e.live)]));
+    withLiveEvents((live) => {
+      const replaced = new Set(live.replaced);
+      for (const place of places) {
+        place.events = [
+          ...(fromFiles.get(place.slug) ?? []).filter((e) => !e.file || !replaced.has(e.file)),
+          ...live.events.filter((e) => e.place === place.id).map((e) => ({ title: e.title, organiser: e.organiser, end: e.endDate ?? e.date })),
+        ];
+      }
+      if (!list.hidden) search();
+    });
     withBranch((chosen) => {
       branch = chosen;
       if (!list.hidden) search();

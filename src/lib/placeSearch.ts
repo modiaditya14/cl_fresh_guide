@@ -15,6 +15,8 @@ export interface SearchPlace {
   events: Array<{ title: string; organiser: string; end: string }>;
   /** The branches the place matters to (src/lib/branch.ts). Empty or missing: everyone's. */
   branches?: string[];
+  /** The place's id, like "en/lt-1", so events from the database can be matched to it. */
+  id?: string;
 }
 
 /** `event` is set when the place was found through one of its events. */

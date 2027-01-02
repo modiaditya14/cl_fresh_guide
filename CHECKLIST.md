@@ -167,7 +167,7 @@ These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and th
 
 ### Priority
 
-- [ ] **Before switching club events on:** show approved events straight from the database, instead of the server saving a file to GitHub. Today the server needs a GitHub key that can change the whole site, and `main` publishes by itself. The cost: event pages would then need the server and database to be working, and the event pages and calendar feed need rebuilding
+- [x] **Before switching club events on:** show approved events straight from the database, instead of the server saving a file to GitHub (built 2 Jan 2027: pages read `/api/events/public`, cached a minute; no GitHub key)
 
 - [x] Clash check for clubs on `/events/add/`, and a wider clash warning for editors on `/review/` (built 2 Jan 2027)
 - [x] Calendar filters: official dates only, club events only, groups of clubs, and "Open to all" events that always show (built 2 Jan 2027)
@@ -204,8 +204,8 @@ These are `TODO` / `[[ … ]]` gaps from before. The tracker counts them, and th
 - [ ] Test sign-in with a non-admin institute account before opening
 
 **My part**
-- [ ] Make a GitHub key limited to this repo and add it in Cloudflare. If it leaked, someone could change the whole site. Steps are in `SIGNIN_SETUP.md`, "Events from clubs"
-- [ ] Send and approve one real test event, then delete its file
+- [x] ~~Make a GitHub key~~ Not needed any more: approved events live in the database (2 Jan 2027). If a `GITHUB_TOKEN` was added in Cloudflare, delete it and revoke it on GitHub
+- [ ] Send and approve one real test event, check it shows on the calendar within a minute, then delete it on `/review/`
 
 **Not in this version:** reading messages or posters automatically (needs an AI service), the WhatsApp bot (`Plan_WhatsApp_Forward_Bot.md`), showing posters publicly.
 

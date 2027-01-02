@@ -5,7 +5,9 @@ import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Article from '../../layouts/Article.astro';
 import Feedback from '../../components/Feedback.astro';
-import { getEvents, getPlaces, getGuidePages, getPrevNext, splitId, formatDate, placeUrl } from '../../lib/content';
+import { getEvents, getPlaces, getGuidePages, getPrevNext, splitId, formatDate, placeUrl, getLiveAtBuild } from '../../lib/content';
+import LiveEventsData from '../../components/LiveEventsData.astro';
+import { liveEventUrl } from '../../lib/eventList';
 import { t } from '../../i18n';
 import { sectionById } from '../../config/sections';
 
@@ -22,6 +24,9 @@ const { Content } = await render(props.entry);
 const placeId = props.kind === 'event' ? props.entry.data.place?.id : undefined;
 const place = placeId ? (await getPlaces()).find((p) => p.id === placeId) : undefined;
 const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefined;
+// An event file that a newer version (in the database) has replaced: say so, and link to it.
+const fileId = props.kind === 'event' ? props.entry.id : '';
+const newer = fileId ? (await getLiveAtBuild())?.events.find((e) => e.replaces === fileId) : undefined;
 ---
 {props.kind === 'guide' ? (
   <Article
@@ -36,6 +41,10 @@ const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefine
   <Base title={props.entry.data.title}>
     <article class="wrap event">
       <nav class="back"><a class="i-cal" href="/events/">← Calendar</a></nav>
+      <LiveEventsData />
+      <p class="box box--warn moved" data-moved={fileId} hidden={!newer}>
+        {t('liveEvent.movedTitle')} <a href={newer ? liveEventUrl(newer.id) : '/events/'}>{t('liveEvent.movedLink')}</a>
+      </p>
       <p class="tags">
         {props.entry.data.status !== 'published' && <span class="tag tag--draft">Draft</span>}
         {props.entry.data.cancelled && <span class="tag tag--solid">Cancelled</span>}
@@ -62,8 +71,25 @@ const pager = props.kind === 'guide' ? await getPrevNext(props.entry) : undefine
     </article>
   </Base>
 )}
+<script>
+  import { withLiveEvents } from '../../lib/liveEvents';
+  import { liveEventUrl } from '../../lib/eventList';
+
+  // If a newer version of this event has been published since the site was built, point to it.
+  const moved = document.querySelector<HTMLElement>('[data-moved]');
+  if (moved) {
+    withLiveEvents((list) => {
+      const newer = list.events.find((e) => e.replaces === moved.dataset.moved);
+      moved.hidden = !newer;
+      if (newer) moved.querySelector('a')!.href = liveEventUrl(newer.id);
+    });
+  }
+</script>
+
 <style>
   .event { padding-top: var(--space-3); }
+  .moved { margin: var(--space-2) 0 var(--space-3); }
+  .moved[hidden] { display: none; }
   .back a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--muted); text-decoration: none; font-size: var(--text-sm); }
   .back a:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
   .tags { display: flex; gap: var(--space-2); margin: 0; }

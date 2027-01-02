@@ -365,6 +365,57 @@ check('free start times skip whatever is on, and a whole-day event leaves nothin
   assert.equal(freeStarts('2027-02-06', [quiz]).length, 7);
 });
 
+// ---- events from the database ----
+
+const { cleanList, liveEventUrl, fileIdOfPath } = await import(new URL('src/lib/eventList.ts', root));
+const { calendarFeed } = await import(new URL('src/lib/ics.ts', root));
+const { dayNumbers, weekdays, dayLabel, monthLabel, timeRange } = await import(new URL('src/lib/eventText.ts', root));
+
+check('a list from the server or a phone is checked, and anything odd in it is dropped', () => {
+  const good = { id: '12', title: 'Quiz night', date: '2027-02-05', startTime: '18:00', venue: 'LT1', organiser: 'Quiz Club', liveNote: ' Moved to LT2 ', replaces: '2027-01-01-quiz-4' };
+  const list = cleanList({ at: 5, replaced: ['2027-01-01-quiz-4', '../x', 7], events: [
+    good,
+    { ...good, id: 'x1' },
+    { ...good, id: '13', date: '2027-02-30' },
+    { ...good, id: '14', title: 'a' },
+    { ...good, id: '15', place: '../../secret' },
+    { ...good, id: '16', replaces: 'Not/A/File', liveNote: 7, openToAll: 'yes' },
+    null,
+  ] });
+  assert.deepEqual(list.events.map((e) => e.id), ['12', '16']);
+  assert.equal(list.events[0].liveNote, 'Moved to LT2');
+  assert.equal(list.events[0].replaces, '2027-01-01-quiz-4');
+  assert.deepEqual([list.events[1].replaces, list.events[1].liveNote, list.events[1].openToAll], [undefined, undefined, undefined]);
+  assert.deepEqual(list.replaced, ['2027-01-01-quiz-4']);
+  for (const bad of [null, 'x', {}, { events: [], at: 'now' }, { events: 'x', at: 1 }]) assert.equal(cleanList(bad), null);
+  assert.equal(liveEventUrl('12'), '/events/live/?id=12');
+  assert.equal(fileIdOfPath('src/content/events/2027-01-01-new-year-event-1.md'), '2027-01-01-new-year-event-1');
+  assert.equal(fileIdOfPath('src/content/guide/x.md'), '');
+});
+
+check('the calendar feed leaves out cancelled events, and no text can break a line or a field', () => {
+  const feed = calendarFeed({ name: 'FreshKit', shortName: 'FreshKit', url: 'https://site.test' }, [
+    { uid: 'db-1', title: 'Quiz; night, with\nnew line', date: '2027-02-05', startTime: '18:00', venue: 'LT1', organiser: 'Quiz Club', url: '/events/live/?id=1' },
+    { uid: 'db-2', title: 'Called off', date: '2027-02-06', startTime: '18:00', venue: 'LT1', organiser: 'Quiz Club', url: '/x', cancelled: true },
+  ], [{ uid: 'exams', title: 'Exams', date: '2027-02-28', source: 'https://example.test' }], new Date(Date.UTC(2027, 0, 2)));
+  assert.ok(feed.includes('SUMMARY:Quiz\\; night\\, with\\nnew line'));
+  assert.ok(feed.includes('DTSTART;TZID=Asia/Kolkata:20270205T180000') && feed.includes('DTEND;TZID=Asia/Kolkata:20270205T190000'));
+  assert.ok(feed.includes('URL:https://site.test/events/live/?id=1'));
+  assert.ok(!feed.includes('Called off'));
+  // The day after 28 February 2027 is 1 March.
+  assert.ok(feed.includes('DTEND;VALUE=DATE:20270301'));
+  assert.ok(!feed.split('\r\n').some((line) => line.includes('\n')));
+});
+
+check('dates and times are written the same on the phone as in the build', () => {
+  assert.equal(dayNumbers('2027-02-05', '2027-02-05'), '5');
+  assert.equal(dayNumbers('2027-02-27', '2027-03-02'), '27–2 Mar');
+  assert.equal(weekdays('2027-02-05', '2027-02-07'), 'Fri–Sun');
+  assert.equal(dayLabel('2027-02-05'), 'Fri, 5 Feb');
+  assert.equal(monthLabel('2027-02'), 'February 2027');
+  assert.equal(timeRange({ startTime: '18:00', endTime: '20:00' }), '18:00–20:00');
+});
+
 // ---- things shared to the app from another app ----
 
 const { sharedMessage, takeShared } = await import(new URL('src/lib/shared.ts', root));

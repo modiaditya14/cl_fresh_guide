@@ -10,17 +10,16 @@
     // A wrong address gets our "Page not found" page (src/pages/404.astro), not a blank one.
     "not_found_handling": "404-page",
     "run_worker_first": [
-      "/api/*"
+      "/api/*",
+      // Made by the server, so it includes the events in the database (see worker/index.ts).
+      "/events.ics"
     ]
   },
   "vars": {
     // Who can sign in: the part after @ in an institute email. Comma-separated.
     // Empty means only ADMIN_EMAILS can sign in. See SIGNIN_SETUP.md.
     // The sign-in pages name these: update "account.useAccount" and "account.errorDomain" in src/i18n/en.json too.
-    "ALLOWED_EMAIL_DOMAINS": "itbhu.ac.in,iitbhu.ac.in",
-    // Where approved events are saved. The key that allows it is the secret GITHUB_TOKEN.
-    "GITHUB_REPO": "modiaditya14/cl_fresh_guide",
-    "GITHUB_BRANCH": "main"
+    "ALLOWED_EMAIL_DOMAINS": "itbhu.ac.in,iitbhu.ac.in"
   },
   // The database for submissions (SIGNIN_SETUP.md, step 1).
   "d1_databases": [

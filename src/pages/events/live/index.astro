@@ -1,0 +1,105 @@
+---
+/**
+ * The page of an event from the database: /events/live/?id=12.
+ *
+ * One page for all of them. It is built with the list as it was then, and the reader's phone
+ * fills it in from the newest list (src/lib/liveEvents.ts), so it shows changes within a minute.
+ * Without JavaScript it can't know which event was asked for, so it points to the calendar.
+ */
+import Base from '../../../layouts/Base.astro';
+import Icon from '../../../components/Icon.astro';
+import LiveEventsData from '../../../components/LiveEventsData.astro';
+import { getPlaces, splitId } from '../../../lib/content';
+import { t } from '../../../i18n';
+
+const places = Object.fromEntries((await getPlaces()).map((p) => [p.id, { slug: splitId(p.id).slug, title: p.data.title }]));
+const words = {
+  title: t('liveEvent.title'),
+  notFound: t('liveEvent.notFound'), cancelled: t('liveEvent.cancelled'), openToAll: t('events.openToAll'),
+  when: t('liveEvent.when'), where: t('liveEvent.where'), by: t('liveEvent.by'), to: t('liveEvent.to'),
+  showOnMap: t('map.eventsShowOnMap'), stale: t('calendar.liveStale'),
+};
+---
+<Base title={t('liveEvent.title')} noindex>
+  <LiveEventsData />
+  <article class="wrap event" data-live-event data-words={JSON.stringify(words)} data-places={JSON.stringify(places)}>
+    <nav class="back"><a class="i-cal" href="/events/">← Calendar</a></nav>
+    <p class="tags" data-tags></p>
+    <h1 class="with-icon"><Icon name="events" /><span data-title>{t('liveEvent.title')}</span></h1>
+    <p class="live" data-note hidden></p>
+    <dl class="facts" data-facts hidden></dl>
+    <p class="muted" data-missing>{t('liveEvent.loading')}</p>
+    <noscript><p>{t('liveEvent.noJs')} <a href="/events/">{t('events.all')}</a></p></noscript>
+    <p class="small muted" data-stale hidden></p>
+  </article>
+</Base>
+
+<script>
+  import { withLiveEvents } from '../../../lib/liveEvents';
+  import { longDate, longDateNoYear, timeRange } from '../../../lib/eventText';
+
+  const root = document.querySelector<HTMLElement>('[data-live-event]')!;
+  const words = JSON.parse(root.dataset.words!) as Record<string, string>;
+  const places = JSON.parse(root.dataset.places!) as Record<string, { slug: string; title: string }>;
+  const id = new URLSearchParams(location.search).get('id') ?? '';
+  const $ = (name: string) => root.querySelector<HTMLElement>(`[data-${name}]`)!;
+  const make = (tag: string, text = '', className = '') => {
+    const el = document.createElement(tag);
+    if (text) el.textContent = text;
+    if (className) el.className = className;
+    return el;
+  };
+
+  // Everything from the list goes in as text, never as HTML.
+  withLiveEvents((list, state) => {
+    const e = list.events.find((one) => one.id === id);
+    $('stale').hidden = !state.offline;
+    if (state.offline && list.at) {
+      $('stale').textContent = words.stale.replace('{when}', new Date(list.at * 1000).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }));
+    }
+    if (!e) {
+      // Only say it's gone once the server has answered: the page's own copy may be older than the event.
+      if (state.checked || state.offline) $('missing').textContent = words.notFound;
+      return;
+    }
+    $('missing').hidden = true;
+    // The tab's title starts with the word "Event" until the event is known.
+    if (document.title.startsWith(words.title)) document.title = e.title + document.title.slice(words.title.length);
+    $('title').textContent = e.title;
+    const tags = $('tags');
+    tags.replaceChildren();
+    if (e.cancelled) tags.append(make('span', words.cancelled, 'tag tag--solid'));
+    if (e.openToAll) tags.append(make('span', words.openToAll, 'tag'));
+    $('note').hidden = !e.liveNote;
+    $('note').textContent = e.liveNote ?? '';
+
+    const facts = $('facts');
+    facts.replaceChildren();
+    const when = `${longDate(e.date)}${e.endDate ? ` ${words.to} ${longDateNoYear(e.endDate)}` : ''}, ${timeRange(e)}`;
+    const where = make('dd');
+    const place = e.place ? places[e.place] : undefined;
+    if (place) {
+      const link = make('a', e.venue) as HTMLAnchorElement;
+      link.href = `/places/${place.slug}/`;
+      const map = make('a', words.showOnMap, 'i-map') as HTMLAnchorElement;
+      map.href = `/map/#${place.slug}`;
+      where.append(link, ' · ', map);
+    } else where.textContent = e.venue;
+    facts.append(make('dt', words.when), make('dd', when), make('dt', words.where), where, make('dt', words.by), make('dd', e.organiser));
+    facts.hidden = false;
+  });
+</script>
+
+<style>
+  .event { padding-top: var(--space-3); }
+  .back a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--muted); text-decoration: none; font-size: var(--text-sm); }
+  .back a:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  .tags { display: flex; gap: var(--space-2); margin: 0; }
+  .tags:empty { display: none; }
+  .live { display: inline-block; font-weight: 650; background: var(--accent-wash); padding: 0.3rem 0.6rem; margin: 0 0 var(--space-3); border-radius: var(--radius-xs); }
+  .live[hidden], .facts[hidden], [data-missing][hidden], [data-stale][hidden] { display: none; }
+  /* When / where / who: a ruled list, the same as on event pages made from files. */
+  .facts { display: grid; grid-template-columns: max-content 1fr; max-width: var(--measure); margin: var(--space-4) 0 var(--space-5); border-top: var(--rule-ink); }
+  .facts :global(dt), .facts :global(dd) { padding: 0.75rem 0; border-bottom: var(--rule); margin: 0; }
+  .facts :global(dt) { padding-right: var(--space-4); font: 500 0.68rem/1.9 var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+</style>
